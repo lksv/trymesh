@@ -13,6 +13,8 @@ export interface Trial {
   from: number; // the base distance
   step: Params; // the parameters changed, `d` the distance
   verdict: Verdict;
+  // of a trial of case 20: whether the copy is right against the source as it was left (turned)
+  copyFollows?: boolean;
 }
 export const trialName = (t: Pick<Trial, 'shape' | 'side' | 'from' | 'step'>): string => `${t.shape}, ${t.side} at ${t.from}: ${Object.entries(t.step).map(([k, v]) => `${k} → ${v}`).join(', ') || 'the base'}`;
 
@@ -28,17 +30,30 @@ export function stepsOf(shape: string, from: number): Params[] {
   return [...spec.steps, ...distances.map((d) => ({ d })), ...(multi ? [{ ...multi, d: 3 }] : [])];
 }
 
-// The own points of the source as a step leaves them, and whether the sketch stands (ok, valid).
+// The own points of the source as a step leaves them, and whether the sketch stands: the status of
+// the sketch is `ok` (a `sketchConflict` is the status `error`) and its profile is valid. A trial
+// that does not stand is visible to the user.
 interface Outcome {
   points: Record<Id, Vec>;
   stands: boolean;
 }
 const sourceIds = new Map<string, Id[]>();
+const sourceArcs = new Map<string, { center: Id; start: Id; end: Id }[]>();
 function outcome(engine: Engine, ids: Id[]): Outcome {
   const result = solved(engine);
   const stands = engine.getState().evaluation.features.S.status === 'ok' && result.valid;
   return { points: Object.fromEntries(ids.map((id) => [id, at(engine, id)])), stands };
 }
+// The sweep of an arc counter-clockwise from its start to its end, in (0, 2π], by the points.
+const sweepOf = (points: Record<Id, Vec>, arc: { center: Id; start: Id; end: Id }): number => {
+  const [c, a, b] = [points[arc.center], points[arc.start], points[arc.end]];
+  const turn = Math.atan2(b[1] - c[1], b[0] - c[0]) - Math.atan2(a[1] - c[1], a[0] - c[0]);
+  return ((turn % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
+};
+// The mechanism of case 20: an arc of the source turned over. Its sweep then grows by π against the
+// truth (measured: 90° to 270°, 120° to 300°, 129° to 309°), so the test takes a change of more
+// than π/2. A sweep of a right source equals that of the truth.
+const turnedOver = (shape: string, now: Outcome, truth: Outcome): boolean => (sourceArcs.get(shape) ?? []).some((arc) => Math.abs(sweepOf(now.points, arc) - sweepOf(truth.points, arc)) > Math.PI / 2);
 const near = (p: Vec, q: Vec, tolerance: number): boolean => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tolerance;
 const samePoints = (a: Outcome, b: Outcome): boolean => Object.keys(a.points).every((id) => near(a.points[id], b.points[id], 1e-5));
 
@@ -75,6 +90,7 @@ function idsOf(shape: string, engine: Engine): Id[] {
   if (!ids) {
     ids = Object.keys(sketchOf(engine).points).sort();
     sourceIds.set(shape, ids);
+    sourceArcs.set(shape, Object.values(sketchOf(engine).curves).flatMap((curve) => (curve.type === 'arc' ? [{ center: curve.center, start: curve.start, end: curve.end }] : [])));
   }
   return ids;
 }
@@ -160,16 +176,24 @@ export function sweepShape(shape: string): Trial[] {
         const now = outcome(engine, ids);
         const truth = Object.keys(outlineOf(step)).length > 0 ? truthOf(shape, step) : undefined;
         let verdict: Verdict;
+        let copyFollows: boolean | undefined;
         if (!now.stands) {
           if ((truth && !truth.stands) || !copyExists(shape, step, side, d)) verdict = 'noCopy';
           else if (truth && !(singleOf(shape, step).stands && samePoints(singleOf(shape, step), truth))) verdict = 'sourceFails';
           else verdict = 'notFollowed';
         } else {
-          const sourceRight = truth ? truth.stands && samePoints(now, truth) : samePoints(now, outcome(shapeBase(shape), ids));
-          if (sourceRight && copyCheck(engine, made, d, base.signs).right) verdict = 'right';
-          else verdict = !truth && !sourceRight ? 'silentOfCase20' : 'silent';
+          const expected = truth ?? outcome(shapeBase(shape), ids);
+          const sourceRight = expected.stands && samePoints(now, expected);
+          const copyRight = copyCheck(engine, made, d, base.signs).right;
+          if (sourceRight && copyRight) verdict = 'right';
+          else if (expected.stands && turnedOver(shape, now, expected)) {
+            // case 20: an arc of the source turned over; the copy is checked against the source
+            // as the step left it
+            verdict = 'silentOfCase20';
+            copyFollows = copyRight;
+          } else verdict = 'silent';
         }
-        trials.push({ shape, side, from, step, verdict });
+        trials.push({ shape, side, from, step, verdict, ...(copyFollows === undefined ? {} : { copyFollows }) });
         engine.undo();
       }
     }

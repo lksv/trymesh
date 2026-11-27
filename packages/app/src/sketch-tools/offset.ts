@@ -72,7 +72,7 @@ export const offset: SketchPlaceTool<OffsetOptions> = {
         h('label', {}, 'Distance', distance),
         side('outside', 'Outside the outline'),
         side('inside', 'Inside the outline'),
-        h('p', { className: 'hint' }, 'Click a curve of a closed outline of lines, round corners or a circle. The whole outline is copied at the distance and held by constraints, every line by a dimension of its own: a parameter as the distance changes them all at once. A change too large for one step ends in a conflict of the sketch: undo it and take it in parts. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were. A wall that needs no second loop in the sketch is simpler as the offset of the profile of its extrusion.'),
+        h('p', { className: 'hint' }, 'Click a curve of a closed outline of lines, round corners or a circle. The whole outline is copied at the distance and held by constraints, every line by a dimension of its own: a parameter as the distance changes them all at once. A change too large for one step ends in a conflict of the sketch: undo it and take it in parts. One does not: a distance raised in one step by more than about three times the radius of the round corners can turn them over in the outline itself, with no message; raise it in smaller steps. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were. A wall that needs no second loop in the sketch is simpler as the offset of the profile of its extrusion.'),
       ];
     },
   },

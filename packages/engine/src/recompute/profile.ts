@@ -1,7 +1,7 @@
 // A profile source of a feature turned into regions in the plane of its sketch. A service of the
 // recompute, not a part of the extrusion: every feature that builds a tool over a profile uses it.
 import { GENERATORS, type ResolvedOperand, generateProfile } from '../generators';
-import { type Loop, type Region, type SketchCurve, placedCurve, sameRegion } from '../sketch';
+import { type Loop, type Region, type SketchCurve, placedCurve, sameRegion, standingRegions } from '../sketch';
 import type { Id, ProfileSource } from '../types';
 import { unreachable } from '../util';
 import { type Move, movedOutline, nestingOf, outlineRegions, selectionOutline, shown, sideShape, wallOfCurves } from './outline';
@@ -16,10 +16,20 @@ export function profile(id: Id, source: ProfileSource, state: State, chordTolera
   if (!sketch) return { code: 'brokenReference', refs: [source.sketch] };
   if (source.type === 'generated') return generated(id, source, sketch, state, chordTolerance);
   if (source.type === 'wall') return wall(source, sketch, chordTolerance);
-  if (!sketch.profile.valid) return { code: 'invalidProfile', refs: [source.sketch] };
-  const regions = source.regions.map((ref) => sketch.profile.regions.find((region) => sameRegion(region.ref, ref)));
+  // D79: the regions that stand; a fault in another part of the sketch does not reach them
+  const { partial } = sketch.profile;
+  if (!sketch.profile.valid && !partial) return { code: 'invalidProfile', refs: [source.sketch] };
+  const standing = standingRegions(sketch.profile);
+  const regions = source.regions.map((ref) => standing.find((region) => sameRegion(region.ref, ref)));
   const missing = source.regions.filter((_, i) => !regions[i]);
-  if (missing.length) return { code: 'noProfile', refs: missing };
+  if (missing.length) {
+    // a region a fault reaches: it holds a faulty curve in its outer loop, or a faulty part lies in it
+    const faulty = new Set(partial?.curves);
+    const broken = missing.flatMap((ref) => ref.outerLoop.filter((curve) => faulty.has(curve)));
+    if (broken.length > 0) return { code: 'invalidProfile', refs: [source.sketch, ...new Set(broken)], message: 'The part of the sketch with the curves in refs makes no valid loops: they cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart. The query sketchContacts says where; the other regions of the sketch are not concerned.' };
+    if (partial && missing.some((ref) => partial.lost.some((lost) => sameRegion(lost, ref)))) return { code: 'invalidProfile', refs: [source.sketch], message: 'A part of the sketch whose curves make no valid loops lies inside the region, where it would be a hole; its curves are in invalidCurves of the sketch, and the query sketchContacts says where. The other regions of the sketch are not concerned.' };
+    return { code: 'noProfile', refs: missing };
+  }
   const { points, radii } = sketch.geometry;
   // the shape of a side from the raw positions of the curve (its ends are not joined here)
   const curveOf = (id: Id): SideCurve => {

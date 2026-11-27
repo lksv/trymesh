@@ -2,6 +2,7 @@
 // time. A command names a region by its whole sorted outer loop and there is no other form; get_sketch
 // prints a long loop short, so this is the way to a region of more than twenty curves through MCP
 // (an imported outline mostly is one). It reads the solved sketch, no body.
+import { standingRegions } from '../sketch';
 import type { Id, RegionRef } from '../types';
 import type { ArgSpecs } from './args';
 import type { QuerySpec } from './spec';
@@ -9,7 +10,7 @@ import type { QuerySpec } from './spec';
 export const SKETCH_REGIONS_ARGS = {
   sketch: { kind: 'sketch', title: 'Sketch' },
   curve: { kind: 'text', title: 'Curve', summary: 'Only the regions bounded by this curve, by its ID in the sketch (own, of an entry, or a copy).', optional: true },
-  index: { kind: 'number', title: 'Region', summary: 'Only the region at this place among the regions of the sketch, as a row of get_sketch gives it.', optional: true, spec: { title: 'Place of the region', unit: 'count', integer: true, min: { value: 0 } } },
+  index: { kind: 'number', title: 'Region', summary: 'Only the region at this place among the regions listed (those that stand), as a row of get_sketch gives it.', optional: true, spec: { title: 'Place of the region', unit: 'count', integer: true, min: { value: 0 } } },
   holes: { kind: 'flag', title: 'Holes', summary: 'List the curves of the holes of each region too; without it only their count.', optional: true },
   from: { kind: 'number', title: 'From', summary: 'How many of the regions that match to pass over, for the next page.', optional: true, spec: { title: 'Regions to pass over', unit: 'count', integer: true, min: { value: 0 }, default: 0 } },
   max: { kind: 'number', title: 'Most regions', summary: 'The most regions to list; `total` counts all that match.', optional: true, spec: { title: 'Most regions to list', unit: 'count', integer: true, min: { value: 1 }, max: { value: 100 }, default: 20 } },
@@ -19,7 +20,8 @@ export const SKETCH_REGIONS_ARGS = {
 // before its first region, however long its loop.
 export const REGION_PAGE_IDS = 2000;
 
-// - `index`: the place of the region among the regions of the sketch, whatever the filter and the page.
+// - `index`: the place of the region among the regions listed (those that stand, D79), whatever the
+//   filter and the page; get_sketch gives it the same place.
 // - `ref`: the reference of the region as a command takes it, whole.
 // - `area`: mm², less the holes; `box`: of the outer loop [x0, y0, x1, y1], in the sketch.
 // - `holes`: how many loops lie inside it; `holeLoops`, when asked for: each by the IDs of its curves.
@@ -31,8 +33,9 @@ export interface RegionRow {
   holes: number;
   holeLoops?: Id[][];
 }
-// - `status`: `unavailable` when the sketch did not evaluate; `invalid` when its profile is (then it
-//   has no regions; the query sketchContacts says why).
+// - `status`: `unavailable` when the sketch did not evaluate; `invalid` when some curves make no
+//   valid loops: `regions` are those that stand (D79), and `invalidCurves` lists the curves of the
+//   parts that make none (the query sketchContacts says why).
 // - `total`: the regions that match (`curve`, `index`), in their order in the sketch; `from`: how
 //   many of them were passed over.
 export interface SketchRegionsResult {
@@ -40,6 +43,7 @@ export interface SketchRegionsResult {
   total: number;
   from: number;
   regions: RegionRow[];
+  invalidCurves?: Id[];
 }
 
 declare module './spec' {
@@ -73,16 +77,16 @@ export const sketchRegions: QuerySpec<typeof SKETCH_REGIONS_ARGS, SketchRegionsR
   geometry: 'none', // reads no geometry of bodies (D49)
   title: 'The regions of a sketch',
   summary:
-    'The regions of a sketch with their whole references, as an extrusion or a revolution names them (`{ outerLoop: [...] }`), a page at a time: get_sketch prints a loop of more than twenty curves short, with the `index` to ask here. `curve` keeps the regions a curve bounds (the way from a curve of an imported outline to the region to extrude); `holes` lists the curves of the holes too.',
+    'The regions of a sketch with their whole references, as an extrusion or a revolution names them (`{ outerLoop: [...] }`), a page at a time: get_sketch prints a loop of more than twenty curves short, with the `index` to ask here. `curve` keeps the regions a curve bounds (the way from a curve of an imported outline to the region to extrude); `holes` lists the curves of the holes too. When some curves of the sketch make no valid loops, it lists the regions that stand.',
   returns:
-    '`status` (ok, unavailable, invalid), `total` (the regions that match), `from`, and `regions`, each with `index` (its place among the regions of the sketch), `ref` (whole), `area` (mm², less the holes), `box` [x0, y0, x1, y1], `holes` (their count) and with `holes: true` `holeLoops`. A page ends at `max` regions or 2000 IDs, but never before its first region.',
+    '`status` (ok, unavailable, invalid: some curves make no valid loops; `regions` are those that stand and `invalidCurves` the curves of the parts that make none), `total` (the regions that match), `from`, and `regions`, each with `index` (its place among the regions listed), `ref` (whole), `area` (mm², less the holes), `box` [x0, y0, x1, y1], `holes` (their count) and with `holes: true` `holeLoops`. A page ends at `max` regions or 2000 IDs, but never before its first region.',
   args: SKETCH_REGIONS_ARGS,
   run: (context, { sketch, curve, index, holes, from, max }) => {
     const state = context.sketch(sketch);
     const result = context.state.evaluation.features[sketch]?.sketch;
     if (!state || !result) return { status: 'unavailable', total: 0, from, regions: [] };
-    if (!state.profile.valid) return { status: 'invalid', total: 0, from, regions: [] };
-    const profile = state.profile.regions;
+    // the regions that stand (D79), in the order of the result
+    const profile = standingRegions(state.profile);
     // the IDs of the holes from the kept profile, one per edge, made unique
     const holeIds = (i: number): Id[][] => profile[i].holes.map((loop) => loopIds(loop.curves));
     const matching = result.regions.flatMap((region, i) => {
@@ -109,6 +113,7 @@ export const sketchRegions: QuerySpec<typeof SKETCH_REGIONS_ARGS, SketchRegionsR
       });
       ids += count;
     }
+    if (!state.profile.valid) return { status: 'invalid', total: matching.length, from, regions, invalidCurves: [...(state.profile.partial?.curves ?? [])] };
     return { status: 'ok', total: matching.length, from, regions };
   },
 };

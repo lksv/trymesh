@@ -4,7 +4,7 @@
 // they were, `reshaped`, the edge lists of chamfers and fillets, the world of a sketch, the query
 // of the contacts and the extensions near the axes of the origin.
 import { describe, expect, it } from 'vitest';
-import { type Command, type CutIds, type Engine, type EngineState, type Id, type SketchFeature, type SketchResult, type SketchToolInputs, curveUnder, freshIds, profileOf, repairsByDefault, sketchTool, sketchWorld, toolBase } from '@trymesh/engine';
+import { type Command, type CutIds, type Engine, type EngineState, type Id, type SketchFeature, type SketchResult, type SketchToolInputs, curveUnder, freshIds, profileOf, repairsByDefault, sketchTool, sketchWorld, standingRegions, toolBase } from '@trymesh/engine';
 import { XY, addExtrude, addSketch, batch, cap, circle, constrain, dimension, newEngine, onFace, rectLoop, rectangle, run, side } from './kit';
 
 type CutTool = 'trim' | 'extend' | 'split';
@@ -20,13 +20,14 @@ function cut<K extends CutTool>(engine: Engine, name: K, input: SketchToolInputs
   return made.ids as CutIds;
 }
 // The world a tool builds from the sketch and its result gives the profile of the step: checked
-// after every batch of a tool in this file.
+// after every batch of a tool in this file. The step publishes the regions that stand (D79), which
+// the profile gives when the partial result is asked for.
 function expectWorldAsStep(state: EngineState, sketch: Id): void {
   const result = state.evaluation.features[sketch].sketch as SketchResult;
   const world = sketchWorld(toolBase(sketchOf(state, sketch), result));
-  const profile = profileOf([...world.curves.values()], world.joins, world.geometry, state.document.settings.chordTolerance);
+  const profile = profileOf([...world.curves.values()], world.joins, world.geometry, state.document.settings.chordTolerance, undefined, { partial: true });
   expect(profile.valid, `the world of "${sketch}"`).toBe(result.valid);
-  expect(profile.regions.map((r) => r.ref)).toEqual(result.regions.map((region) => region.ref));
+  expect(standingRegions(profile).map((r) => r.ref)).toEqual(result.regions.map((region) => region.ref));
 }
 function refusal<K extends CutTool>(engine: Engine, name: K, input: SketchToolInputs[K], sketch = 's'): string {
   const state = engine.getState();
@@ -445,9 +446,9 @@ describe('the world of a sketch: the step and the tools build the same profile',
     run(engine, addSketch('s', XY), rectangle('s', 'r', 0, 0, 60, 40), circle('s', 'k', 20, 20, 5), circle('s', 'n', 30, 1.5, 4), addExtrude('plate', 's', [rectLoop('r')], 1));
     const check = (state: EngineState): void => {
       const world = sketchWorld(toolBase(sketchOf(state), solved(state)));
-      const profile = profileOf([...world.curves.values()], world.joins, world.geometry, state.document.settings.chordTolerance);
+      const profile = profileOf([...world.curves.values()], world.joins, world.geometry, state.document.settings.chordTolerance, undefined, { partial: true });
       expect(profile.valid).toBe(solved(state).valid);
-      expect(profile.regions.map((r) => r.ref)).toEqual(solved(state).regions.map((region) => region.ref));
+      expect(standingRegions(profile).map((r) => r.ref)).toEqual(solved(state).regions.map((region) => region.ref));
     };
     check(engine.getState());
     cut(engine, 'trim', { at: [30, -2.4] });

@@ -8,7 +8,7 @@ import { evaluateParameters } from '../src/expression';
 import { SKETCH_TOOLS, type SketchToolInputs, freshIds, sketchTool } from '../src/sketch-tools';
 import { contactPlaces, extendEnd, extendReach, sketchContactsOf, trimPiece } from '../src/sketch-cut';
 import { sketchWorld, toolBase } from '../src/references/world';
-import { detectProfile } from '../src/sketch';
+import { detectProfile, pointJoins, profileOf, sketchCurves, standingRegions } from '../src/sketch';
 import type { Command, Constraint, Curve, Document, Id, SketchFeature, SketchResult } from '../src/types';
 
 type CutTool = 'trim' | 'extend' | 'split';
@@ -505,5 +505,134 @@ describe('the features over the sketch', () => {
     const { ids } = tool(walled, 'extend', { curve: 'e', end: 'b' });
     expect(ids.broken).toEqual(['T']);
     expect(ids.shortened).toEqual(['W']);
+  });
+});
+
+// D79: the cut tools stay pinned on a sketch of which a part is faulty. `stepResultOf` is the result
+// the step publishes now (the regions that stand, `invalidCurves`); `resultOf` the one of master (no
+// regions when invalid). The tools give the same answer over both, except the named refusals of
+// extend for a curve of an outline that stands.
+describe('a partly invalid sketch (D79)', () => {
+  function stepResultOf(doc: Document): SketchResult {
+    const sketch = sketchOf(doc);
+    const geometry = { points: { origin: { x: 0, y: 0 }, ...sketch.points }, radii: { ...sketch.radii } };
+    const profile = profileOf(sketchCurves(sketch, {}), pointJoins(sketch, geometry), geometry, doc.settings.chordTolerance, undefined, { partial: true });
+    return { ...resultOf(doc), valid: profile.valid, regions: standingRegions(profile).map((region) => ({ ref: region.ref, loops: [] })), ...(profile.partial ? { invalidCurves: profile.partial.curves } : {}) };
+  }
+  const contextWith = (doc: Document, result: SketchResult) => ({ sketch: sketchOf(doc), result, parameters: evaluateParameters(doc.parameters), document: doc, features: {} });
+  const both = <K extends CutTool>(doc: Document, name: K, input: SketchToolInputs[K]) => ({
+    master: sketchTool(name, contextWith(doc, resultOf(doc)), input, freshIds(doc, 'x_')),
+    now: sketchTool(name, contextWith(doc, stepResultOf(doc)), input, freshIds(doc, 'x_')),
+  });
+  // a line of no length far from everything: a faulty part no tool repairs
+  const STRAY = { points: { z1: [100, 100], z2: [100, 100] } as Record<Id, [number, number]>, curves: { z: line('z1', 'z2') } };
+
+  it('split and trim in an outline that stands give the commands and the lists of master; the feature waits in pending', () => {
+    // two construction lines across the top side rc of the plate under E
+    const doc = build({ ...RECT, ...STRAY.points, c1: [15, 25], c2: [15, 35], c3: [25, 25], c4: [25, 35] }, { ...RECT_LINES, ...STRAY.curves, k1: line('c1', 'c2', true), k2: line('c3', 'c4', true) }, {}, [extrude('E', [['ra', 'rb', 'rc', 'rd']])]);
+    expect(stepResultOf(doc).regions.map((r) => r.ref.outerLoop)).toEqual([['ra', 'rb', 'rc', 'rd']]);
+    expect(stepResultOf(doc).invalidCurves).toEqual(['z']);
+    const first = both(doc, 'split', { curve: 'rc', with: 'k1' });
+    expect(first.now).toEqual(first.master);
+    expect(first.now.ok && first.now.ids.pending).toEqual(['E']);
+    const split = tool(doc, 'split', { curve: 'rc', with: 'k1' }).doc;
+    const second = both(split, 'split', { curve: 'rc', with: 'k2' });
+    expect(second.now).toEqual(second.master);
+    const twice = applyCommand(split, { type: 'batch', commands: second.now.ok ? second.now.commands : [] });
+    const middle = both(twice, 'trim', { at: [20, 30] });
+    expect(middle.now).toEqual(middle.master);
+    expect(middle.now.ok && [middle.now.ids.pending, middle.now.ids.dropped]).toEqual([['E'], []]);
+  });
+
+  it('split without a curve refuses with the text of master', () => {
+    // a circle touched at one point only, and the stray line
+    const doc = build({ ...RECT, ...STRAY.points, o: [20, 33] }, { ...RECT_LINES, ...STRAY.curves, k: [{ type: 'circle', center: 'o' }, 3] });
+    const { master, now } = both(doc, 'split', {});
+    expect(now).toEqual(master);
+    expect(!now.ok && now.message).toMatch(/^the curve "z" has no length/);
+  });
+
+  it('the reason of split without a curve: the tight place only when nothing else explains it, so a contact that is not listed keeps the text of master', () => {
+    // the only contact is the image of a contact of two sources (two copies of one entry with one
+    // copy number), which contactFix leaves out; a sliver elsewhere
+    const doc = build({}, {});
+    const sketch = { ...sketchOf(doc), external: { m: { type: 'pattern', sources: [], transform: { type: 'mirror', axis: 'origin/y' } } } } as unknown as SketchFeature;
+    const points = {
+      c: { x: 0, y: 0 },
+      s: { x: 100 * Math.cos(-0.01), y: 100 * Math.sin(-0.01) },
+      e: { x: 100 * Math.cos(0.01), y: 100 * Math.sin(0.01) },
+      'm/1/a': { x: 0, y: 50 },
+      'm/1/b': { x: 10, y: 60 },
+      'm/1/d': { x: 0, y: 60 },
+      'm/1/f': { x: 10, y: 50 },
+    };
+    const curves = new Map<Id, import('../src/sketch').SketchCurve>([
+      ['A', { id: 'A', shape: { type: 'arc', center: 'c', start: 's', end: 'e' }, source: 'own', regions: true }],
+      ['L', { id: 'L', shape: { type: 'line', a: 'e', b: 's' }, source: 'own', regions: true }],
+      ['m/1/x', { id: 'm/1/x', shape: { type: 'line', a: 'm/1/a', b: 'm/1/b' }, source: 'derived', regions: true }],
+      ['m/1/y', { id: 'm/1/y', shape: { type: 'line', a: 'm/1/d', b: 'm/1/f' }, source: 'derived', regions: true }],
+    ]);
+    const world = { curves, geometry: { points, radii: {} }, joins: (id: Id) => id };
+    const alone = sketchContactsOf(contactPlaces(world, false, 0.01), curves, doc, sketch, false);
+    expect(alone.contacts).toEqual([]);
+    expect(alone.reason).toBe('the curves come too close to each other for the chord tolerance; move them apart or lower the chord tolerance');
+    // the query asks always: the tight place is the reason there
+    const always = sketchContactsOf(contactPlaces(world, false, 0.01, 'always'), curves, doc, sketch, false);
+    expect(always.reason).toMatch(/^the curves "A" and "L" enclose a region thinner than the chord tolerance/);
+  });
+
+  describe('extend: the named refusals hold for an outline that stands', () => {
+    const plate = (more: Record<Id, [number, number]>, curves: Record<Id, Curve | [Curve, number]>, stray: boolean) =>
+      build({ ...RECT, ...more, ...(stray ? STRAY.points : {}) }, { ...RECT_LINES, ...curves, ...(stray ? STRAY.curves : {}) }, {}, [extrude('E', [['ra', 'rb', 'rc', 'rd']])]);
+    // the faulty variants: the curve the refusal names is made faulty by a circle that touches it,
+    // or by a line of no length at its end; the wholly invalid one has the plate faulty too
+    const WHOLE = { points: { w1: [0, 0] } as Record<Id, [number, number]>, curves: { wz: line('r1', 'w1') } };
+    const cases: { name: string; points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]>; input: SketchToolInputs['extend']; text: RegExp; spoil: { points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]> } }[] = [
+      {
+        name: 'a circle that would get one point',
+        points: { qa: [20, 5], qb: [20, 12], qo: [20, 22] },
+        curves: { ql: line('qa', 'qb'), qc: [{ type: 'circle', center: 'qo' }, 3] },
+        input: { curve: 'ql', end: 'b' },
+        text: /^the extension of "ql" would end on the circle "qc", which would then have that one point and cannot be cut: the profile would become invalid; draw across the circle and trim instead$/,
+        spoil: { points: { qk: [26, 22] }, curves: { qt: [{ type: 'circle', center: 'qk' }, 3] } },
+      },
+      {
+        name: 'a touch no tool can cut',
+        points: { ya: [5, 15], yb: [10, 15], po: [20, 18] },
+        curves: { y2: line('ya', 'yb'), pk: [{ type: 'circle', center: 'po' }, 3] },
+        input: { curve: 'y2', end: 'b' },
+        text: /^the extension of "y2" would pass \[20, 15\], where it only touches "pk", which no tool can cut: the profile would become invalid$/,
+        spoil: { points: { pq: [26, 18] }, curves: { pt: [{ type: 'circle', center: 'pq' }, 3] } },
+      },
+      {
+        name: 'a spline met before the stop',
+        points: { ua: [30, 5], ub: [30, 10], s1: [25, 20], s2: [30, 26], s3: [35, 20] },
+        curves: { u: line('ua', 'ub'), sp: { type: 'spline', points: ['s1', 's2', 's3'] } },
+        input: { curve: 'u', end: 'b' },
+        text: /^the extension of "u" would meet the spline "sp" at \[30, 2\d(\.\d+)?\], which is not cut and holds no point: the profile would become invalid/,
+        spoil: { points: { s4: [35, 20] }, curves: { sz: line('s3', 's4') } },
+      },
+    ];
+    for (const c of cases) {
+      it(`${c.name}: refused when the curve is sound, accepted as on master when it is faulty, unchanged in a valid and in a wholly invalid sketch`, () => {
+        const refused = (doc: Document) => {
+          const { master, now } = both(doc, 'extend', c.input);
+          return [master.ok ? 'accepted' : master.message, now.ok ? 'accepted' : now.message];
+        };
+        // valid: refused, over both results
+        const valid = refused(plate(c.points, c.curves, false));
+        expect(valid[0]).toMatch(c.text);
+        expect(valid[1]).toBe(valid[0]);
+        // another part faulty: master accepts, now refused with the text of the valid sketch
+        const partly = refused(plate(c.points, c.curves, true));
+        expect(partly).toEqual(['accepted', valid[0]]);
+        // the curve named is faulty: accepted, as on master
+        const faulty = refused(plate({ ...c.points, ...c.spoil.points }, { ...c.curves, ...c.spoil.curves }, true));
+        expect(faulty).toEqual(['accepted', 'accepted']);
+        // every part faulty: as on master
+        const whole = refused(plate({ ...c.points, ...c.spoil.points, ...WHOLE.points }, { ...c.curves, ...c.spoil.curves, ...WHOLE.curves }, true));
+        expect(whole).toEqual(['accepted', 'accepted']);
+      });
+    }
   });
 });

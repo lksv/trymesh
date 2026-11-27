@@ -17,7 +17,7 @@ On 2026-11-26 an AI rebuilt the OpenSCAD project gridfinity-rebuilt-openscad in 
 
 - Designs written by Fable 5.2 on 2026-11-27, each with probes against the real adapters.
 - Two review rounds, each by an independent reviewer per group (M1, M3, M4; M2, M5, M8; M6, M7): Fable 5.2 (`reviews/fable-A.md`, `fable-B.md`, `fable-C.md`), then Opus 5.5 on the revised designs (`reviews/opus-A.md`, `opus-B.md`, `opus-C.md`). No design had a blocker in either round. The designs were revised in place after each, and each closes with a section "Review" that says what was taken differently. The owner chose this pair of reviewers on 2026-11-27, when codex and agy were out of quota.
-- M8 is implemented as D76, M2 as D77 and M5 as D78. The others are designs.
+- M8 is implemented as D76, M2 as D77, M5 as D78 and M3 as D79. The others are designs.
 
 ## For the owner to confirm
 

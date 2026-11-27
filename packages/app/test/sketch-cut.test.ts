@@ -155,10 +155,10 @@ describe('the tools Trim, Extend and Split in the app (D65)', () => {
     expect(outcome.result.contacts).toEqual([{ at: [expect.closeTo(10, 9), expect.closeTo(0, 9)], kind: 'crossing', curves: ['A', 'B'], fix: 'cut' }]);
     const panel = (picked?: number) => ({ number: (value: number, unit: string) => `${+value.toFixed(3)} ${unit}`, picked, pick: () => undefined, state: h.engine.getState() }) as unknown as ViewPanel<'sketchContacts'>;
     const result = { ...outcome.result, status: 'ok' } as unknown as QueryResult<'sketchContacts'>;
-    expect((sketchContactsView.answer?.(result, { sketch: 's' }, panel()) ?? []).map((e) => e.textContent)).toEqual(['The profile is invalid; 1 contact(s).', 'crossing: A × B[10 mm, 0 mm], split cuts it']);
+    expect((sketchContactsView.answer?.(result, { sketch: 's' }, panel()) ?? []).map((e) => e.textContent)).toEqual(['Part of the profile is invalid; 1 contact(s).', 'crossing: A × B[10 mm, 0 mm], split cuts it']);
     const scene = sketchContactsView.scene?.(result, { sketch: 's' }, panel(0)) as { points: { positions: number[]; color: unknown }[] };
     expect(scene.points).toHaveLength(2);
     expect(scene.points[0].positions.map((v) => +v.toFixed(6))).toEqual([10, 0, 0]);
-    expect(sketchContactsView.note?.(result, panel())).toEqual({ text: 'Contacts: 1.', error: false });
+    expect(sketchContactsView.note?.(result, panel())).toEqual({ text: 'Contacts: 1; part of the profile is invalid.', error: false });
   });
 });

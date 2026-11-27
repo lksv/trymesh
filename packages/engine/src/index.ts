@@ -102,7 +102,7 @@ export {
 export { CUT_IDS, type CutIds, type CurveChanges, type CurvePredicates, type ExtendInput, type PieceShape, type RemovedStretch, type Repair, type SketchContact, type SplitInput, type TrimInput, curvePredicates, curveUnder, extendEnd, extendReach, readersOf, repairsByDefault, trimPiece } from './sketch-cut';
 export { type EntityIndex, REFERENCE_KINDS, type UpdateHolds, derivedOrigin, entityIndex, entityOf, kindOf, updateHolds } from './references/index';
 export type { AnyKind, EntryKindName } from './references/spec';
-export { type ContactKind, type ContactPoint, type CurveContacts, type TightPlace, curveContacts, profileOf, profileProblem } from './sketch';
+export { type ContactKind, type ContactPoint, type CurveContacts, type TightPlace, curveContacts, profileOf, profileProblem, standingRegions } from './sketch';
 export { type SketchBase, type SketchWorld, cutInMemory, sketchWorld, stepBase, toolBase } from './references/world';
 export type { Deps } from './evaluate';
 export { ANGLE_TOLERANCE, AXIS_REACH, ORIGIN_AXES, type OriginAxis, isOriginAxis, underOrigin } from './util';

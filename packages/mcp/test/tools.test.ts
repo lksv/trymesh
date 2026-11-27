@@ -1555,3 +1555,57 @@ describe('edges, one feature of get_model, and the facts in the answer of execut
     expect(callTool(engine, 'get_model', { features: [] })).toEqual({ ok: false, error: 'argument "features": a list of feature IDs that is not empty is expected' });
   });
 });
+
+// D79: a sketch of which a part makes no valid loops: a square that stands, and two crossing lines
+// apart from it; an extrusion over the square is built.
+describe('a partly invalid sketch (D79)', () => {
+  function partly(): Engine {
+    const engine = newEngine();
+    const at = (id: string, x: number, y: number): Command => ({ type: 'addPoint', sketch: 's', id, x, y });
+    const line = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: 's', id, curve: { type: 'line', a, b } });
+    execute(engine, {
+      type: 'batch',
+      commands: [
+        sketch('s'),
+        ...(['p1', 'p2', 'p3', 'p4'] as const).map((id, i) => at(id, [0, 10, 10, 0][i], [0, 0, 10, 10][i])),
+        line('a', 'p1', 'p2'),
+        line('b', 'p2', 'p3'),
+        line('c', 'p3', 'p4'),
+        line('d', 'p4', 'p1'),
+        at('x1', 20, 0),
+        at('x2', 30, 10),
+        at('y1', 20, 10),
+        at('y2', 30, 0),
+        line('x', 'x1', 'x2'),
+        line('y', 'y1', 'y2'),
+        { type: 'addFeature', feature: { id: 'e', name: 'e', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['a', 'b', 'c', 'd'] }] }, extent: { type: 'distance', start: 0, distance: 2 }, operation: 'new' } },
+      ],
+    });
+    return engine;
+  }
+
+  it('get_sketch lists the regions that stand and the curves that make none, with the advice', () => {
+    const shown = ok(partly(), 'get_sketch', { sketch: 's' });
+    expect(shown.profileValid).toBe(false);
+    expect(shown.invalidCurves).toEqual(['x', 'y']);
+    expect(shown.regions).toEqual([{ ref: { outerLoop: ['a', 'b', 'c', 'd'] }, area: 100, holes: 0 }]);
+    expect(shown.advice).toContain('Part of the profile is invalid: the curves in invalidCurves cross, touch away from joined points or have no length. The regions listed can be extruded; a region those curves bound, or one they lie in, cannot.');
+  });
+
+  it('get_model counts the curves that make no loops beside the regions that stand; the extrusion is built', () => {
+    const engine = partly();
+    const model = ok(engine, 'get_model');
+    expect(model.features.find((f: { id: string }) => f.id === 's')).toMatchObject({ profileValid: false, regions: 1, invalidCurves: 2 });
+    expect(model.features.find((f: { id: string }) => f.id === 'e')).toMatchObject({ status: 'ok' });
+    expect(model.bodies[0].volume).toBeCloseTo(200, 6);
+    // a valid sketch has no count
+    execute(engine, { type: 'removeEntity', sketch: 's', id: 'y' });
+    expect(ok(engine, 'get_model').features.find((f: { id: string }) => f.id === 's').invalidCurves).toBeUndefined();
+  });
+
+  it('the conventions say that the regions listed can be extruded', () => {
+    expect(ok(newEngine(), 'describe_api', { section: 'conventions' })).toContain(
+      'A sketch may hold several outlines: when some of its curves make no valid loops (`profileValid: false`, the curves in `invalidCurves`), the regions get_sketch still lists can be extruded, and only a feature over a region those curves bound, or that they lie in, ends in invalidProfile (the query sketchContacts says where).',
+    );
+  });
+});

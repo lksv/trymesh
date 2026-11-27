@@ -22,8 +22,10 @@ export const SKETCH_CONTACTS_ARGS = {
 //   curve; `total` counts all of them. `fix` is what split without a curve does there.
 // - `lying`: pairs that lie on each other along a stretch or on one circle; `degenerate`: curves of
 //   no length; `tight`: the curves around a region thinner than the chord tolerance, or whose
-//   polygons cross, when nothing else explains an invalid profile; `reason`: why the profile is
-//   invalid when a cut cannot repair it, the text split without a curve refuses with.
+//   polygons cross, whenever the profile is invalid and a part of it that has no other fault has
+//   such a place (D79: beside contacts of another part too); `reason`: why the profile is invalid
+//   when a cut cannot repair it, the text split without a curve refuses with (in the query it may
+//   end at the tight place where contacts exist).
 export interface SketchContactsResult {
   status: 'ok' | 'unavailable';
   valid: boolean;
@@ -81,14 +83,15 @@ export const sketchContacts: QuerySpec<typeof SKETCH_CONTACTS_ARGS, SketchContac
   summary:
     'Where the curves of a sketch that form regions cross, touch, end on each other or overlap apart from common points, which is what makes its profile invalid, and what the sketch tool split would do at each place. Ask it when a sketch reports `valid: false`, before split and trim.',
   returns:
-    '`status` (ok, unavailable), `valid` (the profile), `contacts` (each `at` [x, y] in mm in the sketch, `kind`: crossing, touch, end, overlap or ends; `curves`; `fix`: what split without a curve does there, cut, join or none with `why`), `total`, `lying` (pairs lying on each other), `degenerate` (curves of no length), `tight` (the curves around a region thinner than the chord tolerance, and a place on them), `reason` (why the profile is invalid when a cut cannot repair it, with the curves and the place).',
+    '`status` (ok, unavailable), `valid` (the profile), `contacts` (each `at` [x, y] in mm in the sketch, `kind`: crossing, touch, end, overlap or ends; `curves`; `fix`: what split without a curve does there, cut, join or none with `why`), `total`, `lying` (pairs lying on each other), `degenerate` (curves of no length), `tight` (the curves around a region thinner than the chord tolerance, or whose polygons cross, and a place on them; given also beside contacts of other curves), `reason` (why the profile is invalid when a cut cannot repair it, with the curves and the place).',
   args: SKETCH_CONTACTS_ARGS,
   run: (context, { sketch, max }) => {
     const state = context.sketch(sketch);
     if (!state) return { status: 'unavailable', valid: false, contacts: [], total: 0, lying: [], degenerate: [] };
     const document = context.state.document;
     const chord = document.settings.chordTolerance;
-    const places = context.memo([state], `places ${chord}`, () => contactPlaces(state, state.profile.valid, chord));
+    // the tight place whenever the profile is not valid (D79): a polygon fault of one part beside a contact of another
+    const places = context.memo([state], `places ${chord}`, () => contactPlaces(state, state.profile.valid, chord, 'always'));
     const answer = context.memo([state, document], 'contacts', () => sketchContactsOf(places, state.curves, document, state.feature, state.profile.valid));
     return { status: 'ok', valid: state.profile.valid, contacts: answer.contacts.slice(0, max), total: answer.contacts.length, lying: answer.lying, degenerate: answer.degenerate, ...(answer.tight ? { tight: answer.tight } : {}), ...(answer.reason ? { reason: answer.reason } : {}) };
   },

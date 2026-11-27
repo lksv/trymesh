@@ -14,7 +14,7 @@ export const sketchContactsView: QueryView<'sketchContacts'> = {
     if (result.status === 'unavailable') return [h('p', { className: 'hint' }, 'The sketch did not evaluate.')];
     const place = (at: [number, number]): string => `[${at.map((v) => panel.number(v, 'mm')).join(', ')}]`;
     return [
-      h('p', { className: result.valid ? 'hint' : 'issue error' }, result.valid ? 'The profile is valid: no curves meet apart from common points.' : `The profile is invalid; ${result.total} contact(s).`),
+      h('p', { className: result.valid ? 'hint' : 'issue error' }, result.valid ? 'The profile is valid: no curves meet apart from common points.' : `Part of the profile is invalid; ${result.total} contact(s).`),
       ...result.contacts.map((contact, index) =>
         h(
           'div',
@@ -43,6 +43,6 @@ export const sketchContactsView: QueryView<'sketchContacts'> = {
   },
   note(result) {
     if (result.status === 'unavailable') return { text: 'Contacts: the sketch did not evaluate.', error: true };
-    return result.valid ? { text: 'Contacts: the profile is valid.', error: false } : { text: `Contacts: ${result.total}${result.reason ? `; ${result.reason}` : ''}.`, error: false };
+    return result.valid ? { text: 'Contacts: the profile is valid.', error: false } : { text: `Contacts: ${result.total}; part of the profile is invalid${result.reason ? `: ${result.reason}` : ''}.`, error: false };
   },
 };

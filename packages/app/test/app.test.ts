@@ -1617,6 +1617,32 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'trim');
   });
 
+  it('a partly invalid sketch (D79): the regions that stand filled, the faulty curves in red, the panel, the region a new extrusion chooses', async () => {
+    const h = await start();
+    h.press('toolbar', 'Sketch');
+    h.press('panel', 'XY');
+    // two lines that cross each other first, then a rectangle apart from them
+    h.press('toolbar', 'Line');
+    h.click(at(-30, 5));
+    h.click(at(-10, 25));
+    h.key('Escape');
+    h.press('toolbar', 'Line');
+    h.click(at(-30, 25));
+    h.click(at(-10, 5));
+    h.key('Escape');
+    h.record('two crossing lines: every curve faulty, no region');
+    h.press('toolbar', 'Rectangle');
+    h.click(at(0, 0));
+    h.click(at(40, 30));
+    h.record('a rectangle apart from them: its region stands and is filled, the crossing lines drawn in red, the panel counts both');
+    h.press('toolbar', 'Finish sketch');
+    h.press('toolbar', 'Extrude');
+    h.record('a new extrusion chooses the region that stands');
+    h.press('panel', 'OK');
+    h.record('the extrusion is built');
+    await matches(h, 'partial-profile');
+  });
+
   it('a chamfer and a fillet of edges picked in the view from the body before them: the list, a removal, the size, the summary (D63)', async () => {
     const h = await start();
     const sketch = 'plateS';

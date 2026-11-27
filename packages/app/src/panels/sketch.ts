@@ -49,11 +49,16 @@ function sketchStatus(host: SketchHost, m: SketchMode): HTMLElement[] {
             : [`Degrees of freedom: ${r.degreesOfFreedom}`, 'open'];
   return [
     h('p', { className: `badge ${state[1]}` }, state[0]),
-    r.valid ? h('p', { className: 'hint' }, `Closed regions: ${r.regions.length}`) : h('p', { className: 'issue error' }, 'The profile is invalid: curves cross or touch away from joined points, or are closer than the division of arcs can tell apart.'),
+    r.valid ? h('p', { className: 'hint' }, `Closed regions: ${r.regions.length}`) : h('p', { className: 'issue error' }, invalidText(r.invalidCurves?.length ?? 0, r.regions.length)),
     ...(r.valid ? [] : [contactsHint(host, m.id)]),
     ...host.issues(result).filter((element) => !element.classList.contains('error') || r.valid),
   ];
 }
+
+// D79: a part of the profile is invalid; the regions that stand are filled and can be extruded, the
+// curves of the parts that make no valid loops are drawn in the colour of an error.
+const invalidText = (curves: number, regions: number): string =>
+  `Part of the profile is invalid (${curves} ${curves === 1 ? 'curve' : 'curves'}); closed regions: ${regions}. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart.`;
 
 // D65: what repairs an invalid profile, from the query sketchContacts: the places where its curves
 // meet, marked in the view and cut by Split crossings (the tool Split), or why nothing can be cut.

@@ -309,13 +309,16 @@ export function sketchScene(host: SketchHost, m: SketchMode, model: SceneModel):
   const focused = new Set(focus ? operandsOf(feature.constraints[focus]) : []);
   const implying = new Set(focus ? explain(host, m.id, focus, diagnosis).impliedBy.flatMap((id) => operandsOf(feature.constraints[id])) : []);
 
-  if (result.valid) for (const region of result.regions) model.fills.push({ frame, loops: region.loops, color: COLOR.region, opacity: 0.1 });
+  // the regions that stand, also while a part of the profile is invalid (D79)
+  for (const region of result.regions) model.fills.push({ frame, loops: region.loops, color: COLOR.region, opacity: 0.1 });
   // D65: while the profile is invalid, where its curves meet apart from common points: the answer of
   // the query sketchContacts, whose view draws the same marks
-  else model.points.push({ positions: (contactsOf(host, m.id)?.contacts ?? []).flatMap((contact) => toWorld(frame, contact.at[0], contact.at[1])), color: COLOR.clash, size: 9 });
+  if (!result.valid) model.points.push({ positions: (contactsOf(host, m.id)?.contacts ?? []).flatMap((contact) => toWorld(frame, contact.at[0], contact.at[1])), color: COLOR.clash, size: 9 });
 
   // `unknown`: the sketch is not solved and nothing can be said about freedom
-  const lines: Record<'own' | 'determined' | 'unknown' | 'construction' | 'external' | 'derived' | 'derivedConstruction' | 'selected' | 'hover' | 'focus' | 'implying', number[]> = { own: [], determined: [], unknown: [], construction: [], external: [], derived: [], derivedConstruction: [], selected: [], hover: [], focus: [], implying: [] };
+  const lines: Record<'own' | 'determined' | 'unknown' | 'construction' | 'external' | 'derived' | 'derivedConstruction' | 'invalid' | 'selected' | 'hover' | 'focus' | 'implying', number[]> = { own: [], determined: [], unknown: [], construction: [], external: [], derived: [], derivedConstruction: [], invalid: [], selected: [], hover: [], focus: [], implying: [] };
+  // the curves of the parts of the profile that make no valid loops (D79), in the colour of an error
+  const invalid = new Set(result.invalidCurves ?? []);
   // The axes of the origin (D71) in a bucket of their own: thin lines in the colour of a plane,
   // drawn by the view as their stretch inside what it shows.
   const axes: NonNullable<SceneModel['axes']> = [];
@@ -333,6 +336,8 @@ export function sketchScene(host: SketchHost, m: SketchMode, model: SceneModel):
           ? 'focus'
           : implying.has(curve.id)
             ? 'implying'
+            : invalid.has(curve.id)
+            ? 'invalid'
             : curve.derived
               ? curve.construction
                 ? 'derivedConstruction'
@@ -364,6 +369,7 @@ export function sketchScene(host: SketchHost, m: SketchMode, model: SceneModel):
     ...(lines.derived.length > 0 ? [{ segments: lines.derived, color: COLOR.external, width: 1.5, dashed: true, onTop: true }] : []),
     // copies of construction curves: thinner, as construction curves are thinner than outlines
     ...(lines.derivedConstruction.length > 0 ? [{ segments: lines.derivedConstruction, color: COLOR.external, width: 1, dashed: true, onTop: true }] : []),
+    ...(lines.invalid.length > 0 ? [{ segments: lines.invalid, color: COLOR.clash, width: 2, onTop: true }] : []),
     { segments: lines.implying, color: COLOR.implied, width: 3, onTop: true },
     { segments: lines.focus, color: COLOR.hover, width: 4, onTop: true },
     { segments: lines.hover, color: COLOR.hover, width: 3, onTop: true },

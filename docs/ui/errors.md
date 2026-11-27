@@ -14,7 +14,7 @@ Part of [ui.md](../ui.md); how to read the tables is said there. Errors of featu
 | `noProfile` | pick the regions again, or repair the sketch | `updateFeature` |
 | `nonPlanarFace` | pick another face | `setSketchPlane` |
 | `degenerateProjection`, `unsupportedProjection` (warnings; for a projection from a sketch the message says why: a source curve with no extent, or the angle of a plane that is not parallel) | pick another edge, or another entity of a sketch on a parallel plane (↻ and *From sketch*), of the same kind; or remove the projection and make a new one | `updateExternal`, `removeExternal` |
-| `invalidProfile` | open the sketch and remove the crossings of curves | sketch commands |
+| `invalidProfile` | open the sketch and repair the curves shown in the error colour (`refs` names them after the sketch, D79); the other regions of the sketch are not concerned | sketch commands, the sketch tools `split` and `trim` |
 | `noEffect` (a warning) | change the distance, the regions or the target | `updateFeature` |
 | `notJoined` (a warning, D78) | move or lengthen the tool so that it reaches the body, or put the feature that joins it first | `updateFeature`, `moveFeature` |
 | `emptyResult` | change the distance or the regions | `updateFeature` |

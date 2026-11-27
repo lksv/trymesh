@@ -2,9 +2,11 @@
 // with the profile's own test (`compatible`, through `curvesTouch`) on random pairs of lines, arcs
 // and circles on a coarse grid, where shared ends, tangencies, overlaps and ends at one place are
 // common. Every pair the profile rejects has a point to cut at, two ends to join, or lies on the
-// other; every point lies on both curves.
+// other; every point lies on both curves. And the tight place beside a contact of another part
+// (D79).
 import { describe, expect, it } from 'vitest';
-import { type SketchCurve, type SketchGeometry, curveContacts, curvesTouch } from '../src/sketch';
+import { contactPlaces } from '../src/sketch-cut';
+import { type SketchCurve, type SketchGeometry, curveContacts, curvesTouch, profileProblem } from '../src/sketch';
 import type { CurveShape } from '../src/types';
 import { LENGTH_TOLERANCE } from '../src/util';
 
@@ -127,5 +129,47 @@ describe('contacts as points to cut at', () => {
     // the generator reaches every kind
     expect(checked).toBeGreaterThan(10000);
     expect(Math.min(touching, withPoints, withEnds, lying)).toBeGreaterThan(50);
+  });
+});
+
+// D79: a sliver (an arc and its chord, a region thinner than the chord tolerance) and two crossing
+// lines elsewhere, apart from each other.
+describe('the tight place beside a contact of another part (D79)', () => {
+  const points: SketchGeometry['points'] = {
+    c: { x: 0, y: 0 },
+    s: { x: 100 * Math.cos(-0.01), y: 100 * Math.sin(-0.01) },
+    e: { x: 100 * Math.cos(0.01), y: 100 * Math.sin(0.01) },
+    a: { x: 0, y: 50 },
+    b: { x: 10, y: 60 },
+    d: { x: 0, y: 60 },
+    f: { x: 10, y: 50 },
+  };
+  const curves: SketchCurve[] = [
+    { id: 'A', shape: { type: 'arc', center: 'c', start: 's', end: 'e' }, source: 'own', regions: true },
+    { id: 'L', shape: { type: 'line', a: 'e', b: 's' }, source: 'own', regions: true },
+    { id: 'x', shape: { type: 'line', a: 'a', b: 'b' }, source: 'own', regions: true },
+    { id: 'y', shape: { type: 'line', a: 'd', b: 'f' }, source: 'own', regions: true },
+  ];
+  const geometry: SketchGeometry = { points, radii: {} };
+  const world = { curves: new Map(curves.map((c) => [c.id, c])), geometry, joins: joinsOf };
+
+  it('profileProblem without the request to collect answers as before: nothing, the pair fails first', () => {
+    expect(profileProblem(curves, joinsOf, geometry, 0.01)).toBeUndefined();
+    // the sliver alone has its tight place either way
+    const alone = curves.slice(0, 2);
+    expect(profileProblem(alone, joinsOf, geometry, 0.01)).toEqual(profileProblem(alone, joinsOf, geometry, 0.01, true));
+    expect(profileProblem(curves, joinsOf, geometry, 0.01, true)).toEqual(profileProblem(alone, joinsOf, geometry, 0.01));
+    expect(profileProblem(alone, joinsOf, geometry, 0.01)?.curves).toEqual(['A', 'L']);
+  });
+
+  it('the query asks always and gets the tight place beside the contact; what split refuses with asks only alone', () => {
+    const always = contactPlaces(world, false, 0.01, 'always');
+    expect(always.places.map((place) => place.curves)).toEqual([['x', 'y']]);
+    expect(always.tight?.curves).toEqual(['A', 'L']);
+    const alone = contactPlaces(world, false, 0.01);
+    expect(alone.places).toEqual(always.places);
+    expect(alone.tight).toBeUndefined();
+    // a valid profile has no tight place
+    expect(contactPlaces({ ...world, curves: new Map([['x', curves[2]]]) }, true, 0.01, 'always').tight).toBeUndefined();
   });
 });

@@ -62,8 +62,9 @@ interface FeatureResult {
     conflicting: Id[];
     redundant: Id[];
     measurements: Record<Id, number>;               // values of reference dimensions
-    valid: boolean;                                 // false = curves cross, the profile is invalid
-    regions: { ref: RegionRef; loops: Float64Array[] }[];   // for drawing and picking
+    valid: boolean;                                 // false = some curves make no valid loops (D79)
+    regions: { ref: RegionRef; loops: Float64Array[] }[];   // the regions that stand, for drawing and picking: all when valid (D79)
+    invalidCurves?: Id[];                           // present when not valid: the curves of the faulty parts, sorted (D79)
   };
   fieldErrors?: Record<FieldPath, ExpressionError>;   // expression errors by field
   facts?: Record<string, number | boolean | Vec3>;    // what the profile generator published
@@ -74,6 +75,7 @@ interface FeatureResult {
 - `evaluate` is a pure function of the document.
 - The replay is linear from the first feature. The state after each feature is memoised by the identity of the feature object and the identity of the previous state, so an unchanged beginning of the log is not recomputed. With expressions the key is the resolved feature (see Parameters and expressions), so the identity changes only when a value of an expression changes. A module that reads an object of the document beside the feature names it by `input(feature, doc)` (D55: the mesh feature names its entry of `meshes`); the memo keeps the input with the step and uses a remembered step only when the input is the same object, so a change of anything else recomputes nothing there, and an entry added under an ID a feature already named recomputes it. `rehang` carries the input over to the new feature object.
 - A feature in the state `error` acts as an empty operation and the replay goes on. What depends on it ends in an error too.
+- **A sketch publishes what stands of its profile (D79).** The step asks `profileOf` for the partial result: `valid` stays false when any curve is faulty, `regions` lists the regions that stand (all of them when valid) and `invalidCurves` the curves of the faulty parts ([naming.md](naming.md), "Validity per part"). The state of the sketch keeps the whole `Profile` (`SketchState.profile`, with `partial`). An invalid profile is no warning of the sketch, as before: an open or unfinished outline is a legitimate sketch; the features over the lost regions carry the error.
 - A feature in the state `warning` has a result, and the features that depend on it work with it normally.
 - **A warning is the state of its step** and is not judged again by a later feature. `notJoined` (D78) is judged once at the end of the step of an add, a pattern of features or a combine `union`, on the body as the step leaves it against the body as the step found it; a piece a later feature joins keeps the warning at the feature that made it, and `pieces` of the query `body` (with `at`) says how many pieces a body is in at any feature.
 - A suppressed feature (`suppressed`) acts as an empty operation, the same as a feature in error. What depends on it ends in `brokenReference`, a projection in `brokenProjection`.

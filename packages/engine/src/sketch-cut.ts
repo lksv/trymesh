@@ -2161,17 +2161,22 @@ function extendSpec(world: World, input: ExtendInput, repairOfSketch = true): Cu
   if (typeof reach === 'string') return reach;
   const target = curveOf(world, reach.target) as SketchCurve;
   // in a profile that was valid, an extension that would leave a contact no tool can cut is refused
-  // (owner, answer 10)
-  if (bothCut && world.result.valid) {
-    if (reach.stuck.length > 0) {
-      const { with: C, at } = reach.stuck[0];
+  // (owner, answer 10); in a profile that is not, when the curve the refusal names is sound (D79:
+  // not in a part that makes no valid loops, so the outline it bounds stands; a result without the
+  // list knows no curve to be sound)
+  const sound = (id: Id): boolean => world.result.valid || (world.result.invalidCurves !== undefined && !world.result.invalidCurves.includes(id));
+  if (bothCut) {
+    const stuck = reach.stuck.find((place) => sound(place.with));
+    const passed = reach.passed.find((place) => sound(place.with));
+    if (stuck) {
+      const { with: C, at } = stuck;
       const copy = copyParts(world.sketch, C);
       if (copy) return `the extension of "${X}" would meet "${C}" at ${fmt(at)}, where no cut can be made: the profile would become invalid; ${copyInTool(C, copy.entry, copy.source)}`;
       if (world.curves.get(C)?.shape.type === 'spline') return SPLINE_IN_EXTENSION(X, C, at);
       return `the extension of "${X}" would meet "${C}" at ${fmt(at)}, a curve that forms regions and is not own, which no tool cuts: the profile would become invalid; draw an own curve over it or change its source`;
     }
-    if (reach.passed.length > 0) return `the extension of "${X}" would pass ${fmt(reach.passed[0].at)}, where it only touches "${reach.passed[0].with}", which no tool can cut: the profile would become invalid`;
-    if (target.shape.type === 'circle' && cuttable(world, reach.target) && circlePlaces(world, reach.target) + 1 < 2) return `the extension of "${X}" would end on the circle "${reach.target}", which would then have that one point and cannot be cut: the profile would become invalid; draw across the circle and trim instead`;
+    if (passed) return `the extension of "${X}" would pass ${fmt(passed.at)}, where it only touches "${passed.with}", which no tool can cut: the profile would become invalid`;
+    if (target.shape.type === 'circle' && sound(reach.target) && cuttable(world, reach.target) && circlePlaces(world, reach.target) + 1 < 2) return `the extension of "${X}" would end on the circle "${reach.target}", which would then have that one point and cannot be cut: the profile would become invalid; draw across the circle and trim instead`;
   }
   const events: Event[] = [];
   let ends: [Id, Id][] = [];
@@ -2457,7 +2462,7 @@ function patchFeatures(world: World, plan: Plan, spec: CutSpec, changes: CurveCh
   const changedOrGone = new Set<Id>([...changes.changed, ...changes.removed, ...Object.keys(changes.pieces)]);
   // a curve the batch changed or removed, or a copy of one (D68)
   const touched = (id: Id): boolean => changedOrGone.has(id) || (id.includes('/') && piecesOf(changes, afterSketch, id) !== undefined);
-  const regionsBefore = world.result.regions.map((r) => r.ref);
+  const regionsBefore = world.result.valid ? world.result.regions.map((r) => r.ref) : []; // D79: an invalid sketch lists the regions that stand; the tools go on as if it listed none
   const madeValid = !world.result.valid && profileAfter.valid;
   const asItWas = new Map<string, Region | undefined>();
   const wasOf = (region: RegionRef): Region | undefined => {
@@ -3148,7 +3153,10 @@ interface ContactPlaces {
   degenerate: Id[];
   tight?: TightPlace;
 }
-export function contactPlaces(world: Pick<SketchWorld, 'curves' | 'geometry' | 'joins'>, valid: boolean, chord: number): ContactPlaces {
+// `tight` (D79): `alone` looks for the tight place only when the profile is not valid and there is no
+// contact, no lying pair and no degenerate curve (what split without a curve refuses with); `always`
+// whenever the profile is not valid, among the parts that are sound otherwise (the query).
+export function contactPlaces(world: Pick<SketchWorld, 'curves' | 'geometry' | 'joins'>, valid: boolean, chord: number, tight: 'alone' | 'always' = 'alone'): ContactPlaces {
   const curves = [...world.curves.values()].filter((c) => c.regions).sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   const places: ContactPlaces['places'] = [];
   const lying: [Id, Id][] = [];
@@ -3200,8 +3208,8 @@ export function contactPlaces(world: Pick<SketchWorld, 'curves' | 'geometry' | '
       void eb;
     }
   }
-  const tight = !valid && places.length === 0 && lying.length === 0 && degenerate.length === 0 ? profileProblem(curves, world.joins, world.geometry, chord) : undefined;
-  return { places, lying, degenerate, ...(tight ? { tight } : {}) };
+  const place = valid ? undefined : tight === 'always' ? profileProblem(curves, world.joins, world.geometry, chord, true) : places.length === 0 && lying.length === 0 && degenerate.length === 0 ? profileProblem(curves, world.joins, world.geometry, chord) : undefined;
+  return { places, lying, degenerate, ...(place ? { tight: place } : {}) };
 }
 // What split without a curve would do at each place, and why a profile is invalid when no cut
 // repairs it (the text split without a curve refuses with).

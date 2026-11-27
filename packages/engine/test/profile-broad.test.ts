@@ -166,6 +166,36 @@ describe('the broad phase of the profile (D68)', () => {
     expect(holes).toBeGreaterThan(20);
   });
 
+  // D79: with the partial result every pair is tested (the loop no longer stops at the first that
+  // fails) and the faces of the sound parts are asked for the samples of the faulty ones: the same
+  // answer with the broad phase as with the double loop.
+  it('gives the partial result of the double loop on random sketches (D79)', () => {
+    const rng = random(79);
+    let [partial, standing, lost] = [0, 0, 0];
+    const withPartial = (c: Case, broad?: BroadPhase) => {
+      try {
+        return JSON.stringify(profileOf(c.curves, joinsOf(c.pairs, c.geometry), c.geometry, 0.01, broad, { partial: true }));
+      } catch (error) {
+        return `throws ${(error as Error).message}`;
+      }
+    };
+    for (let k = 0; k < 10000; k++) {
+      const c = randomCase(rng);
+      const broad = withPartial(c);
+      expect(broad, `case ${k}`).toBe(withPartial(c, ALL));
+      if (broad.startsWith('{"valid":false')) {
+        const profile = JSON.parse(broad) as { partial: { regions: unknown[]; lost: unknown[] } };
+        partial++;
+        if (profile.partial.regions.length) standing++;
+        if (profile.partial.lost.length) lost++;
+      }
+    }
+    // the cases reach the regions that stand and the regions lost by a sample or a hole
+    expect(partial).toBeGreaterThan(1000);
+    expect(standing).toBeGreaterThan(100);
+    expect(lost).toBeGreaterThan(10);
+  });
+
   // D70: the box of a spline in the broad phase is the box of its control points, which holds the
   // curve and every polyline of it. The random sketches of the test above with one or two splines
   // added over points of the sketch and new ones (closed now and then), against the double loop.

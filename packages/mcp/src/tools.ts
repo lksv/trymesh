@@ -298,7 +298,8 @@ function sketchBrief(result: FeatureResult | undefined): Record<string, unknown>
   const sketch = result?.sketch;
   if (!sketch) return {};
   const solved = !result.warnings.some((warning) => warning.code === 'sketchConflict');
-  return { solved, ...(solved ? { degreesOfFreedom: sketch.degreesOfFreedom } : { conflicting: sketch.conflicting }), profileValid: sketch.valid, regions: sketch.regions.length };
+  // D79: an invalid profile still has the regions that stand; `invalidCurves` counts the curves of the parts that make none
+  return { solved, ...(solved ? { degreesOfFreedom: sketch.degreesOfFreedom } : { conflicting: sketch.conflicting }), profileValid: sketch.valid, regions: sketch.regions.length, ...(sketch.valid ? {} : { invalidCurves: sketch.invalidCurves?.length ?? 0 }) };
 }
 
 function featureSummary(feature: Feature, result: FeatureResult | undefined): unknown {
@@ -699,7 +700,8 @@ function outlineDetail(engine: Engine, feature: SketchFeature, entry: Id): Recor
 
 // The rows of get_sketch's regions, capped: at most SKETCH_SHOWN.regions rows and the count of the
 // rest; an outer loop of more than SKETCH_SHOWN.loop IDs printed as its count, its first IDs, the
-// entries they are under, its index among the regions, and the call of sketchRegions that gives it.
+// entries they are under, its index among the regions listed (those that stand, D79), and the call
+// of sketchRegions that gives it.
 export const SKETCH_SHOWN = { regions: 50, loop: 20 } as const;
 
 // the reference of a region as get_sketch prints it: whole up to SKETCH_SHOWN.loop IDs
@@ -795,7 +797,7 @@ function sketchDetail(engine: Engine, id: string): unknown {
     }
     if (diagnosis.removable.length > 0) advice.push(`Surplus constraints: ${diagnosis.removable.join(', ')}. They can be removed at once without a change of the geometry; what each follows from, explain_constraint says.`);
   }
-  if (solved && !solved.valid) advice.push('The profile is invalid: curves cross or touch away from joined points. Such a sketch cannot be extruded.');
+  if (solved && !solved.valid) advice.push('Part of the profile is invalid: the curves in invalidCurves cross, touch away from joined points or have no length. The regions listed can be extruded; a region those curves bound, or one they lie in, cannot.');
   const open = openEndAdvice(feature, solved);
   if (open) advice.push(open);
 
@@ -837,6 +839,7 @@ function sketchDetail(engine: Engine, id: string): unknown {
     ),
     ...regionRows(feature, solved),
     profileValid: solved?.valid ?? false,
+    ...(solved && !solved.valid ? { invalidCurves: solved.invalidCurves ?? [] } : {}),
     diagnosis: diagnosis as unknown as Json,
     advice,
   };
@@ -1310,7 +1313,7 @@ export function tools(): Tool[] {
     {
       name: 'get_sketch',
       description:
-        'A sketch in detail: points with positions, curves, constraints and dimensions, projected geometry, regions to extrude and a diagnosis (degrees of freedom, what is free, which constraints are redundant or in conflict). The field `advice` sums up what is the matter with the sketch. Questions such as "why does the sketch have two degrees of freedom" belong here.',
+        'A sketch in detail: points with positions, curves, constraints and dimensions, projected geometry, regions to extrude (those that stand when some curves make no valid loops, which `invalidCurves` lists) and a diagnosis (degrees of freedom, what is free, which constraints are redundant or in conflict). The field `advice` sums up what is the matter with the sketch. Questions such as "why does the sketch have two degrees of freedom" belong here.',
       inputSchema: { type: 'object', properties: { sketch: { type: 'string', description: 'sketch ID' } }, required: ['sketch'], additionalProperties: false },
       run: (engine, args) => sketchDetail(engine, text(args, 'sketch')),
     },

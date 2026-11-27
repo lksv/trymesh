@@ -343,10 +343,24 @@ export interface Region {
   outer: Loop;
   holes: Loop[];
 }
+// The profile of a sketch (D79).
+// - `valid`: false when any curve that forms regions is faulty (it has no extent, it touches itself,
+//   it crosses or touches another away from a joined point, or its polygon is not sound).
+// - `regions`: every region when valid, none when not. The sketch tools read this.
+// - `partial`: present when it was asked for (`profileOf` with `{ partial: true }`) and the profile
+//   is not valid: what of it stands. A part of the sketch is a set of curves that form regions,
+//   connected through joined ends; a part with a faulty curve is faulty. Its own regions are gone,
+//   and so is the smallest region of a sound part it lies in (it would be a hole there). `regions`:
+//   the regions no fault reaches, in the order of a valid profile; `curves`: the curves of the
+//   faulty parts, sorted; `lost`: the regions of sound parts that hold a faulty part, sorted.
 export interface Profile {
-  valid: boolean; // false = curves cross or touch outside joined points
+  valid: boolean;
   regions: Region[];
+  partial?: { regions: Region[]; curves: Id[]; lost: RegionRef[] };
 }
+// The regions of a profile that stand: all of them when it is valid, else those of its partial
+// result (none when it was not asked for).
+export const standingRegions = (profile: Profile): Region[] => profile.partial?.regions ?? profile.regions;
 
 type Shape =
   | { id: Id; kind: 'line'; a: string; b: string; pa: Vec2; pb: Vec2 }
@@ -954,7 +968,7 @@ export function segments(sweep: number, radius: number, chordTolerance: number):
 // and a region thinner than the tolerance collapses into two points. Such loops would not make a
 // closed body.
 export function soundTessellation(regions: Region[]): boolean {
-  return tessellationProblem(regions) === undefined;
+  return tessellationProblems(regions, false).length === 0;
 }
 
 // Why the polygons of regions would not make a closed body, with the curves and a place (D65): a
@@ -964,7 +978,11 @@ export interface TightPlace {
   curves: Id[]; // the curves of the collapsed loop, or the two whose polygon edges cross
   at: Vec2; // a place on them, in the sketch
 }
-function tessellationProblem(regions: Region[]): TightPlace | undefined {
+// `collect` (D79): every problem, not the first: a loop of fewer than three points is named and its
+// segments are left out of the sweep, and the sweep goes on past a crossing. The loops come first in
+// the order of the regions, then the crossings in the order of the sweep; without `collect` the first
+// of them alone, which is the problem the check returned before D79.
+function tessellationProblems(regions: Region[], collect: boolean): TightPlace[] {
   interface Segment {
     a: string;
     b: string;
@@ -978,10 +996,16 @@ function tessellationProblem(regions: Region[]): TightPlace | undefined {
   }
   const seen = new Set<string>();
   const list: Segment[] = [];
+  const found: TightPlace[] = [];
   for (const region of regions) {
     for (const loop of [region.outer, ...region.holes]) {
       const count = loop.keys.length;
-      if (count < 3) return { curves: [...new Set(loop.curves)].sort(), at: [loop.xy[0], loop.xy[1]] };
+      if (count < 3) {
+        const problem: TightPlace = { curves: [...new Set(loop.curves)].sort(), at: [loop.xy[0], loop.xy[1]] };
+        if (!collect) return [problem];
+        found.push(problem);
+        continue;
+      }
       for (let i = 0; i < count; i++) {
         const j = (i + 1) % count;
         const [a, b] = [loop.keys[i], loop.keys[j]];
@@ -1006,11 +1030,13 @@ function tessellationProblem(regions: Region[]): TightPlace | undefined {
       const [qa, qb] = [side(p, q.ax, q.ay), side(p, q.bx, q.by)];
       if (qa * qb < 0 && side(q, p.ax, p.ay) * side(q, p.bx, p.by) < 0) {
         const t = qa / (qa - qb); // where q crosses the line of p
-        return { curves: [...new Set([p.curve, q.curve])].sort(), at: [q.ax + t * (q.bx - q.ax), q.ay + t * (q.by - q.ay)] };
+        const problem: TightPlace = { curves: [...new Set([p.curve, q.curve])].sort(), at: [q.ax + t * (q.bx - q.ax), q.ay + t * (q.by - q.ay)] };
+        if (!collect) return [problem];
+        found.push(problem);
       }
     }
   }
-  return undefined;
+  return found;
 }
 
 // The profile of the own curves with the coincident joins (the form the tests call).
@@ -1022,16 +1048,23 @@ export function detectProfile(sketch: SketchFeature, geometry: SketchGeometry, c
 // projected curves do not form them. `joins` gives the vertex of a point (`joinsOf`).
 // `broad`: how pairs and faces are filtered (`BROAD_PHASE`; only the test of the broad phase gives
 // another).
-export function profileOf(curves: readonly SketchCurve[], joins: (id: Id) => Id, geometry: SketchGeometry, chordTolerance: number, broad: BroadPhase = BROAD_PHASE): Profile {
-  return buildProfile(curves, joins, geometry, chordTolerance, broad).profile;
+// `partial` (D79): an invalid profile gets `partial`, what of it stands. Without it the function
+// returns at the first fault, which is what the sketch tools take (they call it several times a
+// batch and never read the partial result).
+export function profileOf(curves: readonly SketchCurve[], joins: (id: Id) => Id, geometry: SketchGeometry, chordTolerance: number, broad: BroadPhase = BROAD_PHASE, options: { partial?: boolean } = {}): Profile {
+  return buildProfile(curves, joins, geometry, chordTolerance, broad, options.partial === true).profile;
 }
 
 // Why a profile is invalid when no pair of its curves touches (D65): the last check of the profile
 // is on the polygons a body would be built from (`soundTessellation`), and this says which curves
 // and where. Undefined when the profile is valid, or invalid for a pair that touches, two ends that
 // are not joined or a curve of no length (the contacts say those).
-export function profileProblem(curves: readonly SketchCurve[], joins: (id: Id) => Id, geometry: SketchGeometry, chordTolerance: number): TightPlace | undefined {
-  return buildProfile(curves, joins, geometry, chordTolerance, BROAD_PHASE).tight;
+// `collect` (D79): the check runs over the regions of the sound parts also when other parts are
+// faulty, and this is its first problem (a loop of fewer than three points in the order of the
+// regions, then the first crossing of the sweep); undefined only when no polygon of a sound part has
+// a problem. The query sketchContacts asks so.
+export function profileProblem(curves: readonly SketchCurve[], joins: (id: Id) => Id, geometry: SketchGeometry, chordTolerance: number, collect = false): TightPlace | undefined {
+  return buildProfile(curves, joins, geometry, chordTolerance, BROAD_PHASE, collect).tight;
 }
 
 // The direction a half of a spline leaves its vertex in (D70): to the first point where its polyline,
@@ -1056,39 +1089,47 @@ export function splineDirection(pts: readonly Vec2[], forward: boolean, d: numbe
   return positive(Math.atan2(end[1], end[0]));
 }
 
-function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geometry: SketchGeometry, chordTolerance: number, broad: BroadPhase): { profile: Profile; tight?: TightPlace } {
+// `partial` (D79): every fault is found and the parts are judged apart (`Profile.partial`); without
+// it the first fault ends the search, as before D79.
+function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geometry: SketchGeometry, chordTolerance: number, broad: BroadPhase, partial = false): { profile: Profile; tight?: TightPlace } {
   const tol = LENGTH_TOLERANCE;
   const vertex = (id: Id): CurveEnd => ({ key: joins(id), p: xy(geometry.points[joins(id)]) });
   const centre = (id: Id): Vec2 => xy(geometry.points[id]);
 
   const shapes: Shape[] = [];
-  let valid = true;
+  // the faulty curves: one of no extent has no shape; a spline that touches itself keeps its shape
+  // (D79: for the pair test and the sample of the region it lies in)
+  const faulty = new Set<Id>();
+  // the vertices of each curve, by which the parts of the sketch are found (D79, with `partial`
+  // only); a circle is a part by itself
+  const keysOf = new Map<Id, string[]>();
   for (const curve of curves.filter((c) => c.regions).sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0))) {
     const id = curve.id;
     const c = placedCurve(curve, geometry.radii, vertex, centre);
+    if (partial) keysOf.set(id, c && c.type !== 'circle' ? [c.a.key, c.b.key] : [`\u0000${id}`]);
     if (!c) {
-      valid = false; // a circle without a radius (a point without a position throws in `vertex` or `centre`, as before)
+      faulty.add(id); // a circle without a radius (a point without a position throws in `vertex` or `centre`, as before)
       continue;
     }
     switch (c.type) {
       case 'circle':
-        if (!(c.radius > tol)) valid = false;
+        if (!(c.radius > tol)) faulty.add(id);
         else shapes.push({ id, kind: 'circle', c: c.center, r: c.radius });
         continue;
       case 'line':
         if (c.a.key === c.b.key || dist2(c.a.p, c.b.p) <= tol) {
-          valid = false; // a curve of zero length
+          faulty.add(id); // a curve of zero length
           continue;
         }
         shapes.push({ id, kind: 'line', a: c.a.key, b: c.b.key, pa: c.a.p, pb: c.b.p });
         continue;
       case 'arc':
         if (c.a.key === c.b.key || dist2(c.a.p, c.b.p) <= tol) {
-          valid = false; // a curve of zero length
+          faulty.add(id); // a curve of zero length
           continue;
         }
         if (!(c.radius > tol)) {
-          valid = false;
+          faulty.add(id);
           continue;
         }
         shapes.push({ id, kind: 'arc', a: c.a.key, b: c.b.key, pa: c.a.p, pb: c.b.p, c: c.center, r: c.radius, start: c.start, sweep: c.sweep });
@@ -1096,8 +1137,13 @@ function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geo
       case 'spline': {
         // D70: its polyline; no length, or a touch of the curve with itself, makes the profile invalid
         const spline = splineShape(id, c.a, c.b, c.control, chordTolerance);
-        if (!(spline.along[spline.along.length - 1] > tol) || splineSelfContact(spline.pts, spline.a === spline.b) !== undefined) {
-          valid = false;
+        if (!(spline.along[spline.along.length - 1] > tol)) {
+          faulty.add(id);
+          continue;
+        }
+        if (splineSelfContact(spline.pts, spline.a === spline.b) !== undefined) {
+          faulty.add(id);
+          if (partial) shapes.push(spline);
           continue;
         }
         shapes.push(spline);
@@ -1107,15 +1153,41 @@ function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geo
         unreachable(c, 'curve');
     }
   }
-  // the pairs whose boxes meet (the broad phase), each tested by `compatible`
-  if (valid) {
+  // the pairs whose boxes meet (the broad phase), each tested by `compatible`; without `partial`
+  // only when every curve has a shape, and up to the first pair that fails
+  if (partial || faulty.size === 0) {
     for (const [i, j] of broad.pairs(shapes.map(shapeBox), tol)) {
       if (compatible(shapes[i], shapes[j], tol)) continue;
-      valid = false;
-      break;
+      faulty.add(shapes[i].id).add(shapes[j].id);
+      if (!partial) break;
     }
   }
-  if (!valid) return { profile: { valid: false, regions: [] } };
+  if (!partial && faulty.size > 0) return { profile: { valid: false, regions: [] } };
+
+  // D79: the parts of the sketch, by a union of the joined ends of every curve that forms regions
+  // (those without a shape too); built only when a fault is found
+  let partOf: ((id: Id) => string) | undefined;
+  const parts = (): ((id: Id) => string) => {
+    const parent = new Map<string, string>();
+    const root = (k: string): string => {
+      let r = k;
+      for (let up = parent.get(r); up !== undefined && up !== r; up = parent.get(r)) r = up;
+      parent.set(k, r);
+      return r;
+    };
+    for (const keys of keysOf.values()) {
+      for (const k of keys) if (!parent.has(k)) parent.set(k, k);
+      for (const k of keys.slice(1)) parent.set(root(k), root(keys[0]));
+    }
+    return (id) => root((keysOf.get(id) as string[])[0]);
+  };
+  const faultyParts = new Set<string>();
+  if (faulty.size > 0) {
+    partOf = parts();
+    for (const id of faulty) faultyParts.add(partOf(id));
+  }
+  // the graph is built from the shapes of the sound parts only (D79), which are pairwise compatible
+  const sound = faultyParts.size === 0 ? shapes : shapes.filter((s) => !faultyParts.has((partOf as (id: Id) => string)(s.id)));
 
   // ---- the planar graph: half-edges of lines and arcs
   interface Half {
@@ -1128,7 +1200,7 @@ function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geo
     twin: number;
     loop: number;
   }
-  let open = shapes.filter((s): s is Open => s.kind !== 'circle');
+  let open = sound.filter((s): s is Open => s.kind !== 'circle');
   let halves: Half[] = [];
   let loops: number[][] = [];
   for (;;) {
@@ -1410,7 +1482,7 @@ function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geo
       faces.push({ area, boundary: { halves: loop }, region: { ref: { outerLoop: [...new Set(outer.curves)].sort() }, outer, holes: [] }, component });
     } else components[component].hole = () => polyline(loop);
   });
-  for (const s of shapes) {
+  for (const s of sound) {
     if (s.kind !== 'circle') continue;
     faces.push({ area: Math.PI * s.r * s.r, boundary: { circle: s }, region: { ref: { outerLoop: [s.id] }, outer: circleLoop(s, false), holes: [] }, component: components.length });
     components.push({ sample: [s.c[0] + s.r, s.c[1]], hole: () => circleLoop(s, true) });
@@ -1428,9 +1500,72 @@ function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geo
     if (parentFace) parentFace.region.holes.push(component.hole());
   });
   const regions = faces.map((f) => f.region).sort((p, q) => (p.ref.outerLoop.join('|') < q.ref.outerLoop.join('|') ? -1 : 1));
-  const tight = tessellationProblem(regions);
-  if (tight) return { profile: { valid: false, regions: [] }, tight };
-  return { profile: { valid: true, regions } };
+  if (!partial) {
+    const [tight] = tessellationProblems(regions, false);
+    if (tight) return { profile: { valid: false, regions: [] }, tight };
+    return { profile: { valid: true, regions } };
+  }
+
+  // D79, rule 2 by a sample: the middle of each curve of a faulty part that has a shape lies strictly
+  // inside or outside every sound face (it touches no sound curve, or the pair would have failed);
+  // the smallest sound face that holds it is lost, since the part would be its hole
+  const lostBySample = new Set<Region>();
+  if (faultyParts.size > 0) {
+    for (const s of shapes) {
+      if (!faultyParts.has((partOf as (id: Id) => string)(s.id))) continue;
+      const sample = middleOf(s);
+      let holder: Face | undefined;
+      for (const face of faces) {
+        if (broad.faceBoxes && outside(sample, (face.box ??= boundaryBox(face.boundary)))) continue;
+        if (crossings(sample, face.boundary) % 2 === 0) continue;
+        if (!holder || face.area < holder.area) holder = face;
+      }
+      if (holder) lostBySample.add(holder.region);
+    }
+  }
+  // the check of the polygons, one pass over every region the graph gave (those just lost too), so
+  // what a faulty part is depends neither on the sample nor on the order of the sweep
+  const problems = tessellationProblems(regions, true);
+  if (problems.length > 0) {
+    partOf ??= parts();
+    for (const problem of problems) for (const id of problem.curves) faultyParts.add(partOf(id));
+  }
+  if (faultyParts.size === 0) return { profile: { valid: true, regions } };
+  const invalid = [...keysOf.keys()].filter((id) => faultyParts.has((partOf as (id: Id) => string)(id))).sort();
+  const bad = new Set(invalid);
+  const standing: Region[] = [];
+  const lost: RegionRef[] = [];
+  for (const region of regions) {
+    if (region.outer.curves.some((id) => bad.has(id))) continue; // a region of a faulty part
+    if (lostBySample.has(region) || region.holes.some((loop) => loop.curves.some((id) => bad.has(id)))) lost.push(region.ref);
+    else standing.push(region);
+  }
+  return { profile: { valid: false, regions: [], partial: { regions: standing, curves: invalid, lost } }, ...(problems.length > 0 ? { tight: problems[0] } : {}) };
+}
+
+// A point of a curve away from its ends, by which the region a faulty part lies in is found (D79):
+// the middle of a line, an arc and the polyline of a spline; the rightmost point of a circle.
+function middleOf(s: Shape): Vec2 {
+  switch (s.kind) {
+    case 'line':
+      return [(s.pa[0] + s.pb[0]) / 2, (s.pa[1] + s.pb[1]) / 2];
+    case 'arc': {
+      const angle = s.start + s.sweep / 2;
+      return [s.c[0] + s.r * Math.cos(angle), s.c[1] + s.r * Math.sin(angle)];
+    }
+    case 'circle':
+      return [s.c[0] + s.r, s.c[1]];
+    case 'spline': {
+      const half = s.along[s.along.length - 1] / 2;
+      let k = 0;
+      while (k + 2 < s.along.length && s.along[k + 1] < half) k++;
+      const step = s.along[k + 1] - s.along[k];
+      const t = step > 0 ? (half - s.along[k]) / step : 0;
+      return [s.pts[k][0] + t * (s.pts[k + 1][0] - s.pts[k][0]), s.pts[k][1] + t * (s.pts[k + 1][1] - s.pts[k][1])];
+    }
+    default:
+      return unreachable(s, 'shape');
+  }
 }
 
 // ---------------------------------------------------------------- checks of an outline

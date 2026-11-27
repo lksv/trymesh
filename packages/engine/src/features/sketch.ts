@@ -8,7 +8,7 @@ import type { SolvedSketch, Step, StepContext } from '../recompute/state';
 import { entryOrder } from '../references/derive';
 import type { DerivedGeometry } from '../references/spec';
 import { sketchWorld, stepBase } from '../references/world';
-import { type SketchGeometry, measure, ownVariables, profileOf, solverSetup } from '../sketch';
+import { BROAD_PHASE, type SketchGeometry, measure, ownVariables, profileOf, solverSetup, standingRegions } from '../sketch';
 import { MAX_SPLINE_POINTS, MIN_SPLINE_POINTS } from '../spline';
 import { AXES_GEOMETRY, CURVE_KINDS, CURVE_POINTS, constraintOperands, constraintPath, curvePoints, emptySketch, isDriving } from '../sketch-content';
 import type { Constraint, Curve, FeatureResult, Id, Issue, ResultCurve, SketchFeature, SolveInput, SolveResult, StoredValue } from '../types';
@@ -257,7 +257,8 @@ function step(feature: SketchFeature, { state, settings, deps, done, failed, dra
   const { curves, joins, derived } = world;
   geometry = world.geometry;
   for (const failure of derived.warnings) warnings.push(issue(failure.code, failure.refs, failure.detail));
-  const profile = profileOf([...curves.values()], joins, geometry, settings.chordTolerance);
+  // with what stands of an invalid profile (D79): the regions of the parts no fault reaches
+  const profile = profileOf([...curves.values()], joins, geometry, settings.chordTolerance, BROAD_PHASE, { partial: true });
   // the result lists no hidden point (the far points of the axes)
   const hidden = new Set([...(AXES_GEOMETRY.hidden ?? []), ...Object.values(resolved).flatMap((reference) => reference.geometry.hidden ?? []), ...Object.values(derived.entries).flatMap((entry) => entry.hidden ?? [])]);
   const resultPoints = Object.fromEntries(Object.entries(geometry.points).filter(([id]) => !hidden.has(id)));
@@ -275,7 +276,8 @@ function step(feature: SketchFeature, { state, settings, deps, done, failed, dra
       redundant: result.redundant,
       measurements: measure(feature, setup.input.curves, geometry),
       valid: profile.valid,
-      regions: profile.regions.map((region) => ({ ref: region.ref, loops: [region.outer, ...region.holes].map((loop) => Float64Array.from(loop.xy)) })),
+      regions: standingRegions(profile).map((region) => ({ ref: region.ref, loops: [region.outer, ...region.holes].map((loop) => Float64Array.from(loop.xy)) })),
+      ...(profile.partial ? { invalidCurves: profile.partial.curves } : {}),
       ...(derived.openEnds ? { openEnds: derived.openEnds } : {}),
     },
   };

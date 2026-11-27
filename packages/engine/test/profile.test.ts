@@ -1,8 +1,9 @@
-// Detection of profiles and regions, reference dimensions, the input of the solver.
+// Detection of profiles and regions, reference dimensions, the input of the solver; the regions
+// that stand when a part of the sketch is faulty (D79, docs/gridfinity/m3-region-per-loop.md).
 import { describe, expect, it } from 'vitest';
 import type { Command, Constraint, Curve, Document, SketchFeature } from '../src/types';
 import { applyCommand, emptyDocument, emptySketch } from '../src/document';
-import { type Loop, type SketchGeometry, detectProfile, measure, solverSetup } from '../src/sketch';
+import { type Loop, type Profile, type SketchGeometry, detectProfile, measure, pointJoins, profileOf, profileProblem, sketchCurves, solverSetup, standingRegions } from '../src/sketch';
 
 type Entry = [id: string, curve: Curve, radius?: number];
 
@@ -222,5 +223,197 @@ describe('reference dimensions and the input of the solver', () => {
     // the positions of the points do not belong in the stamp
     const moved = sketch({ ...RECT, p3: [41, 31], c: [10, 10] }, [...RECT_LINES, ['k', { type: 'circle', center: 'c' }, 4]], dims);
     expect(solverSetup(moved, {}).stamp).toBe(setup.stamp);
+  });
+});
+
+// D79: validity per part of the sketch. `judge` gives the profile with the partial result and the
+// profile without it (what the sketch tools and master compute); `radii` overrides the radii of the
+// sketch (a radius of 0, which the commands refuse).
+describe('the regions that stand (D79)', () => {
+  const judge = (s: SketchFeature, tolerance = 0.01, radii: Record<string, number> = {}) => {
+    const g = { ...geometry(s), radii: { ...s.radii, ...radii } };
+    const args = [sketchCurves(s, {}), pointJoins(s, g), g, tolerance] as const;
+    const partial = profileOf(...args, undefined, { partial: true });
+    const plain = profileOf(...args);
+    // without the option: the answer of master (no partial; nothing when invalid)
+    expect(plain.partial).toBeUndefined();
+    if (!plain.valid) expect(plain).toEqual({ valid: false, regions: [] });
+    else expect(partial).toEqual(plain);
+    expect(partial.valid).toBe(plain.valid);
+    expect(partial.regions).toEqual(plain.regions);
+    return partial;
+  };
+  const loops = (regions: { ref: { outerLoop: string[] } }[]): string[] => regions.map((r) => r.ref.outerLoop.join(','));
+  const summary = (p: Profile) => ({ valid: p.valid, standing: loops(standingRegions(p)), curves: p.partial?.curves ?? [], lost: loops(p.partial?.lost.map((ref) => ({ ref })) ?? []) });
+  const circleAt = (id: string, center: string, r: number): Entry => [id, { type: 'circle', center }, r];
+  const arc = (center: string, start: string, end: string): Curve => ({ type: 'arc', center, start, end });
+  const square = (prefix: string, x: number, y: number, size: number): { points: Record<string, [number, number]>; curves: Entry[] } => ({
+    points: { [`${prefix}1`]: [x, y], [`${prefix}2`]: [x + size, y], [`${prefix}3`]: [x + size, y + size], [`${prefix}4`]: [x, y + size] },
+    curves: [
+      [`${prefix}a`, line(`${prefix}1`, `${prefix}2`)],
+      [`${prefix}b`, line(`${prefix}2`, `${prefix}3`)],
+      [`${prefix}c`, line(`${prefix}3`, `${prefix}4`)],
+      [`${prefix}d`, line(`${prefix}4`, `${prefix}1`)],
+    ],
+  });
+  const TAB = square('t', 100, 0, 20);
+  // an arc and its chord whose region is thinner than the chord tolerance 0.01 (a sagitta of 0.005):
+  // the arc is one segment and the loop has two points
+  const sliver = (prefix: string, x: number, y: number): { points: Record<string, [number, number]>; curves: Entry[] } => ({
+    points: { [`${prefix}c`]: [x, y], [`${prefix}s`]: [x + 100 * Math.cos(-0.01), y + 100 * Math.sin(-0.01)], [`${prefix}e`]: [x + 100 * Math.cos(0.01), y + 100 * Math.sin(0.01)] },
+    curves: [
+      [`${prefix}A`, arc(`${prefix}c`, `${prefix}s`, `${prefix}e`)],
+      [`${prefix}L`, line(`${prefix}e`, `${prefix}s`)],
+    ],
+  });
+
+  it('no fault: the path of before, no partial result', () => {
+    const p = judge(sketch({ ...RECT, ...TAB.points }, [...RECT_LINES, ...TAB.curves]));
+    expect(p.valid).toBe(true);
+    expect(p.partial).toBeUndefined();
+    expect(loops(p.regions)).toEqual(['l1,l2,l3,l4', 'ta,tb,tc,td']);
+  });
+
+  it('two outlines apart, one degenerate (an arc of radius 0 between two lines, the scoop): the other stands with the polygon it has alone', () => {
+    // the scoop: a rectangle whose corner round has shrunk to nothing; its lines end at one place unjoined
+    const s = sketch({ ...TAB.points, a: [0, 0], b: [30, 0], c: [30, 20], d: [0, 20], e: [0, 20], f: [0, 20] }, [
+      ...TAB.curves,
+      ['sc_l1', line('a', 'b')],
+      ['sc_l2', line('b', 'c')],
+      ['sc_l3', line('c', 'd')],
+      ['sc_arc', arc('f', 'e', 'd')],
+      ['sc_l4', line('e', 'a')],
+    ]);
+    const p = judge(s);
+    expect(summary(p)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['sc_arc', 'sc_l1', 'sc_l2', 'sc_l3', 'sc_l4'], lost: [] });
+    expect(p.regions).toEqual([]);
+    const alone = judge(sketch(TAB.points, TAB.curves));
+    expect(standingRegions(p)).toEqual(alone.regions);
+  });
+
+  it('every part faulty: no region, as before', () => {
+    const p = judge(sketch({ a: [0, 0], b: [10, 10], c: [0, 10], d: [10, 0] }, [['x', line('a', 'b')], ['y', line('c', 'd')]]));
+    expect(summary(p)).toEqual({ valid: false, standing: [], curves: ['x', 'y'], lost: [] });
+  });
+
+  it('two outlines that cross or touch: both faulty, the rest stands; a circle tangent to an edge of a rectangle is the same', () => {
+    const crossing = square('q', 30, 20, 20); // over the corner (40, 30) of RECT
+    const p = judge(sketch({ ...RECT, ...crossing.points, ...TAB.points }, [...RECT_LINES, ...crossing.curves, ...TAB.curves]));
+    expect(summary(p)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['l1', 'l2', 'l3', 'l4', 'qa', 'qb', 'qc', 'qd'], lost: [] });
+    const tangent = judge(sketch({ ...RECT, c: [10, 4], ...TAB.points }, [...RECT_LINES, circleAt('k', 'c', 4), ...TAB.curves]));
+    expect(summary(tangent)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['k', 'l1', 'l2', 'l3', 'l4'], lost: [] });
+  });
+
+  it('a faulty slot inside a plate (its arcs of no length, its lines on each other): the plate is lost by a sample, outlines elsewhere stand', () => {
+    const s = sketch({ ...RECT, s1: [10, 15], s2: [30, 15], s3: [30, 15], s4: [10, 15], m1: [10, 15], m2: [30, 15], ...TAB.points }, [
+      ...RECT_LINES,
+      ['st', line('s1', 's2')],
+      ['sr', arc('m2', 's2', 's3')],
+      ['sb', line('s3', 's4')],
+      ['sl', arc('m1', 's4', 's1')],
+      ...TAB.curves,
+    ]);
+    expect(summary(judge(s))).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['sb', 'sl', 'sr', 'st'], lost: ['l1,l2,l3,l4'] });
+  });
+
+  it('a spline that crosses itself inside a plate keeps its shape: the plate is lost; across an outline, that outline is faulty too', () => {
+    const knot = { n1: [5, 5], n2: [35, 5], n3: [35, 25], n4: [15, 25], n5: [15, -5] } as Record<string, [number, number]>;
+    // inside: the knot's lowest control point is outside, the curve itself stays above y = 0
+    const inside = { ...knot, n5: [15, 2] } as Record<string, [number, number]>;
+    const p = judge(sketch({ ...RECT, ...inside, ...TAB.points }, [...RECT_LINES, ['k', { type: 'spline', points: ['n1', 'n2', 'n3', 'n4', 'n5'] }], ...TAB.curves]));
+    expect(summary(p)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['k'], lost: ['l1,l2,l3,l4'] });
+    const across = judge(sketch({ ...RECT, ...knot, n5: [15, -10], ...TAB.points }, [...RECT_LINES, ['k', { type: 'spline', points: ['n1', 'n2', 'n3', 'n4', 'n5'] }], ...TAB.curves]));
+    expect(summary(across)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['k', 'l1', 'l2', 'l3', 'l4'], lost: [] });
+  });
+
+  it('a sound hole inside a faulty outline stands; a line of no length joined to an outline makes the outline faulty', () => {
+    const s = sketch({ ...RECT, z: [0, 0], c: [20, 15] }, [...RECT_LINES, ['zero', line('p1', 'z')], circleAt('k', 'c', 5)]);
+    expect(summary(judge(s))).toEqual({ valid: false, standing: ['k'], curves: ['l1', 'l2', 'l3', 'l4', 'zero'], lost: [] });
+  });
+
+  it('a circle of radius 0 inside a plate: the plate stands without the hole; a stray line of no length spoils nothing', () => {
+    const s = sketch({ ...RECT, c: [20, 15], z1: [60, 60], z2: [60, 60] }, [...RECT_LINES, circleAt('k', 'c', 5), ['stray', line('z1', 'z2')]]);
+    const p = judge(s, 0.01, { k: 0 });
+    expect(summary(p)).toEqual({ valid: false, standing: ['l1,l2,l3,l4'], curves: ['k', 'stray'], lost: [] });
+    expect(standingRegions(p)[0].holes).toEqual([]);
+    expect(standingRegions(p)[0]).toEqual(judge(sketch(RECT, RECT_LINES)).regions[0]);
+  });
+
+  it('two loops joined by a dangling line, one of them faulty: one part, both lost', () => {
+    const a = square('a', 0, 0, 10);
+    const b = square('b', 20, 0, 10);
+    const s = sketch({ ...a.points, ...b.points, z: [30, 10], ...TAB.points }, [...a.curves, ...b.curves, ['bridge', line('a2', 'b1')], ['zero', line('b3', 'z')], ...TAB.curves]);
+    expect(summary(judge(s))).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['aa', 'ab', 'ac', 'ad', 'ba', 'bb', 'bc', 'bd', 'bridge', 'zero'], lost: [] });
+  });
+
+  it('a faulty construction curve is ignored', () => {
+    const p = judge(sketch({ ...RECT, z1: [5, 5], z2: [5, 5] }, [...RECT_LINES, ['zero', { ...line('z1', 'z2'), construction: true }]]));
+    expect(p.valid).toBe(true);
+  });
+
+  it('a sound part inside a face of a faulty part stands; a region that holds a sound part whose own face is lost stands with it as a hole', () => {
+    // RECT holds the square q, and q holds a crossed pair of lines
+    const q = square('q', 10, 5, 20);
+    const s = sketch({ ...RECT, ...q.points, x1: [15, 10], x2: [25, 20], y1: [15, 20], y2: [25, 10] }, [...RECT_LINES, ...q.curves, ['x', line('x1', 'x2')], ['y', line('y1', 'y2')]]);
+    const p = judge(s);
+    expect(summary(p)).toEqual({ valid: false, standing: ['l1,l2,l3,l4'], curves: ['x', 'y'], lost: ['qa,qb,qc,qd'] });
+    expect(standingRegions(p)[0].holes.map((hole) => [...new Set(hole.curves)].sort())).toEqual([['qa', 'qb', 'qc', 'qd']]);
+  });
+
+  it('many slivers and a sound region beside them: every sliver found in one pass', () => {
+    const parts = [0, 1, 2, 3, 4].map((i) => sliver(`v${i}`, 200 + 10 * i, 50 * i));
+    const s = sketch(Object.assign({ ...TAB.points }, ...parts.map((part) => part.points)), [...TAB.curves, ...parts.flatMap((part) => part.curves)]);
+    const p = judge(s);
+    expect(summary(p)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: parts.flatMap((part) => part.curves.map(([id]) => id)).sort(), lost: [] });
+    // the first problem of the collecting path is the first sliver in the order of the regions
+    const g = geometry(s);
+    expect(profileProblem(sketchCurves(s, {}), pointJoins(s, g), g, 0.01, true)?.curves).toEqual(['v0A', 'v0L']);
+  });
+
+  it('three parts whose polygons cross in two pairs, in both orders along x: all three faulty', () => {
+    // a D (an arc of radius 10, from -0.3 to 0.3, closed by a line) and two triangles whose tips lie
+    // between the arc and its polygon, at the middles of two of its seven chords: the curves do not
+    // touch, the polygons cross; mirrored in x the order of the sweep is the other
+    const build = (mirror: number) => {
+      const at = (r: number, angle: number, across = 0): [number, number] => [mirror * (r * Math.cos(angle) - across * Math.sin(angle)), r * Math.sin(angle) + across * Math.cos(angle)];
+      const points: Record<string, [number, number]> = { o: [0, 0], ds: at(10, -0.3), de: at(10, 0.3) };
+      const curves: Entry[] = [mirror > 0 ? ['D', arc('o', 'ds', 'de')] : ['D', arc('o', 'de', 'ds')], ['Dl', line('de', 'ds')]];
+      for (const [name, k] of [['u', 3], ['w', 1]] as const) {
+        const angle = -0.3 + (0.6 * (k + 0.5)) / 7;
+        Object.assign(points, { [`${name}1`]: at(9.995, angle), [`${name}2`]: at(9.85, angle, -0.05), [`${name}3`]: at(9.85, angle, 0.05) });
+        curves.push([`${name}a`, line(`${name}1`, `${name}2`)], [`${name}b`, line(`${name}2`, `${name}3`)], [`${name}c`, line(`${name}3`, `${name}1`)]);
+      }
+      return sketch({ ...points, ...TAB.points }, [...curves, ...TAB.curves]);
+    };
+    for (const mirror of [1, -1]) {
+      const s = build(mirror);
+      const p = judge(s);
+      expect(summary(p)).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['D', 'Dl', 'ua', 'ub', 'uc', 'wa', 'wb', 'wc'], lost: [] });
+      // no pair of curves touches: the polygons are what fails
+      const g = geometry(s);
+      const tight = profileProblem(sketchCurves(s, {}), pointJoins(s, g), g, 0.01);
+      expect(tight?.curves[0]).toBe('D');
+    }
+  });
+
+  it('a sliver region with a faulty part inside it, whose part has another region: the sliver still makes its part faulty', () => {
+    const v = sliver('v', 0, -50);
+    // the triangle on the other side of the chord, and two short crossing lines inside the sliver
+    const s = sketch({ ...v.points, t: [90, -50], x1: [99.997, -50.0005], x2: [99.998, -49.9995], y1: [99.997, -49.9995], y2: [99.998, -50.0005], ...TAB.points }, [
+      ...v.curves,
+      ['vt1', line('vs', 't')],
+      ['vt2', line('t', 've')],
+      ['x', line('x1', 'x2')],
+      ['y', line('y1', 'y2')],
+      ...TAB.curves,
+    ]);
+    expect(summary(judge(s))).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['vA', 'vL', 'vt1', 'vt2', 'x', 'y'], lost: [] });
+  });
+
+  it('an arc of a sketch that is not solved (its end off the circle of its start) in a faulty part: read on the circle of its start', () => {
+    // the arc of radius 5 about (20, 15) from (25, 15) to an end at radius 3; a line crosses it; the
+    // middle of the arc is taken on the circle of its start, inside the plate: the plate is lost
+    const s = sketch({ ...RECT, c: [20, 15], s: [25, 15], e: [17, 15], a: [20, 12], b: [20, 25] }, [...RECT_LINES, ['A', arc('c', 's', 'e')], ['x', line('a', 'b')]]);
+    expect(summary(judge(s))).toEqual({ valid: false, standing: [], curves: ['A', 'x'], lost: ['l1,l2,l3,l4'] });
   });
 });

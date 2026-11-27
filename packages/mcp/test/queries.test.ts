@@ -274,3 +274,31 @@ describe('the consistency of the queries (D73)', () => {
     expect(call(model(), { query: 'catalog', args: { catalog: 'materials' } })).toEqual({ error: 'invalidArguments: catalog: catalog: there is no argument "catalog"; the arguments are: name, key' });
   });
 });
+
+describe('the query sketchRegions on a partly invalid sketch (D79)', () => {
+  it('lists the regions that stand, numbered among them, with the curves that make none', () => {
+    const engine = newEngine();
+    const at = (id: string, x: number, y: number): Command => ({ type: 'addPoint', sketch: 's', id, x, y });
+    const line = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: 's', id, curve: { type: 'line', a, b } });
+    execute(engine, {
+      type: 'batch',
+      commands: [
+        { type: 'addFeature', feature: { id: 's', name: 's', suppressed: false, type: 'sketch', plane: { kind: 'base', plane: 'XY' }, points: {}, radii: {}, curves: {}, constraints: {}, external: {}, solved: { inputs: '', external: {} } } },
+        at('x1', 0, 0),
+        at('x2', 10, 10),
+        at('y1', 0, 10),
+        at('y2', 10, 0),
+        line('x', 'x1', 'x2'),
+        line('y', 'y1', 'y2'),
+        { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 3 },
+        at('o', 30, 0),
+        { type: 'addCurve', sketch: 's', id: 'm', curve: { type: 'circle', center: 'o' }, radius: 4 },
+      ],
+    });
+    // the circle k is crossed by the lines; m stands
+    const answer = call(engine, { query: 'sketchRegions', args: { sketch: 's' } });
+    expect(answer).toEqual({ status: 'invalid', total: 1, from: 0, regions: [{ index: 0, ref: { outerLoop: ['m'] }, area: expect.closeTo(Math.PI * 16, 0), box: expect.any(Array), holes: 0 }], invalidCurves: ['k', 'x', 'y'] });
+    expect(call(engine, { query: 'sketchRegions', args: { sketch: 's', index: 0 } }).regions[0].ref).toEqual({ outerLoop: ['m'] });
+    expect(call(engine, { query: 'sketchRegions', args: { sketch: 's', curve: 'k' } })).toMatchObject({ status: 'invalid', total: 0, regions: [] });
+  });
+});

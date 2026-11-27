@@ -1,5 +1,5 @@
-// The tool Offset (D80): a click on a curve of a closed outline draws a copy of the outline held at
-// the distance of the options, outside or inside it. The batch is sent as the engine's sketch tool
+// The tool Offset (D80): a click on a curve of a closed outline (lines, round corners, or a circle)
+// draws a copy of the outline held at the distance of the options, outside or inside it. The batch is sent as the engine's sketch tool
 // made it: the switch of construction curves does not apply, the copy follows its source.
 import { type Expr, sketchTool } from '@trymesh/engine';
 import { h, markProblem } from '../dom';
@@ -72,7 +72,7 @@ export const offset: SketchPlaceTool<OffsetOptions> = {
         h('label', {}, 'Distance', distance),
         side('outside', 'Outside the outline'),
         side('inside', 'Inside the outline'),
-        h('p', { className: 'hint' }, 'Click a curve of a closed outline. The whole outline is copied at the distance, held by constraints, so the copy follows the outline and the distance; the ring between them is a region of its own. A parameter as the distance changes every dimension of the copy at once. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were.'),
+        h('p', { className: 'hint' }, 'Click a curve of a closed outline of lines, round corners or a circle. The whole outline is copied at the distance and held by constraints, every line by a dimension of its own: a parameter as the distance changes them all at once. A change too large for one step ends in a conflict of the sketch: undo it and take it in parts. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were. A wall that needs no second loop in the sketch is simpler as the offset of the profile of its extrusion.'),
       ];
     },
   },

@@ -51,12 +51,13 @@ const arc = (center: Id, start: Id, end: Id): Curve => ({ type: 'arc', center, s
 const extrude = (id: Id, regions: Id[][]): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: S, regions: regions.map((outerLoop) => ({ outerLoop: [...outerLoop].sort() })) }, extent: { type: 'distance', start: 0, distance: 5 }, operation: 'new' } });
 const RECT: Record<Id, [number, number]> = { r1: [0, 0], r2: [60, 0], r3: [60, 40], r4: [0, 40] };
 const RECT_LINES: Record<Id, Curve> = { ra: line('r1', 'r2'), rb: line('r2', 'r3'), rc: line('r3', 'r4'), rd: line('r4', 'r1') };
+const HELD: Record<Id, Constraint> = { h1: { type: 'horizontal', line: 'ra' }, v1: { type: 'vertical', line: 'rb' }, h2: { type: 'horizontal', line: 'rc' }, v2: { type: 'vertical', line: 'rd' } };
 // what the batch made, in a form to compare
 const constraintsOf = (doc: Document, ids: Id[]) => ids.map((id) => sketchOf(doc).constraints[id]);
 const at = (doc: Document, id: Id): [number, number] => [sketchOf(doc).points[id].x, sketchOf(doc).points[id].y];
 
 // A rectangle 60 × 40 with corners of radius 6 at the corners named (r2 and r3: the right side).
-function rounded(corners: ('r1' | 'r2' | 'r3' | 'r4')[], tangents = true): Document {
+function rounded(corners: ('r1' | 'r2' | 'r3' | 'r4')[], tangents = true, held = false): Document {
   const points: Record<Id, [number, number]> = {};
   const curves: Record<Id, Curve> = {};
   const constraints: Record<Id, Constraint> = {};
@@ -79,6 +80,7 @@ function rounded(corners: ('r1' | 'r2' | 'r3' | 'r4')[], tangents = true): Docum
     } else points[corner] = RECT[corner];
   });
   names.forEach((name, i) => (curves[name] = line(ends[i].out, ends[(i + 1) % 4].in)));
+  if (held) names.forEach((name, i) => (constraints[`${name}hv`] = { type: i % 2 === 0 ? 'horizontal' : 'vertical', line: name }));
   return build(points, curves, constraints);
 }
 
@@ -105,20 +107,46 @@ describe('the catalog entry', () => {
 });
 
 describe('the walk, the copy and its constraints', () => {
-  it('a rectangle: four points, four lines in the direction of their sources, a distance per side', () => {
-    const { doc, ids } = offset(build(RECT, RECT_LINES), { curve: 'rb', distance: 'wall', side: 'inside' });
+  it('a rectangle held to the axes: four points, four lines in the direction of their sources, per line an angle of 0 and an oriented distance', () => {
+    const { doc, ids } = offset(build(RECT, RECT_LINES, HELD), { curve: 'rb', distance: 'wall', side: 'inside' });
     expect(ids.sources).toEqual(['rb', 'rc', 'rd', 'ra']);
     expect(ids.curves).toEqual(['x_c1', 'x_c2', 'x_c3', 'x_c4']);
     expect(ids.ring).toEqual(ids.sources);
     expect(ids.points.map((p) => at(doc, p))).toEqual([[58.5, 1.5], [58.5, 38.5], [1.5, 38.5], [1.5, 1.5]]);
     expect(ids.curves.map((c) => sketchOf(doc).curves[c])).toEqual([line(ids.points[0], ids.points[1]), line(ids.points[1], ids.points[2]), line(ids.points[2], ids.points[3]), line(ids.points[3], ids.points[0])]);
-    expect(constraintsOf(doc, ids.distances)).toEqual(ids.sources.map((source, i) => ({ type: 'distanceLineLine', a: ids.curves[i], b: source, value: 1.5, driving: true })));
+    // the distance at the first end in the walk (no end is tangent), from the lower or the left point
+    expect(constraintsOf(doc, ids.distances)).toEqual([
+      { type: 'horizontalDistance', a: ids.points[0], b: 'r2', value: 1.5, driving: true },
+      { type: 'verticalDistance', a: ids.points[1], b: 'r3', value: 1.5, driving: true },
+      { type: 'horizontalDistance', a: 'r4', b: ids.points[2], value: 1.5, driving: true },
+      { type: 'verticalDistance', a: 'r1', b: ids.points[3], value: 1.5, driving: true },
+    ]);
     expect(sketchOf(doc).expressions?.[`constraints/${ids.distances[0]}/value`]).toBe('wall');
-    expect([ids.constraints, ids.helpers, ids.unheld, ids.patched]).toEqual([[], [], [], []]);
+    expect(constraintsOf(doc, ids.constraints)).toEqual(ids.sources.map((source, i) => ({ type: 'angle', a: source, b: ids.curves[i], value: 0, driving: true })));
+    expect([ids.helpers, ids.unheld, ids.patched]).toEqual([[], [], []]);
     // outside: the copy is the outer loop
-    const out = offset(build(RECT, RECT_LINES), { curve: 'ra', distance: 2 });
+    const out = offset(build(RECT, RECT_LINES, HELD), { curve: 'ra', distance: 2 });
     expect(out.ids.ring).toEqual(out.ids.curves);
     expect(out.ids.points.map((p) => at(out.doc, p))).toEqual([[-2, -2], [62, -2], [62, 42], [-2, 42]]);
+  });
+
+  it('a line that lies along an axis but is not held to it takes the helper of a tilted line: a point on the copy, a construction line square to the source', () => {
+    const { doc, ids } = offset(build(RECT, RECT_LINES, { h: { type: 'horizontal', line: 'rc' } }), { curve: 'ra', distance: 2 });
+    // three lines not held: a construction line and a helper point each; the held one has none
+    expect(ids.helpers).toHaveLength(6);
+    const [lines, points] = [ids.helpers.slice(0, 3), ids.helpers.slice(3)];
+    expect(lines.every((c) => sketchOf(doc).curves[c].construction === true)).toBe(true);
+    expect(points.map((p) => at(doc, p))).toEqual([[0, -2], [62, 0], [-2, 40]]);
+    expect(constraintsOf(doc, ids.constraints).filter((c) => c.type === 'angle' && c.a === 'ra')).toEqual([
+      { type: 'angle', a: 'ra', b: ids.curves[0], value: 0, driving: true },
+      { type: 'angle', a: 'ra', b: lines[0], value: -Math.PI / 2, driving: true },
+    ]);
+    expect(constraintsOf(doc, ids.distances)).toEqual([
+      { type: 'distance', a: 'r1', b: points[0], value: 2, driving: true },
+      { type: 'distance', a: 'r2', b: points[1], value: 2, driving: true },
+      { type: 'verticalDistance', a: 'r3', b: ids.points[2], value: 2, driving: true },
+      { type: 'distance', a: 'r4', b: points[2], value: 2, driving: true },
+    ]);
   });
 
   it('an outline drawn clockwise is walked counter-clockwise, each copy in the direction of its source', () => {
@@ -135,7 +163,7 @@ describe('the walk, the copy and its constraints', () => {
     expect(ids.points).toHaveLength(4);
   });
 
-  it('a circle: a copy on its centre and a gauge of two points level with it', () => {
+  it('a circle: a copy on its centre and a gauge of two points on two rays held to origin/x', () => {
     const doc = build({ c: [5, 5] }, { ci: [{ type: 'circle', center: 'c' }, 8] });
     for (const side of ['outside', 'inside'] as const) {
       const { doc: after, ids } = offset(doc, { curve: 'ci', distance: 3, side });
@@ -143,27 +171,32 @@ describe('the walk, the copy and its constraints', () => {
       expect(sketchOf(after).curves[ids.curves[0]]).toEqual({ type: 'circle', center: 'c' });
       expect(sketchOf(after).radii[ids.curves[0]]).toBe(radius);
       expect(ids.points).toEqual([]);
-      expect(ids.helpers.map((p) => at(after, p))).toEqual([[13, 5], [5 + radius, 5]]);
-      const [p, q] = ids.helpers;
+      const [rayP, rayQ, p, q] = ids.helpers;
+      expect([at(after, p), at(after, q)]).toEqual([[13, 5], [5 + radius, 5]]);
+      expect([sketchOf(after).curves[rayP], sketchOf(after).curves[rayQ]]).toEqual([line('c', p, true), line('c', q, true)]);
       expect(constraintsOf(after, ids.constraints)).toEqual([
         { type: 'pointOnCurve', point: p, curve: 'ci' },
         { type: 'pointOnCurve', point: q, curve: ids.curves[0] },
-        { type: 'horizontalPoints', a: p, b: 'c' },
-        { type: 'horizontalPoints', a: q, b: 'c' },
+        { type: 'angle', a: 'origin/x', b: rayP, value: 0, driving: true },
+        { type: 'angle', a: 'origin/x', b: rayQ, value: 0, driving: true },
       ]);
       // from the point on the smaller circle to the one on the larger: positive on both sides
       expect(constraintsOf(after, ids.distances)).toEqual([{ type: 'horizontalDistance', a: side === 'outside' ? p : q, b: side === 'outside' ? q : p, value: 3, driving: true }]);
     }
   });
 
-  it('an arc with its chord: the line by its distance, the arc by a gauge; the arc of the copy on the centre of its source', () => {
-    const [p, q] = [-Math.PI / 6, (7 * Math.PI) / 6];
-    const doc = build({ c: [0, 0], e: [20 * Math.cos(p), 20 * Math.sin(p)], s: [20 * Math.cos(q), 20 * Math.sin(q)] }, { a: arc('c', 'e', 's'), l: line('s', 'e') });
-    const { doc: after, ids } = offset(doc, { curve: 'a', distance: 2, side: 'inside' });
-    expect(ids.sources).toEqual(['a', 'l']);
-    expect(sketchOf(after).curves[ids.curves[0]]).toEqual(arc('c', ids.points[0], ids.points[1]));
-    expect(constraintsOf(after, ids.distances).map((c) => c.type)).toEqual(['horizontalDistance', 'distanceLineLine']);
-    expect(ids.helpers).toHaveLength(2);
+  it('a rounded rectangle held to the axes: per line a parallel and a distance at its first tangent end, per joint the vertex across the line, per arc a centre of its own', () => {
+    const { doc, ids } = offset(rounded(['r1', 'r2', 'r3', 'r4'], true, true), { curve: 'ra', distance: 1 });
+    expect(ids.sources).toEqual(['ra', 'r2a', 'rb', 'r3a', 'rc', 'r4a', 'rd', 'r1a']);
+    expect(ids.helpers).toHaveLength(4);
+    // the arc of the copy on its own centre, drawn on the centre of its source
+    const arcOfCopy = sketchOf(doc).curves[ids.curves[1]] as Extract<Curve, { type: 'arc' }>;
+    expect(arcOfCopy.center).toBe(ids.helpers[0]);
+    expect(at(doc, arcOfCopy.center)).toEqual([54, 6]);
+    const types = constraintsOf(doc, ids.constraints).map((c) => c.type);
+    expect(['parallel', 'verticalPoints', 'horizontalPoints'].map((type) => types.filter((t) => t === type).length)).toEqual([4, 6, 6]);
+    // the bottom line: its distance at its start (a tangent end), from the copy below it
+    expect(constraintsOf(doc, [ids.distances[0]])).toEqual([{ type: 'verticalDistance', a: ids.points[0], b: 'r1o', value: 1, driving: true }]);
   });
 
   it('a construction outline gives a construction copy, patches nothing, and is not held back by an invalid profile', () => {
@@ -173,26 +206,22 @@ describe('the walk, the copy and its constraints', () => {
     expect(ids.patched).toEqual([]);
   });
 
-  it('the rectangle with two round corners gives the same constraints from any start curve; a rounded rectangle the same but for the line with the distance', () => {
+  it('the same constraints from every curve of an outline', () => {
+    // each constraint by its type and the sources of the copies it names, so that the IDs do not matter
     const set = (doc: Document, curve: Id): string[] => {
       const { doc: after, ids } = offset(doc, { curve, distance: 1 });
-      // each constraint by the sources of its copies, so that the IDs do not matter
       const sourceOf = new Map(ids.curves.map((c, i) => [c, ids.sources[i]]));
+      const named = (x: unknown): string => (typeof x !== 'string' ? '' : (sourceOf.get(x) ?? (ids.helpers.includes(x) || ids.points.includes(x) ? '*' : `=${x}`)));
       return [...ids.distances, ...ids.constraints].map((id) => {
         const c = sketchOf(after).constraints[id] as Record<string, unknown>;
-        return `${c.type}:${[c.a, c.b].map((x) => sourceOf.get(x as Id) ?? `=${x as string}`).sort().join(',')}`;
+        return `${c.type}:${['a', 'b', 'curve', 'line', 'point'].map((key) => named(c[key])).filter(Boolean).sort().join(',')}`;
       }).sort();
     };
-    const two = rounded(['r2', 'r3']);
-    const from = ['ra', 'r2a', 'rc'].map((curve) => set(two, curve));
-    expect(from[1]).toEqual(from[0]);
-    expect(from[2]).toEqual(from[0]);
-    expect(from[0]).toEqual(['distanceLineLine:=ra,ra', 'distanceLineLine:=rd,rd', 'parallel:=rb,rb', 'parallel:=rc,rc', 'tangent:r2a,ra', 'tangent:r2a,rb', 'tangent:r3a,rb', 'tangent:r3a,rc']);
-    const four = rounded(['r1', 'r2', 'r3', 'r4']);
-    const lines = (list: string[]): string[] => list.filter((entry) => !entry.startsWith('tangent'));
-    expect(lines(set(four, 'ra'))).toEqual(['distanceLineLine:=ra,ra', 'parallel:=rb,rb', 'parallel:=rc,rc']);
-    expect(lines(set(four, 'r2a'))).toEqual(['distanceLineLine:=rb,rb', 'parallel:=rc,rc', 'parallel:=rd,rd']);
-    expect(set(four, 'ra').filter((entry) => entry.startsWith('tangent'))).toHaveLength(8);
+    for (const doc of [rounded(['r2', 'r3'], true, true), rounded(['r1', 'r2', 'r3', 'r4'], true, true), rounded(['r2'], true, false)]) {
+      const curves = Object.keys(sketchOf(doc).curves);
+      const first = set(doc, curves[0]);
+      for (const curve of curves.slice(1)) expect(set(doc, curve)).toEqual(first);
+    }
   });
 
   it('`unheld`: the tangent joints of the source that no tangent constraint names', () => {
@@ -214,6 +243,13 @@ describe('what is refused', () => {
     expect(refusal(half, { curve: 'hb', distance: 1 })).toBe('the outline of "hb" is open at "h1": an offset needs a closed outline; projected curves and copies are not part of an outline here: draw an own outline over them (projectSketch with `as: "own"`)');
   });
 
+  it('a vertex joined to the origin is named by an end point of a curve of the outline, not by `origin`', () => {
+    const open = build(RECT, { ra: RECT_LINES.ra, rb: RECT_LINES.rb, rc: RECT_LINES.rc }, { o: { type: 'coincident', a: 'r1', b: 'origin' } });
+    expect(refusal(open, { curve: 'rb', distance: 1 })).toBe('the outline of "rb" is open at "r1": an offset needs a closed outline');
+    const branch = build({ ...RECT, m: [0, 20] }, { ...RECT_LINES, x: line('r1', 'm') }, { o: { type: 'coincident', a: 'r1', b: 'origin' } });
+    expect(refusal(branch, { curve: 'ra', distance: 1 })).toMatch(/^the outline of "ra" branches at "r1" \("ra", "rd", "x"\)/);
+  });
+
   it('an outline that crosses itself, a curve of no length', () => {
     const bow = build({ a: [0, 0], b: [10, 10], c: [10, 0], d: [0, 10] }, { l1: line('a', 'b'), l2: line('b', 'c'), l3: line('c', 'd'), l4: line('d', 'a') });
     expect(refusal(bow, { curve: 'l1', distance: 1 })).toMatch(/^the outline of "l1" crosses itself \("l\d", "l\d"\): it has no inside to offset$/);
@@ -225,18 +261,23 @@ describe('what is refused', () => {
     const straight = build({ ...RECT, m: [30, 0] }, { ra: line('r1', 'm'), rx: line('m', 'r2'), rb: RECT_LINES.rb, rc: RECT_LINES.rc, rd: RECT_LINES.rd });
     expect(refusal(straight, { curve: 'rb', distance: 1 })).toBe('"ra" and "rx" lie in one straight line and meet at "m": the copy of "m" would have no place of its own; join them into one line first');
     const disc = build({ c: [0, 0], e: [5, 0], w: [-5, 0] }, { top: arc('c', 'e', 'w'), bottom: arc('c', 'w', 'e') });
-    expect(refusal(disc, { curve: 'top', distance: 1 })).toBe('"bottom" and "top" are arcs that meet tangent at "e": the solver does not hold such a joint of a copy when the distance changes');
+    expect(refusal(disc, { curve: 'top', distance: 1 })).toBe('"bottom" and "top" are arcs that meet tangent at "e": the tool holds an arc by the lines it is joined to. Use the offset of the feature (`profile/offset`)');
   });
 
-  it('a sharp joint with an arc nearly tangent: refused at 2°, taken at 5.5°', () => {
+  it('an arc that meets a line or an arc in a corner: an arc with its chord, a concave side, a cap off tangent, nearly tangent under 5°', () => {
+    const [p, q] = [-Math.PI / 6, (7 * Math.PI) / 6];
+    const chord = build({ c: [0, 0], e: [20 * Math.cos(p), 20 * Math.sin(p)], s: [20 * Math.cos(q), 20 * Math.sin(q)] }, { a: arc('c', 'e', 's'), l: line('s', 'e') });
+    expect(refusal(chord, { curve: 'l', distance: 1 })).toBe('"a" and "l" meet in a corner (at 60°) at "s": the tool holds an arc only where it is joined tangent to a line at both its ends, or is a whole circle. The copy of this corner would have two places, the two crossings of its line and its circle, and no constraint chooses between them. Make the joint tangent (a `tangent` constraint), or use the offset of the feature (`profile/offset`), which needs no second loop in the sketch');
+    const concave = build({ ...RECT, qc: [80, 20] }, { ra: RECT_LINES.ra, rb: arc('qc', 'r3', 'r2'), rc: RECT_LINES.rc, rd: RECT_LINES.rd });
+    expect(refusal(concave, { curve: 'ra', distance: 1 })).toMatch(/^"ra" and "rb" meet in a corner \(at 135°\) at "r2": /);
     // two lines 10 apart closed on the right by a cap arc off tangent by θ at both ends
     const capped = (degrees: number): Document => {
       const theta = (degrees * Math.PI) / 180;
       return build({ k1: [-20, -5], k2: [0, -5], k3: [0, 5], k4: [-20, 5], kc: [-5 * Math.tan(theta), 0] }, { l1: line('k1', 'k2'), cap: arc('kc', 'k2', 'k3'), l2: line('k3', 'k4'), l3: line('k4', 'k1') });
     };
-    expect(refusal(capped(2), { curve: 'l1', distance: 1 })).toBe('"l1" and "cap" meet at "k2" at 2°, nearly tangent: the copy of "k2" would lie where its two curves almost touch, and it moves to their other crossing when the distance changes. Make the joint tangent (a `tangent` constraint), or sharper than 5°');
+    expect(refusal(capped(2), { curve: 'l1', distance: 1 })).toMatch(/^"l1" and "cap" meet nearly tangent \(at 2°\) at "k2": /);
+    expect(refusal(capped(20), { curve: 'l1', distance: 1 })).toMatch(/^"l1" and "cap" meet in a corner \(at 20°\) at "k2": .*use the offset of the feature \(`profile\/offset`\)/);
     expect(NEARLY_TANGENT).toBeCloseTo((5 * Math.PI) / 180, 12);
-    expect(offset(capped(5.5), { curve: 'l1', distance: 1 }).ids.distances).toHaveLength(4); // three lines and the gauge of the cap
   });
 
   it('a distance the outline cannot take, a copy that crosses itself or another curve, a copy out of range', () => {

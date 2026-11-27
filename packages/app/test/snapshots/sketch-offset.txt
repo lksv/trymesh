@@ -186,7 +186,7 @@
     + label.check
     +   input type=radio value="on"
     +   "Inside the outline"
-    + p.hint: "Click a curve of a closed outline. The whole outline is copied at the distance, held by constraints, so the copy follows the outline and the distance; the ring between them is a region of its own. A parameter as the distance changes every dimension of the copy at once. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were."
+    + p.hint: "Click a curve of a closed outline of lines, round corners or a circle. The whole outline is copied at the distance and held by constraints, every line by a dimension of its own: a parameter as the distance changes them all at once. A change too large for one step ends in a conflict of the sketch: undo it and take it in parts. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were. A wall that needs no second loop in the sketch is simpler as the offset of the profile of its extrusion."
   status: Click a curve of a closed outline; the distance and the side are set in the panel.
   view: 1 scene(s) set
 
@@ -211,7 +211,7 @@
   engine: diagnoseSketch("s1")
   engine: getState("s1")
   engine: diagnoseSketch("s1")  (x2)
-  engine: execute({"type":"batch","commands":[{"type":"addPoint","sketch":"s1","id":"p4","x":3,"y":3},{"type":"addPoint","sketch":"s1","id":"p5","x":37,"y":3},{"type":"addPoint","sketch":"s1","id":"p6","x":37,"y":27},{"type":"addPoint","sketch":"s1","id":"p7","x":3,"y":27},{"type":"addCurve","sketch":"s1","id":"c5","curve":{"type":"line","a":"p4","b":"p5"}},{"type":"addCurve","sketch":"s1","id":"c6","curve":{"type":"line","a":"p5","b":"p6"}},{"type":"addCurve","sketch":"s1","id":"c7","curve":{"type":"line","a":"p6","b":"p7"}},{"type":"addCurve","sketch":"s1","id":"c8","curve":{"type":"line","a":"p7","b":"p4"}},{"type":"addConstraint","sketch":"s1","id":"k5","constraint":{"type":"distanceLineLine","a":"c5","b":"c1","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k6","constraint":{"type":"distanceLineLine","a":"c6","b":"c2","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k7","constraint":{"type":"distanceLineLine","a":"c7","b":"c3","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k8","constraint":{"type":"distanceLineLine","a":"c8","b":"c4","value":3,"driving":true}},{"type":"updateFeature","id":"e1","patch":{"profile":{"regions":[{"outerLoop":["c1","c2","c3","c4"]},{"outerLoop":["c5","c6","c7","c8"]}]}}}]}) -> ok
+  engine: execute({"type":"batch","commands":[{"type":"addPoint","sketch":"s1","id":"p4","x":3,"y":3},{"type":"addPoint","sketch":"s1","id":"p5","x":37,"y":3},{"type":"addPoint","sketch":"s1","id":"p6","x":37,"y":27},{"type":"addPoint","sketch":"s1","id":"p7","x":3,"y":27},{"type":"addCurve","sketch":"s1","id":"c5","curve":{"type":"line","a":"p4","b":"p5"}},{"type":"addCurve","sketch":"s1","id":"c6","curve":{"type":"line","a":"p5","b":"p6"}},{"type":"addCurve","sketch":"s1","id":"c7","curve":{"type":"line","a":"p6","b":"p7"}},{"type":"addCurve","sketch":"s1","id":"c8","curve":{"type":"line","a":"p7","b":"p4"}},{"type":"addConstraint","sketch":"s1","id":"k5","constraint":{"type":"angle","a":"c1","b":"c5","value":0,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k6","constraint":{"type":"verticalDistance","a":"origin","b":"p4","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k7","constraint":{"type":"angle","a":"c2","b":"c6","value":0,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k8","constraint":{"type":"horizontalDistance","a":"p5","b":"p1","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k9","constraint":{"type":"angle","a":"c3","b":"c7","value":0,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k10","constraint":{"type":"verticalDistance","a":"p6","b":"p2","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k11","constraint":{"type":"angle","a":"c4","b":"c8","value":0,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k12","constraint":{"type":"horizontalDistance","a":"p3","b":"p7","value":3,"driving":true}},{"type":"updateFeature","id":"e1","patch":{"profile":{"regions":[{"outerLoop":["c1","c2","c3","c4"]},{"outerLoop":["c5","c6","c7","c8"]}]}}}]}) -> ok
   feature s1:
     + point p4: {"x":3,"y":3}
     + point p5: {"x":37,"y":3}
@@ -221,10 +221,14 @@
     + curve c6: {"type":"line","a":"p5","b":"p6"}
     + curve c7: {"type":"line","a":"p6","b":"p7"}
     + curve c8: {"type":"line","a":"p7","b":"p4"}
-    + constraint k5: {"type":"distanceLineLine","a":"c5","b":"c1","value":3,"driving":true}
-    + constraint k6: {"type":"distanceLineLine","a":"c6","b":"c2","value":3,"driving":true}
-    + constraint k7: {"type":"distanceLineLine","a":"c7","b":"c3","value":3,"driving":true}
-    + constraint k8: {"type":"distanceLineLine","a":"c8","b":"c4","value":3,"driving":true}
+    + constraint k5: {"type":"angle","a":"c1","b":"c5","value":0,"driving":true}
+    + constraint k6: {"type":"verticalDistance","a":"origin","b":"p4","value":3,"driving":true}
+    + constraint k7: {"type":"angle","a":"c2","b":"c6","value":0,"driving":true}
+    + constraint k8: {"type":"horizontalDistance","a":"p5","b":"p1","value":3,"driving":true}
+    + constraint k9: {"type":"angle","a":"c3","b":"c7","value":0,"driving":true}
+    + constraint k10: {"type":"verticalDistance","a":"p6","b":"p2","value":3,"driving":true}
+    + constraint k11: {"type":"angle","a":"c4","b":"c8","value":0,"driving":true}
+    + constraint k12: {"type":"horizontalDistance","a":"p3","b":"p7","value":3,"driving":true}
   feature e1:
     + {"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]},{"outerLoop":["c5","c6","c7","c8"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}
     - {"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}
@@ -233,12 +237,21 @@
     + p.hint: "Free (blue in the view): points p1, p2, p3, p5, p6, p7. Fixing the position of any of the points p2, p6 fully constrains the sketch: for example by two dimensions from the origin."
     -   p.hint: "Closed regions: 1"
     - p.hint: "Free (blue in the view): points p1, p2, p3. Fixing the position of the point p2 fully constrains the sketch: for example by two dimensions from the origin."
-    + h2: "Constraints and dimensions (8)"
+    + h2: "Constraints and dimensions (12)"
     - h2: "Constraints and dimensions (4)"
     + div.constraint.clickable title="A click shows whether the constraint follows from others"
     +   span.name
-    +     "Line to line distance"
-    +     small: "c5, c1"
+    +     "Angle"
+    +     small: "c1, c5"
+    +   input.value value="0" title="degrees, or an expression in radians (deg(30))"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Vertical distance"
+    +     small: "origin, p4"
     +   input.value value="3" title="mm, or an expression"
     +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
     +     input type=checkbox checked
@@ -246,8 +259,17 @@
     +   button.icon title="Delete the constraint": "✕"
     + div.constraint.clickable title="A click shows whether the constraint follows from others"
     +   span.name
-    +     "Line to line distance"
-    +     small: "c6, c2"
+    +     "Angle"
+    +     small: "c2, c6"
+    +   input.value value="0" title="degrees, or an expression in radians (deg(30))"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Horizontal distance"
+    +     small: "p5, p1"
     +   input.value value="3" title="mm, or an expression"
     +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
     +     input type=checkbox checked
@@ -255,8 +277,17 @@
     +   button.icon title="Delete the constraint": "✕"
     + div.constraint.clickable title="A click shows whether the constraint follows from others"
     +   span.name
-    +     "Line to line distance"
-    +     small: "c7, c3"
+    +     "Angle"
+    +     small: "c3, c7"
+    +   input.value value="0" title="degrees, or an expression in radians (deg(30))"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Vertical distance"
+    +     small: "p6, p2"
     +   input.value value="3" title="mm, or an expression"
     +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
     +     input type=checkbox checked
@@ -264,8 +295,17 @@
     +   button.icon title="Delete the constraint": "✕"
     + div.constraint.clickable title="A click shows whether the constraint follows from others"
     +   span.name
-    +     "Line to line distance"
-    +     small: "c8, c4"
+    +     "Angle"
+    +     small: "c4, c8"
+    +   input.value value="0" title="degrees, or an expression in radians (deg(30))"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Horizontal distance"
+    +     small: "p3, p7"
     +   input.value value="3" title="mm, or an expression"
     +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
     +     input type=checkbox checked
@@ -281,10 +321,14 @@
     - points #1d4ed8 size 7: 9 numbers, sum 380
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530 | 8 numbers, sum 527
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 527
-    + label "3" driving at [20, 1.5, 0]
-    + label "3" driving at [38.5, 15, 0]
-    + label "3" driving at [20, 28.5, 0]
-    + label "3" driving at [1.5, 15, 0]
+    + label "0°" driving at [20, 1.5, 0]
+    + label "3" driving at [1.5, 1.5, 0]
+    + label "0°" driving at [38.5, 15, 0]
+    + label "3" driving at [38.5, 1.5, 0]
+    + label "0°" driving at [20, 28.5, 0]
+    + label "3" driving at [38.5, 28.5, 0]
+    + label "0°" driving at [1.5, 15, 0]
+    + label "3" driving at [1.5, 28.5, 0]
     - fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
   view: mark at [20, 0, 0]
 

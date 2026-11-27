@@ -285,7 +285,7 @@ describe('sketch tools', () => {
     // D80: the index names the offset, and so do the texts of the profile offset and of the wall
     expect(apiIndex()).toContain('The tools of sketch_tool that draw (rectangle, polygon, fillet, offset, projectSketch)');
     expect(text).toContain('the offset draws a copy of a closed outline held at a distance from it and adds the region of the copy to every feature that reads the region the copy lies in');
-    expect(text).toContain('To hold an outline and its offset as two loops of one sketch, with the ring between them as a region of its own (a wall to extrude, a groove to cut, a lip), use the sketch tool `offset` instead of this field');
+    expect(text).toContain('This field is the robust way to a wall, a cavity or a clearance from one outline: use it whenever the second loop is not needed in the sketch itself. The sketch tool `offset` is for the case that needs it there');
     expect(text).toContain('is drawn with the sketch tool `offset` and extruded as the region `{ outerLoop: ids.ring }`');
     const tool = tools().find((candidate) => candidate.name === 'sketch_tool')!;
     expect((tool.inputSchema as any).properties.tool.enum).toEqual(Object.keys(SKETCH_TOOLS));

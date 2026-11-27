@@ -112,6 +112,23 @@ describe('faces', () => {
     expect(pixel(rgb, 100, 50 + 30, 50)).toEqual(times(PALETTE[0].color, shadeOf([0, 0, 1])));
   });
 
+  it('faces of two bodies in one plane: the body drawn first wins the overlap, in one colour (review of D81)', () => {
+    const [first, second] = [box([-10, -5, 0], [4, 5, 5]), box([-4, -5, 0], [10, 5, 5])];
+    for (const [a, b] of [[0, 1], [1, 0]]) {
+      const { rgb } = rasterPicture(model([{ solid: a === 0 ? first : second, color: PALETTE[a].color }, { solid: a === 0 ? second : first, color: PALETTE[b].color }]), TOP, 200, 100);
+      const cam = fittedCamera(TOP.from, TOP.up, [{ solid: first }, { solid: second }], 200, 100);
+      const face = times(PALETTE[a].color, shadeOf([0, 0, 1]));
+      // every pixel of the overlap, x from −4 to 4 and y from −5 to 5, short of its border
+      let wrong = 0;
+      for (let y = Math.ceil(50 - 5 / cam.scale) + 1; y <= Math.floor(50 + 5 / cam.scale) - 2; y++) {
+        for (let x = Math.ceil(100 - 4 / cam.scale) + 1; x <= Math.floor(100 + 4 / cam.scale) - 2; x++) if (pixel(rgb, 200, x, y).join() !== face.join()) wrong++;
+      }
+      expect(wrong, `drawn first: ${PALETTE[a].name}`).toBe(0);
+      // and no hole at the shared edges of the triangles of one body
+      for (let y = 10; y < 90; y++) for (let x = 15; x < 185; x++) expect(pixel(rgb, 200, x, y)).not.toEqual(rgbOf(BACKGROUND));
+    }
+  });
+
   it('a transform moves a body; an empty model is all background; 64 × 64 and 1600 × 1600 run', () => {
     const solid = box([-5, -5, 0], [5, 5, 5]);
     const moved = { matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [30, 0, 0] } as never;
@@ -127,6 +144,56 @@ describe('faces', () => {
     const large = rasterPicture(model([{ solid, color: PALETTE[0].color }], { lines: [boxEdges([-5, -5, 0], [5, 5, 5])] }), { from: [0.55, -0.7, 0.45], up: [0, 0, 1] }, 1600, 1600);
     expect(large.rgb).toHaveLength(1600 * 1600 * 3);
     expect(pixel(large.rgb, 1600, 800, 800)).not.toEqual(rgbOf(BACKGROUND));
+  });
+});
+
+describe('the orientation of a picture (review of D81)', () => {
+  // A plate with a block off its centre towards +X, +Y and +Z, reaching past the plate in X and Y,
+  // so that every named view shows the block on one side of the plate and above or below it.
+  const plate = box([-10, -10, 0], [10, 10, 2]);
+  const block = box([6, 6, 2], [14, 14, 8]);
+  const shot = (view: { from: Vec3; up: Vec3 }) => {
+    const { rgb } = rasterPicture(model([{ solid: plate, color: PALETTE[0].color }, { solid: block, color: PALETTE[1].color }]), view, 200, 200);
+    // the mean place of the pixels of each colour: the block orange, the plate blue
+    const mean = (is: (p: number[]) => boolean): { x: number; y: number; n: number } => {
+      let [x, y, n] = [0, 0, 0];
+      for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) if (is(pixel(rgb, 200, i, j))) [x, y, n] = [x + i, y + j, n + 1];
+      return { x: x / n, y: y / n, n };
+    };
+    return { block: mean(([r, , b]) => r > b + 60), plate: mean(([r, , b]) => b > r + 40) };
+  };
+  // The camera of the app is `fittedCamera`, drawn by three.js with `right` to the right and `up`
+  // up on the screen (`makeBasis(right, up, back)` of `Viewport.image`); the rows of a picture run
+  // from the top, so a part higher on the screen has a smaller row.
+  const VIEWS_OF: Record<string, { from: Vec3; up: Vec3; right: Vec3; screenUp: Vec3 }> = {
+    front: { from: [0, -1, 0], up: [0, 0, 1], right: [1, 0, 0], screenUp: [0, 0, 1] },
+    left: { from: [-1, 0, 0], up: [0, 0, 1], right: [0, -1, 0], screenUp: [0, 0, 1] },
+    top: { from: [0, 0, 1], up: [0, 1, 0], right: [1, 0, 0], screenUp: [0, 1, 0] },
+    bottom: { from: [0, 0, -1], up: [0, 1, 0], right: [-1, 0, 0], screenUp: [0, 1, 0] },
+  };
+
+  it('the camera of the app has the axes the views are said to have', () => {
+    for (const [name, view] of Object.entries(VIEWS_OF)) {
+      const cam = fittedCamera(view.from, view.up, [{ solid: plate }], 100, 100);
+      expect(cam.right.map((v) => v + 0), name).toEqual(view.right);
+      expect(cam.up.map((v) => v + 0), name).toEqual(view.screenUp);
+    }
+  });
+
+  it('front: X right, Z up; left: +Y on the left, Z up; top: X right, Y up; bottom: +X on the left, Y up', () => {
+    const front = shot(VIEWS_OF.front);
+    expect(front.block.x).toBeGreaterThan(front.plate.x + 20); // +X to the right
+    expect(front.block.y).toBeLessThan(front.plate.y - 20); // +Z up
+    const left = shot(VIEWS_OF.left);
+    expect(left.block.x).toBeLessThan(left.plate.x - 20); // +Y to the left
+    expect(left.block.y).toBeLessThan(left.plate.y - 20); // +Z up
+    const top = shot(VIEWS_OF.top);
+    expect(top.block.x).toBeGreaterThan(top.plate.x + 20); // +X to the right
+    expect(top.block.y).toBeLessThan(top.plate.y - 20); // +Y up
+    const bottom = shot(VIEWS_OF.bottom);
+    expect(bottom.block.n).toBeGreaterThan(0); // the part of the block past the plate
+    expect(bottom.block.x).toBeLessThan(bottom.plate.x - 20); // +X to the left
+    expect(bottom.block.y).toBeLessThan(bottom.plate.y - 20); // +Y up
   });
 });
 

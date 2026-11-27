@@ -224,3 +224,12 @@ Implemented on 2026-11-27 as D81, in the two commits of section 3: the move of p
 | 800 × 600 without a deflater | | | 1 440 773 | 1 921 032 | 96 % |
 
 A section by XZ through both bodies, 800 × 600, took 0.14 s through the operation (`callHostOperation`, the query `section` included), 19 840 characters. The pictures read well by eye: the faces of the two bodies at the light shades of their colours, the top lighter than the sides, the edges dark and thin, the 324 holes as rings, no hidden edge showing; with the section the cut walls are filled in the darker cut colour with their outlines. The bundle of the server, started with `--no-bridge`, answers `view_image` with an image and `drawnBy: "server"`, refuses `current`, and keeps `get_selection` at `notAvailable`.
+
+**The review of the implementation** looked at pictures of every named view, sections of every base plane with both flips, a pose and models from 1 mm to 2 m, and found no wrong picture. Its minor findings were fixed in a commit of their own:
+
+- A test pins the side and the way up of an asymmetric model in `front`, `left`, `top` and `bottom` against the axes of the app's camera; before, every pixel test was symmetric in the vertical axis of the picture.
+- Case 8 changed: a face is drawn over a sample only when it is nearer by more than a millionth of the size of the model, so of two bodies with faces in one plane the one drawn first wins the whole overlap, where it had shown alternating bands. A test pins it, both orders, with no hole at the shared edges of a body.
+- Case 9 is worded as measured: a short stub where a hidden curve meets a round silhouette (about 11 pixels at 800 × 600 on a cylinder in `iso`). Leaving the background out of the line test would remove it but hide the visible outline edges of round bodies, so the code stays.
+- Case 12 is worded by what sets the cost: the samples covered times the depth complexity (about 70 ms per layer of faces over a 1600 × 1600 picture, doubled with a cut; 100 plates seen face on 7.5 s, 16.3 s with a cut). No cap; a possible follow-up. The buffers of 1600 × 1600 are about 87 MB, not 70.
+- The sentence of `withoutApp` says that the picture is of the server's own document; the twin test draws once more after the app disconnects.
+- The open question of the compressor is listed under "Open questions" of `docs/decisions.md`.

@@ -54,6 +54,8 @@ describe('the registry of operations of the app', () => {
   it('an operation that says what the server does without the app runs in the host { engine, view } with the arguments of its example (D81)', async () => {
     const without = ENTRIES.filter(([, spec]) => spec.withoutApp !== undefined).map(([name]) => name);
     expect(without).toEqual(['view_image']);
+    // the picture is of the server's own document, which the AI is told (review of D81)
+    expect(HOST_OPERATIONS.view_image.withoutApp).toMatch(/^Without a connected app the server draws the picture itself, of the server's own document /);
     // the promise of the field: such an operation needs nothing of the app but the view
     for (const name of without) {
       const outcome = await callHostOperation({ engine: model(), view: serverView({}) }, name, (FIXTURES as Record<string, unknown>)[name]);

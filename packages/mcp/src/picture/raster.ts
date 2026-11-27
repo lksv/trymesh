@@ -24,6 +24,9 @@ const LINE_REACH = 1; // a line covers its sample and one on every side: three s
 // Of the size of the model (the diagonal of its box): how far behind the faces about it a line, or
 // a fill behind a face, may lie and still be drawn.
 const ALLOWANCE = 0.001;
+// Of the size of the model: how much nearer a face must be than what a sample holds to be drawn
+// over it. Above the rounding of a depth (stored in 32 bits), far below any gap that is modelled.
+const SAME_DEPTH = 1e-6;
 
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const rgbOf = (color: number): [number, number, number] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
@@ -33,6 +36,8 @@ const rgbOf = (color: number): [number, number, number] => [(color >> 16) & 255,
 // per pixel.
 // - A point lands at x = width/2 + (p − center)·right / scale, y = height/2 − (p − center)·up /
 //   scale, with the depth (p − center)·back: larger is nearer.
+// - A face is drawn where it is nearer than what a sample holds, by more than a millionth of the
+//   size of the model: of two faces at the same depth the one drawn first stays.
 // - A face is its colour times SHADE_FLOOR + (1 − SHADE_FLOOR) · max(0, n · light). Without a cut
 //   a face turned from the camera is not drawn (a body is closed); with one it is, lit from its
 //   other side: the inside of a cut body shows through the cut.
@@ -43,7 +48,9 @@ const rgbOf = (color: number): [number, number, number] => [(color >> 16) & 255,
 //   model, is not behind the farthest of the nine samples about it: so an edge on its two faces
 //   shows whatever their slope. Lines write no depth; `onTop` lines are not tested. A hidden
 //   line can show where a face is steep to the view, within about a sample and a half of depth
-//   along that face (a known limit).
+//   along that face, and as a short stub where a hidden curve meets a round silhouette (the
+//   background counts as farthest; leaving it out would hide the outline edges of round bodies).
+//   Known limits.
 export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec3 }, width: number, height: number): { rgb: Uint8Array; scale: number } {
   const fitted = fittedCamera(camera.from, camera.up, model.bodies, width, height);
   const { right, up, back, center, scale } = fitted;
@@ -75,11 +82,11 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
   })();
   const kept = model.clip ? keptSide(model.clip) : undefined;
 
-  // ---- the bodies
+  // ---- the bodies: their points in the model and in samples first, for the size of the model
   const low: Vec3 = [Infinity, Infinity, Infinity];
   const high: Vec3 = [-Infinity, -Infinity, -Infinity]; // the box of the model, for its size
-  for (const body of model.bodies) {
-    const { positions, triangles } = body.solid;
+  const placed = model.bodies.map((body) => {
+    const { positions } = body.solid;
     const count = positions.length / 3;
     const world = new Float64Array(3 * count);
     const screen = new Float64Array(3 * count);
@@ -96,6 +103,17 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
       }
       if (side && kept) side[v] = kept.normal[0] * x + kept.normal[1] * y + kept.normal[2] * z + kept.constant;
     }
+    return { world, screen, side };
+  });
+  // the size of the model: the diagonal of its box (nothing to draw: of the picture)
+  const size = low[0] <= high[0] ? Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]) : Math.hypot(width, height) * scale;
+  const allowance = ALLOWANCE * size;
+  // A face is drawn over what a sample holds only when it is nearer by more than this: at the same
+  // depth (two bodies with faces in one plane) the one drawn first stays, not bands of both.
+  const tie = SAME_DEPTH * size;
+  model.bodies.forEach((body, k) => {
+    const { triangles } = body.solid;
+    const { world, screen, side } = placed[k];
     const base = rgbOf(body.color);
     for (let t = 0; t < triangles.length; t += 3) {
       const [a, b, c] = [triangles[t], triangles[t + 1], triangles[t + 2]];
@@ -117,10 +135,7 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
       const bl = Math.round(base[2] * factor);
       triangle(screen, a, b, c, side, r, g, bl);
     }
-  }
-  // the size of the model: the diagonal of its box (nothing to draw: of the picture)
-  const size = low[0] <= high[0] ? Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]) : Math.hypot(width, height) * scale;
-  const allowance = ALLOWANCE * size;
+  });
 
   // Fills over the bodies (the lines that belong to bodies first, so a fill covers those behind it),
   // then the lines drawn over the fills, as the app orders them.
@@ -165,7 +180,7 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
         if (side && wa * sa + wb * sb + wc * sc < 0) continue;
         const index = j * W + i;
         const d = wa * az + wb * bz + wc * qz;
-        if (d <= depth[index]) continue;
+        if (d <= depth[index] + tie) continue;
         depth[index] = d;
         color[3 * index] = r;
         color[3 * index + 1] = g;

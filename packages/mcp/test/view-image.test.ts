@@ -411,6 +411,15 @@ describe('a picture on its way to a client', () => {
     expect(drawn).toHaveLength(2);
     connection.stop();
     await until(() => !bridge.connected(), 'the app to disconnect');
+    // the app gone, the server draws its own document again, and says that the tools switched
+    const after = await session.client.callTool({ name: 'view_image', arguments: { width: 64, height: 64 } });
+    const afterContent = after.content as { type: string; text?: string }[];
+    expect(after.isError).toBeUndefined();
+    expect(afterContent[0].type).toBe('image');
+    expect(JSON.parse(afterContent[1].text ?? '')).toMatchObject({ drawnBy: 'server', bodies: [{ body: 'disc' }, { body: 'pin' }, { body: 'late' }] });
+    expect(afterContent[2].text).toMatch(/^Note: the app is no longer connected/);
+    expect(requests).toHaveLength(1);
+    expect(drawn).toHaveLength(3);
     await session.close();
   });
 });

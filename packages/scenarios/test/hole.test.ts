@@ -4,7 +4,7 @@
 // reach of the targets, a pattern of a hole, and the refusals of the recompute; the chamfer at the
 // mouth (D77).
 import { describe, expect, it } from 'vitest';
-import type { Command, Engine, EngineState, FaceName, HoleExtent, HoleFeature, HoleShape, Id, Input, Surface } from '@trymesh/engine';
+import type { Command, EdgeName, Engine, EngineState, FaceName, HoleExtent, HoleFeature, HoleShape, Id, Input, Surface } from '@trymesh/engine';
 import { XY, addExtrude, addSketch, batch, dimension, expectAllOk, faceNames, newEngine, onFace, rectLoop, rectangle, run, status, volume } from './kit';
 
 type Shape = Input<HoleShape>;
@@ -469,5 +469,116 @@ describe('a hole: the chamfer at the mouth (D77)', () => {
       expect(names.filter((name) => name.startsWith('C/holeBore/')).length).toBe(cols * rows);
       near(volumeOf(state, 'P'), 60000 - cols * rows * one, 5e-2);
     }
+  });
+});
+
+describe('a hole: the chamfer at the mouth, after the review of D77', () => {
+  const CHAMFERED_PLAIN: Shape = { type: 'plain', diameter: 3.4, chamfer: 0.8 };
+  const hardware = (engine: Engine, state?: EngineState): [string, number][] => {
+    const outcome = engine.query('partsList', {}, state ? { state } : {});
+    if (!outcome.ok) throw new Error(`${outcome.error.code}: ${outcome.error.message}`);
+    return outcome.result.hardware.map((row) => [row.label, row.count]);
+  };
+  const cones = (state: EngineState, feature: Id) => state.evaluation.faceNames.flatMap((name, i) => (name.feature === feature && name.role === 'holeChamfer' ? [{ name, surface: state.evaluation.faceSurfaces[i] as Extract<Surface, { kind: 'cone' }> }] : []));
+  const rimKinds = (state: EngineState, body: Id): string[] => state.evaluation.bodies[body].edges.filter((edge) => [edge.name.a, edge.name.b].some((name) => name.role === 'holeChamfer')).map((edge) => edge.kind);
+
+  it('the parts list counts a hole whose body keeps only the cone of its chamfer, and a hole with both once', () => {
+    // a pocket from the bottom leaves a flange 0.6 thick at the top, thinner than the chamfer
+    const engine = plate();
+    run(engine, addSketch('I', XY), rectangle('I', 'i', 5, 5, 30, 20, null), addExtrude('pocket', 'I', [rectLoop('i')], 9.4, 'cut', 'P'));
+    const state = run(engine, hole('H', ['p1'], CHAMFERED_PLAIN, THROUGH, ['P'], { label: 'M3 screw' }));
+    expectAllOk(state);
+    expect(ofHole(state, 'P', 'H')).toEqual(['H/holeChamfer/p1']);
+    expect(hardware(engine)).toEqual([['M3 screw', 1]]);
+    expect(hardware(engine, preview(engine, { type: 'updateFeature', id: 'H', patch: { shape: { chamfer: null } } }))).toEqual([['M3 screw', 1]]);
+    // a blind hole into a plate 0.5 thick: only the cone is left too
+    const thin = plate(0.5);
+    const blind = run(thin, hole('H', ['p1'], CHAMFERED_PLAIN, { type: 'distance', start: 0, distance: -5 }, ['P'], { label: 'M3 screw' }));
+    expectAllOk(blind);
+    expect(ofHole(blind, 'P', 'H')).toEqual(['H/holeChamfer/p1']);
+    expect(hardware(thin)).toEqual([['M3 screw', 1]]);
+    // a bore and a cone in one body are one hole
+    const both = plate();
+    expectAllOk(run(both, hole('H', ['p1', 'p2'], CHAMFERED_PLAIN, THROUGH, ['P'], { label: 'M3 screw' })));
+    expect(hardware(both)).toEqual([['M3 screw', 2]]);
+  });
+
+  it('from a sketch at the bottom through all forward: the cone at the bottom, its apex above it, both rims circles', () => {
+    const engine = plate();
+    run(engine, addSketch('B', XY), point('B', 'b1', 10, 10));
+    const state = run(engine, hole('F', ['b1'], CHAMFERED_PLAIN, FORWARD, ['P'], { sketch: 'B' }));
+    expectAllOk(state);
+    const [cone] = cones(state, 'F');
+    expect(cone.surface).toMatchObject({ kind: 'cone', axis: [0, 0, -1], halfAngle: expect.closeTo(Math.PI / 4, 12) });
+    near(cone.surface.apex[0], 10, 1e-9);
+    near(cone.surface.apex[1], 10, 1e-9);
+    near(cone.surface.apex[2], 2.5, 1e-9);
+    expect(rimKinds(state, 'P')).toEqual(['circle', 'circle']);
+  });
+
+  it('a mouth above the face: part of the cone is cut; a mouth above the whole cone cuts none and says nothing (the limit)', () => {
+    const engine = plate();
+    const part = run(engine, hole('H', ['p1'], CHAMFERED_PLAIN, { type: 'distance', start: 0.5, distance: -5 }));
+    expectAllOk(part);
+    expect(ofHole(part, 'P', 'H')).toEqual(['H/endCap', 'H/holeBore/p1', 'H/holeChamfer/p1']);
+    const above = preview(engine, { type: 'updateFeature', id: 'H', patch: { extent: { start: 1 } } });
+    expectAllOk(above);
+    expect(ofHole(above, 'P', 'H')).toEqual(['H/endCap', 'H/holeBore/p1']);
+    expect(above.evaluation.features.H.warnings).toEqual([]);
+  });
+
+  it('the cone of a copy: of a pattern of features and of a pattern of bodies, with the tag and its own apex', () => {
+    const engine = plate();
+    const features = run(
+      engine,
+      hole('H', ['p1'], CHAMFERED_PLAIN, THROUGH),
+      { type: 'addFeature', feature: { id: 'Q', name: 'Q', suppressed: false, type: 'pattern', source: { type: 'features', features: ['H'] }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 2, span: { type: 'spacing', spacing: 20 } } } },
+    );
+    expectAllOk(features);
+    expect(faceNames(features, 'P').filter((name) => name.startsWith('H/holeChamfer/'))).toEqual(['H/holeChamfer/p1', 'H/holeChamfer/p1@Q:1']);
+    const copy = cones(features, 'H').find((cone) => cone.name.copy?.[0]?.pattern === 'Q');
+    expect(copy?.surface.apex.map((v) => Math.round(v * 1e9) / 1e9)).toEqual([30, 10, 7.5]);
+    const bodies = run(engine, { type: 'addFeature', feature: { id: 'R', name: 'R', suppressed: false, type: 'pattern', source: { type: 'body', body: 'P' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'Y' }, count: 2, span: { type: 'spacing', spacing: 50 } } } });
+    expectAllOk(bodies);
+    expect(faceNames(bodies, 'R/1').filter((name) => name.startsWith('H/holeChamfer/'))).toEqual(['H/holeChamfer/p1@Q:1@R:1', 'H/holeChamfer/p1@R:1']);
+    const moved = cones(bodies, 'H').find((cone) => cone.name.copy?.length === 1 && cone.name.copy[0].pattern === 'R');
+    expect(moved?.surface.apex.map((v) => Math.round(v * 1e9) / 1e9)).toEqual([10, 60, 7.5]);
+  });
+
+  it('a fillet on the rim at the mouth, and a chamfer and a fillet on the rim at the bore: ok, each takes what its section says', () => {
+    const engine = plate();
+    const before = volumeOf(run(engine, hole('H', ['p1'], CHAMFERED_PLAIN, THROUGH)), 'P');
+    const cone: FaceName = { feature: 'H', role: 'holeChamfer', point: 'p1' };
+    const mouth: EdgeName = { a: { feature: 'P', role: 'endCap' }, b: cone };
+    const lower: EdgeName = { a: cone, b: { feature: 'H', role: 'holeBore', point: 'p1' } };
+    const blend = (type: 'chamfer' | 'fillet', edge: EdgeName, size: number): number => {
+      const state = preview(engine, { type: 'addFeature', feature: { id: 'B', name: 'B', suppressed: false, type, body: 'P', edges: [edge], ...(type === 'chamfer' ? { distance: size } : { radius: size }) } as never });
+      expectAllOk(state);
+      return volumeOf(state, 'P') - before;
+    };
+    // a ring of the cross section about the axis, at the radius of its centroid (Pappus)
+    const ring = (area: number, radius: number): number => area * 2 * Math.PI * radius;
+    // both rims are convex, 135° in the material (a chamfer of 45° turns the right angle of a rim
+    // into two): a fillet of r takes r · t − r² π / 8 off, t = r / tan(67.5°) its setback; a chamfer
+    // of d the triangle of its two setbacks, d² sin(135°) / 2
+    const r = 0.3;
+    const t = r / Math.tan((3 * Math.PI) / 8);
+    const fillet = ring(r * t - (r * r * Math.PI) / 8, 1);
+    const atMouth = blend('fillet', mouth, r);
+    expect(atMouth).toBeLessThan(0);
+    near(-atMouth, fillet * (2.5 + t / 3), 0.01);
+    const chamfer = blend('chamfer', lower, r);
+    expect(chamfer).toBeLessThan(0);
+    near(-chamfer, ring((r * r * Math.sin((3 * Math.PI) / 4)) / 2, 1.7 + r / (3 * Math.SQRT2)), 0.02);
+    const atBore = blend('fillet', lower, r);
+    expect(atBore).toBeLessThan(0);
+    near(-atBore, fillet * (1.7 + t / 3), 0.01);
+  });
+
+  it('two hole features whose chamfers overlap are both ok', () => {
+    const engine = plate();
+    const state = run(engine, point('T', 'p4', 14, 10), hole('H1', ['p1'], CHAMFERED_PLAIN, THROUGH), hole('H2', ['p4'], CHAMFERED_PLAIN, THROUGH));
+    expectAllOk(state);
+    expect(ofHole(state, 'P', 'H2')).toEqual(['H2/holeBore/p4', 'H2/holeChamfer/p4']);
   });
 });

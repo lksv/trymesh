@@ -3,9 +3,9 @@
 // the answer ("M3x6 screw × 4", with the material, a patch of the colour, the mass of one and of
 // all, and what the row comes from); then the sums, the hole features without a label and the
 // auxiliary bodies, each only when there is something to say. A picked row of bodies draws its
-// bodies in the colour of a selection; a picked row of hardware paints the bores and heads of its
-// hole features in the bodies that are parts, the faces the count was taken from (looked up in the
-// state the answer is of, not computed).
+// bodies in the colour of a selection; a picked row of hardware paints the bores, heads and chamfers
+// of its hole features in the bodies that are parts, the faces the count was taken from (looked up
+// in the state the answer is of, not computed).
 import type { HardwareRow, PartRow, PartsList } from '@trymesh/engine';
 import { h } from '../dom';
 import { featureNameIn } from '../issue-text';
@@ -67,8 +67,8 @@ export const partsListView: QueryView<'partsList'> = {
     const picked = panel.picked === undefined ? undefined : allRows(result)[panel.picked];
     if (!picked) return {};
     if (!('label' in picked)) return { bodies: picked.bodies.map((body) => ({ body, color: COLOR.select })) };
-    // the faces of the holes of the row: the bores and heads the count was taken from and the cones
-    // of their chamfers, in the bodies of the state that are parts
+    // the faces the count was taken from: the bores, heads and cones of the chamfers of the hole
+    // features of the row, in the bodies of the state that are parts
     const features = new Set(picked.holes.map((hole) => hole.feature));
     const { bodies, faceNames, bodyProperties } = panel.state.evaluation;
     return {

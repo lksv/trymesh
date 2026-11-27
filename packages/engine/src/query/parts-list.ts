@@ -100,8 +100,10 @@ declare module './spec' {
 
 // Holes are counted from the model, not from the document, by where they are and how far along
 // their axes they reach.
-// - A hole is there when its bore or its head (`holeBore`, `holeHead`: a cylinder or a cone, so
-//   a face with an axis) is a face of one of `bodies`.
+// - A hole is there when its bore, its head or the cone of its chamfer (`holeBore`, `holeHead`,
+//   `holeChamfer`: a cylinder or a cone, so a face with an axis) is a face of one of `bodies`. A thin
+//   flange may hold only the cone of a chamfer (D77); the cone is keyed by the point and the copy
+//   tags as the bore is, so it joins the same cut and a hole is counted once.
 // - A cut is what one build of a hole feature left in the bodies of one placement: the faces of
 //   that feature with the same point and the same copy tags, in whichever bodies they are. One
 //   build gives one face number in every target, so a bore through two bodies, or through the two
@@ -125,7 +127,7 @@ declare module './spec' {
 // `bodies` are the bodies to look in (the caller leaves the auxiliary ones out), with their solids
 // (the triangles of a face are those whose `faceIds` entry is its number); `surface` answers the
 // surface of a face of a body by its number. The cost is a pass over the triangles of the bodies
-// that have a bore or a head, and a comparison of the cuts of each feature that may lie on one
+// that have a bore, a head or a chamfer, and a comparison of the cuts of each feature that may lie on one
 // line (sorted by where their lines pass the origin; 5000 cuts of one feature on a grid take tens
 // of milliseconds).
 interface Span {
@@ -199,10 +201,10 @@ export function holeCounts(doc: Document, bodies: Readonly<Record<Id, { solid: S
   // feature → cut (its point and its copy tags) → where it is
   const cuts = new Map<Id, Map<string, Cut>>();
   for (const [id, body] of Object.entries(bodies)) {
-    const mine = new Map<number, { cut: Cut; span: Span }>(); // the bores and heads of this body
+    const mine = new Map<number, { cut: Cut; span: Span }>(); // the bores, heads and chamfers of this body
     for (const face of body.faces) {
       const name = faceNames[face.id];
-      if (!name || !holes.has(name.feature) || (name.role !== 'holeBore' && name.role !== 'holeHead')) continue;
+      if (!name || !holes.has(name.feature) || (name.role !== 'holeBore' && name.role !== 'holeHead' && name.role !== 'holeChamfer')) continue;
       const shape = surface(id, face.id);
       if (shape?.kind !== 'cylinder' && shape?.kind !== 'cone') continue;
       const length = len3(shape.axis);

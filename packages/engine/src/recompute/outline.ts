@@ -529,9 +529,18 @@ export function wallOutline(sketch: SketchFeature, geometry: SketchGeometry, ids
   return wallOfCurves(new Map(sketchCurves(sketch, {}).map((curve) => [curve.id, curve])), pointJoins(sketch, geometry), geometry, ids, thickness, move);
 }
 
-// The wall over the curves of a sketch (`SketchState.curves`, D64) and its joins (`joinsOf`); only
-// its own curves can be the curves of a wall.
-export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (id: Id) => Id, geometry: SketchGeometry, ids: Id[], thickness: number, move: Move): WallOutline | ProfileProblem {
+// The chain of a wall or of an outline: own curves of a sketch placed at their joined vertices, in
+// the order and the direction of the walk. An open chain is walked from the free end with the
+// smaller vertex key, a closed one counter-clockwise; a circle is a chain by itself. `named`: the points a line or an arc names at its two ends, by its ID. The
+// texts of the refusals name the `noun`: a curve with no length, an arc or a circle with no radius,
+// a circle with other curves, a branch, curves that are not connected. A curve that is not in the
+// sketch, or has no position, is a broken reference.
+export interface CurveChain {
+  chain: OutlineCurve[];
+  closed: boolean;
+  named: Map<Id, [Id, Id]>;
+}
+export function chainOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (id: Id) => Id, geometry: SketchGeometry, ids: Id[], noun: 'wall' | 'outline'): CurveChain | ProfileProblem {
   const missing = ids.filter((id) => sketchCurve.get(id)?.source !== 'own');
   if (missing.length) return { code: 'brokenReference', refs: missing };
   const vertex = (id: Id): CurveEnd | undefined => {
@@ -539,7 +548,7 @@ export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (
     return has(geometry.points, key) ? { key, p: [geometry.points[key].x, geometry.points[key].y] } : undefined;
   };
   const centre = (id: Id): Vec2 | undefined => (has(geometry.points, id) ? [geometry.points[id].x, geometry.points[id].y] : undefined);
-  const chainHelp = 'A wall follows one chain of curves: each joined to the next at an end point, without a branch.';
+  const chainHelp = `${noun === 'wall' ? 'A wall' : 'An outline'} follows one chain of curves: each joined to the next at an end point, without a branch.`;
   // the curves in their own direction, and the points they name at their two ends
   const own: OutlineCurve[] = [];
   const named = new Map<Id, [Id, Id]>();
@@ -550,12 +559,12 @@ export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (
     if (!placed) return { code: 'brokenReference', refs: [id] };
     if (placed.type === 'spline') return refusal([id], SPLINE_WALL_REFUSAL(id));
     if (placed.type === 'circle') {
-      if (!(placed.radius > LENGTH_TOLERANCE)) return refusal([id], `The circle ${quoted([id])} of the wall has no radius.`);
+      if (!(placed.radius > LENGTH_TOLERANCE)) return refusal([id], `The circle ${quoted([id])} of the ${noun} has no radius.`);
       own.push({ key: id, forward: true, type: 'circle', center: placed.center, radius: placed.radius, ccw: true });
       continue;
     }
     const { a, b } = placed;
-    if (a.key === b.key || dist2(a.p, b.p) <= LENGTH_TOLERANCE) return refusal([id], `The curve ${quoted([id])} of the wall has no length.`);
+    if (a.key === b.key || dist2(a.p, b.p) <= LENGTH_TOLERANCE) return refusal([id], `The curve ${quoted([id])} of the ${noun} has no length.`);
     named.set(id, curveEnds(curve.shape) as [Id, Id]);
     const travel = { key: id, forward: true, from: a.p, to: b.p, ends: [a.key, b.key] as [string, string] };
     switch (placed.type) {
@@ -563,14 +572,14 @@ export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (
         own.push({ ...travel, type: 'line' });
         break;
       case 'arc':
-        if (!(placed.radius > LENGTH_TOLERANCE)) return refusal([id], `The arc ${quoted([id])} of the wall has no radius.`);
+        if (!(placed.radius > LENGTH_TOLERANCE)) return refusal([id], `The arc ${quoted([id])} of the ${noun} has no radius.`);
         own.push({ ...travel, type: 'arc', center: placed.center, radius: placed.radius, start: placed.start, sweep: placed.sweep });
         break;
       default:
         return unreachable(placed, 'curve');
     }
   }
-  if (own.some((curve) => curve.type === 'circle') && own.length > 1) return refusal(ids, `A circle makes a wall by itself; the curves ${quoted(ids)} hold a circle and something else. ${chainHelp}`);
+  if (own.some((curve) => curve.type === 'circle') && own.length > 1) return refusal(ids, `A circle makes ${noun === 'wall' ? 'a wall' : 'an outline'} by itself; the curves ${quoted(ids)} hold a circle and something else. ${chainHelp}`);
 
   // the chain: the curves in the order and the direction of the walk
   let chain: OutlineCurve[] = own;
@@ -579,7 +588,7 @@ export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (
     const open = own as Open[];
     const at = new Map<string, Open[]>();
     for (const curve of open) for (const end of curve.ends) at.set(end, [...(at.get(end) ?? []), curve]);
-    for (const [, list] of at) if (list.length > 2) return refusal(list.map((curve) => curve.key), `The curves ${quoted(list.map((curve) => curve.key))} of the wall meet in one point. ${chainHelp}`);
+    for (const [, list] of at) if (list.length > 2) return refusal(list.map((curve) => curve.key), `The curves ${quoted(list.map((curve) => curve.key))} of the ${noun} meet in one point. ${chainHelp}`);
     const free = [...at.entries()].filter(([, list]) => list.length === 1).map(([key]) => key).sort();
     closed = free.length === 0;
     const first = closed ? [...open].sort((p, q) => (p.key < q.key ? -1 : 1))[0] : (at.get(free[0]) as Open[])[0];
@@ -596,10 +605,19 @@ export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (
     }
     if (walk.length < open.length || free.length > 2) {
       const apart = open.filter((curve) => !seen.has(curve)).map((curve) => curve.key);
-      return refusal(ids, `The curves of the wall are not connected: ${quoted(apart)} ${apart.length === 1 ? 'is' : 'are'} not joined to the chain of ${quoted(walk.map((curve) => curve.key))}. ${chainHelp}`);
+      return refusal(ids, `The curves of the ${noun} are not connected: ${quoted(apart)} ${apart.length === 1 ? 'is' : 'are'} not joined to the chain of ${quoted(walk.map((curve) => curve.key))}. ${chainHelp}`);
     }
     chain = closed && areaOf(walk) < 0 ? walk.map(reversed).reverse() : walk;
   }
+  return { chain, closed, named };
+}
+
+// The wall over the curves of a sketch (`SketchState.curves`, D64) and its joins (`joinsOf`); only
+// its own curves can be the curves of a wall.
+export function wallOfCurves(sketchCurve: ReadonlyMap<Id, SketchCurve>, joins: (id: Id) => Id, geometry: SketchGeometry, ids: Id[], thickness: number, move: Move): WallOutline | ProfileProblem {
+  const found = chainOfCurves(sketchCurve, joins, geometry, ids, 'wall');
+  if (isProblem(found)) return found;
+  const { chain, closed, named } = found;
 
   const half = thickness / 2;
   const [right, left] = [movedChain(chain, half, closed, move), movedChain(chain, -half, closed, move)];

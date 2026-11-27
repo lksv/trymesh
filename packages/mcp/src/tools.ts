@@ -797,7 +797,7 @@ function sketchDetail(engine: Engine, id: string): unknown {
     }
     if (diagnosis.removable.length > 0) advice.push(`Surplus constraints: ${diagnosis.removable.join(', ')}. They can be removed at once without a change of the geometry; what each follows from, explain_constraint says.`);
   }
-  if (solved && !solved.valid) advice.push('Part of the profile is invalid: the curves in invalidCurves cross, touch away from joined points or have no length. The regions listed can be extruded; a region those curves bound, or one they lie in, cannot.');
+  if (solved && !solved.valid) advice.push('Part of the profile is invalid: invalidCurves are the curves of the parts that make no valid loops (some of them cross, touch, lie on each other or have no length, or their polygons are too thin for the chord tolerance); the query sketchContacts says which and where. The regions listed can be extruded; a region those curves bound, or one they lie in (unless their part has no extent: a point is no hole), cannot.');
   const open = openEndAdvice(feature, solved);
   if (open) advice.push(open);
 

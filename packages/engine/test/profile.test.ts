@@ -410,6 +410,33 @@ describe('the regions that stand (D79)', () => {
     expect(summary(judge(s))).toEqual({ valid: false, standing: ['ta,tb,tc,td'], curves: ['vA', 'vL', 'vt1', 'vt2', 'x', 'y'], lost: [] });
   });
 
+  it('a sample whose ray passes through vertices of a sound region: outside a diamond through its two corners, inside a notched plate past two touching corners', () => {
+    const cross = (x: number, y: number): { points: Record<string, [number, number]>; curves: Entry[] } => ({
+      points: { x1: [x - 2, y - 1], x2: [x + 2, y + 1], y1: [x - 2, y + 1], y2: [x + 2, y - 1] },
+      curves: [
+        ['x', line('x1', 'x2')],
+        ['y', line('y1', 'y2')],
+      ],
+    });
+    const chain = (ids: string[]): Entry[] => ids.map((id, i): Entry => [`e${i}`, line(id, ids[(i + 1) % ids.length])]);
+    // the diamond (0, 0), (10, 10), (20, 0), (10, -10); the crossing lines at (-8, 0): the ray of their
+    // middles passes the corners (0, 0) and (20, 0)
+    const diamond = { d0: [0, 0], d1: [10, -10], d2: [20, 0], d3: [10, 10] } as Record<string, [number, number]>;
+    const outside = cross(-8, 0);
+    expect(summary(judge(sketch({ ...diamond, ...outside.points }, [...chain(['d0', 'd1', 'd2', 'd3']), ...outside.curves])))).toEqual({ valid: false, standing: ['e0,e1,e2,e3'], curves: ['x', 'y'], lost: [] });
+    // a plate notched twice from the top down to y = 0; the crossing lines at (10, 0): the ray passes
+    // the bottoms of both notches, which it only touches
+    const notched = { n0: [0, -10], n1: [50, -10], n2: [50, 10], n3: [45, 10], n4: [40, 0], n5: [35, 10], n6: [25, 10], n7: [20, 0], n8: [15, 10], n9: [0, 10] } as Record<string, [number, number]>;
+    const inside = cross(10, 0);
+    const ids = Object.keys(notched);
+    expect(summary(judge(sketch({ ...notched, ...inside.points }, [...chain(ids), ...inside.curves])))).toEqual({ valid: false, standing: [], curves: ['x', 'y'], lost: [ids.map((_, i) => `e${i}`).sort().join(',')] });
+  });
+
+  it('a faulty part that could not be a hole (an open chain with a line of no length) still loses the region it lies in: conservative, a decision of D79', () => {
+    const s = sketch({ ...RECT, o1: [10, 10], o2: [20, 10], o3: [20, 10] }, [...RECT_LINES, ['open', line('o1', 'o2')], ['zero', line('o2', 'o3')]]);
+    expect(summary(judge(s))).toEqual({ valid: false, standing: [], curves: ['open', 'zero'], lost: ['l1,l2,l3,l4'] });
+  });
+
   it('an arc of a sketch that is not solved (its end off the circle of its start) in a faulty part: read on the circle of its start', () => {
     // the arc of radius 5 about (20, 15) from (25, 15) to an end at radius 3; a line crosses it; the
     // middle of the arc is taken on the circle of its start, inside the plate: the plate is lost

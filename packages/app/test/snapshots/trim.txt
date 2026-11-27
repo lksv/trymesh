@@ -91,7 +91,7 @@
         button.icon disabled title="Move earlier": "↑"
         button.icon disabled title="Move later": "↓"
         button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
-      div.row.error title="The part of the sketch with the curves in refs makes no valid loops: they cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart. The query sketchContacts says where; the other regions of the sketch are not concerned."
+      div.row.error title="The part of the sketch with the curves in refs makes no valid loops (some of its curves cross or touch away from joined points, lie on each other or have no length, or its polygons are too thin for the chord tolerance). The query sketchContacts says which and where; the other regions of the sketch are not concerned."
         span.dot: "✖"
         span.name: "Extrude 1"
         button.icon disabled title="Hide or show": "👁"
@@ -102,7 +102,7 @@
       h2: "Sketch: Sketch 1"
       div#sketch-status
         p.badge.open: "Degrees of freedom: 5"
-        p.issue.error: "Part of the profile is invalid (5 curves); closed regions: 0. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+        p.issue.error: "Part of the profile is invalid (5 curves); closed regions: 0. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
         p.hint: "Contacts marked in the view: 2. Split crossings (the tool Split) cuts them; then Trim removes the pieces that should go."
       p.hint: "Free (blue in the view): points p1, p2, p3, p4; radius c5."
       div.buttons
@@ -236,12 +236,12 @@
   timeline:
     + div.row.ok
     +   span.dot: "●"
-    - div.row.error title="The part of the sketch with the curves in refs makes no valid loops: they cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart. The query sketchContacts says where; the other regions of the sketch are not concerned."
+    - div.row.error title="The part of the sketch with the curves in refs makes no valid loops (some of its curves cross or touch away from joined points, lie on each other or have no length, or its polygons are too thin for the chord tolerance). The query sketchContacts says which and where; the other regions of the sketch are not concerned."
     -   span.dot: "✖"
   panel:
     +   p.hint: "Closed regions: 2"
     + p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6."
-    -   p.issue.error: "Part of the profile is invalid (5 curves); closed regions: 0. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+    -   p.issue.error: "Part of the profile is invalid (5 curves); closed regions: 0. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
     -   p.hint: "Contacts marked in the view: 2. Split crossings (the tool Split) cuts them; then Trim removes the pieces that should go."
     - p.hint: "Free (blue in the view): points p1, p2, p3, p4; radius c5."
     + h2: "Constraints and dimensions (6)"
@@ -437,13 +437,13 @@
     -   button.active title="Click a line or an arc near the end to extend.": "Extend"
     -   button title="Click a curve to cut it where other curves cross it.": "Split"
   timeline:
-    + div.row.error title="The part of the sketch with the curves in refs makes no valid loops: they cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart. The query sketchContacts says where; the other regions of the sketch are not concerned."
+    + div.row.error title="The part of the sketch with the curves in refs makes no valid loops (some of its curves cross or touch away from joined points, lie on each other or have no length, or its polygons are too thin for the chord tolerance). The query sketchContacts says which and where; the other regions of the sketch are not concerned."
     +   span.dot: "✖"
     - div.row.ok
     -   span.dot: "●"
   panel:
     +   p.badge.open: "Degrees of freedom: 10"
-    +   p.issue.error: "Part of the profile is invalid (9 curves); closed regions: 0. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+    +   p.issue.error: "Part of the profile is invalid (9 curves); closed regions: 0. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
     +   p.hint: "Contacts marked in the view: 2. Split crossings (the tool Split) cuts them; then Trim removes the pieces that should go."
     + p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7, p9 and 2 more."
     -   p.badge.open: "Degrees of freedom: 7"
@@ -524,12 +524,12 @@
   timeline:
     + div.row.ok
     +   span.dot: "●"
-    - div.row.error title="The part of the sketch with the curves in refs makes no valid loops: they cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart. The query sketchContacts says where; the other regions of the sketch are not concerned."
+    - div.row.error title="The part of the sketch with the curves in refs makes no valid loops (some of its curves cross or touch away from joined points, lie on each other or have no length, or its polygons are too thin for the chord tolerance). The query sketchContacts says which and where; the other regions of the sketch are not concerned."
     -   span.dot: "✖"
   panel:
     +   p.hint: "Closed regions: 2"
     + p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7, p9 and 4 more."
-    -   p.issue.error: "Part of the profile is invalid (9 curves); closed regions: 0. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+    -   p.issue.error: "Part of the profile is invalid (9 curves); closed regions: 0. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
     -   p.hint: "Contacts marked in the view: 2. Split crossings (the tool Split) cuts them; then Trim removes the pieces that should go."
     - p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7, p9 and 2 more."
     + h2: "Constraints and dimensions (13)"

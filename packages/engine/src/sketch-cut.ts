@@ -2161,13 +2161,15 @@ function extendSpec(world: World, input: ExtendInput, repairOfSketch = true): Cu
   if (typeof reach === 'string') return reach;
   const target = curveOf(world, reach.target) as SketchCurve;
   // in a profile that was valid, an extension that would leave a contact no tool can cut is refused
-  // (owner, answer 10); in a profile that is not, when the curve the refusal names is sound (D79:
-  // not in a part that makes no valid loops, so the outline it bounds stands; a result without the
-  // list knows no curve to be sound)
+  // (owner, answer 10); in a profile that is not, when the curve the refusal names or the extended
+  // curve is sound (D79: not in a part that makes no valid loops, so the outline it bounds stands
+  // and the extension would make it faulty; a dangling curve is in the part it is joined to; a
+  // result without the list knows no curve to be sound)
   const sound = (id: Id): boolean => world.result.valid || (world.result.invalidCurves !== undefined && !world.result.invalidCurves.includes(id));
+  const guarded = (id: Id): boolean => sound(id) || sound(X);
   if (bothCut) {
-    const stuck = reach.stuck.find((place) => sound(place.with));
-    const passed = reach.passed.find((place) => sound(place.with));
+    const stuck = reach.stuck.find((place) => guarded(place.with));
+    const passed = reach.passed.find((place) => guarded(place.with));
     if (stuck) {
       const { with: C, at } = stuck;
       const copy = copyParts(world.sketch, C);
@@ -2176,7 +2178,7 @@ function extendSpec(world: World, input: ExtendInput, repairOfSketch = true): Cu
       return `the extension of "${X}" would meet "${C}" at ${fmt(at)}, a curve that forms regions and is not own, which no tool cuts: the profile would become invalid; draw an own curve over it or change its source`;
     }
     if (passed) return `the extension of "${X}" would pass ${fmt(passed.at)}, where it only touches "${passed.with}", which no tool can cut: the profile would become invalid`;
-    if (target.shape.type === 'circle' && sound(reach.target) && cuttable(world, reach.target) && circlePlaces(world, reach.target) + 1 < 2) return `the extension of "${X}" would end on the circle "${reach.target}", which would then have that one point and cannot be cut: the profile would become invalid; draw across the circle and trim instead`;
+    if (target.shape.type === 'circle' && guarded(reach.target) && cuttable(world, reach.target) && circlePlaces(world, reach.target) + 1 < 2) return `the extension of "${X}" would end on the circle "${reach.target}", which would then have that one point and cannot be cut: the profile would become invalid; draw across the circle and trim instead`;
   }
   const events: Event[] = [];
   let ends: [Id, Id][] = [];

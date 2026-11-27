@@ -1589,7 +1589,7 @@ describe('a partly invalid sketch (D79)', () => {
     expect(shown.profileValid).toBe(false);
     expect(shown.invalidCurves).toEqual(['x', 'y']);
     expect(shown.regions).toEqual([{ ref: { outerLoop: ['a', 'b', 'c', 'd'] }, area: 100, holes: 0 }]);
-    expect(shown.advice).toContain('Part of the profile is invalid: the curves in invalidCurves cross, touch away from joined points or have no length. The regions listed can be extruded; a region those curves bound, or one they lie in, cannot.');
+    expect(shown.advice).toContain('Part of the profile is invalid: invalidCurves are the curves of the parts that make no valid loops (some of them cross, touch, lie on each other or have no length, or their polygons are too thin for the chord tolerance); the query sketchContacts says which and where. The regions listed can be extruded; a region those curves bound, or one they lie in (unless their part has no extent: a point is no hole), cannot.');
   });
 
   it('get_model counts the curves that make no loops beside the regions that stand; the extrusion is built', () => {
@@ -1605,7 +1605,7 @@ describe('a partly invalid sketch (D79)', () => {
 
   it('the conventions say that the regions listed can be extruded', () => {
     expect(ok(newEngine(), 'describe_api', { section: 'conventions' })).toContain(
-      'A sketch may hold several outlines: when some of its curves make no valid loops (`profileValid: false`, the curves in `invalidCurves`), the regions get_sketch still lists can be extruded, and only a feature over a region those curves bound, or that they lie in, ends in invalidProfile (the query sketchContacts says where).',
+      'A sketch may hold several outlines: when some of its curves make no valid loops (`profileValid: false`, the curves in `invalidCurves`), the regions get_sketch still lists can be extruded, and only a feature over a region those curves bound, or that they lie in (unless their part has no extent: a point, such as a circle of radius 0, is no hole), ends in invalidProfile (the query sketchContacts says where).',
     );
   });
 });

@@ -1892,10 +1892,12 @@ export interface SketchResult {
   valid: boolean;
   // The regions that stand, for drawing and selection: all of them when `valid`; otherwise those no
   // fault reaches. A region is missing when its outline holds a curve of `invalidCurves`, or when
-  // such curves lie inside it (they would be its hole); a feature over a missing region ends in
+  // such curves lie inside it (they would be its hole), unless their part has no extent (a point,
+  // such as a circle of radius 0, is no hole); a feature over a missing region ends in
   // `invalidProfile`, a feature over a region that stands is built.
   regions: { ref: RegionRef; loops: Float64Array[] }[];
-  // Present when `valid` is false: the curves of the parts that make no valid loops, sorted.
+  // Present when `valid` is false: every curve of the parts that make no valid loops, sorted (the
+  // query `sketchContacts` says which of them cross, touch or have no length, and where).
   invalidCurves?: Id[];
   // Present when ends of copies of a mirror or pattern, or of projections that form regions, stayed
   // open: why such an outline did not close (OpenEnds). An open chain is a legitimate sketch, so

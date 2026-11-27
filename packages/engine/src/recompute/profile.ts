@@ -26,7 +26,7 @@ export function profile(id: Id, source: ProfileSource, state: State, chordTolera
     // a region a fault reaches: it holds a faulty curve in its outer loop, or a faulty part lies in it
     const faulty = new Set(partial?.curves);
     const broken = missing.flatMap((ref) => ref.outerLoop.filter((curve) => faulty.has(curve)));
-    if (broken.length > 0) return { code: 'invalidProfile', refs: [source.sketch, ...new Set(broken)], message: 'The part of the sketch with the curves in refs makes no valid loops: they cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart. The query sketchContacts says where; the other regions of the sketch are not concerned.' };
+    if (broken.length > 0) return { code: 'invalidProfile', refs: [source.sketch, ...new Set(broken)], message: 'The part of the sketch with the curves in refs makes no valid loops (some of its curves cross or touch away from joined points, lie on each other or have no length, or its polygons are too thin for the chord tolerance). The query sketchContacts says which and where; the other regions of the sketch are not concerned.' };
     if (partial && missing.some((ref) => partial.lost.some((lost) => sameRegion(lost, ref)))) return { code: 'invalidProfile', refs: [source.sketch], message: 'A part of the sketch whose curves make no valid loops lies inside the region, where it would be a hole; its curves are in invalidCurves of the sketch, and the query sketchContacts says where. The other regions of the sketch are not concerned.' };
     return { code: 'noProfile', refs: missing };
   }

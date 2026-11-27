@@ -58,7 +58,7 @@ function sketchStatus(host: SketchHost, m: SketchMode): HTMLElement[] {
 // D79: a part of the profile is invalid; the regions that stand are filled and can be extruded, the
 // curves of the parts that make no valid loops are drawn in the colour of an error.
 const invalidText = (curves: number, regions: number): string =>
-  `Part of the profile is invalid (${curves} ${curves === 1 ? 'curve' : 'curves'}); closed regions: ${regions}. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart.`;
+  `Part of the profile is invalid (${curves} ${curves === 1 ? 'curve' : 'curves'}); closed regions: ${regions}. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where.`;
 
 // D65: what repairs an invalid profile, from the query sketchContacts: the places where its curves
 // meet, marked in the view and cut by Split crossings (the tool Split), or why nothing can be cut.

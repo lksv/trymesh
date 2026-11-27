@@ -3,7 +3,7 @@
 // the faces whose box holds the sample. Compared here with the double loop over every pair and every
 // face, which is kept in this test and not in the engine, on random sketches of a fixed seed.
 import { describe, expect, it } from 'vitest';
-import { type BroadPhase, type Box, type OutlineCurve, type SketchCurve, type SketchGeometry, joinsOf, nearPairs, profileOf, touchingCurves } from '../src/sketch';
+import { type BroadPhase, type Box, type Loop, type OutlineCurve, type Region, type SketchCurve, type SketchGeometry, joinsOf, nearPairs, profileOf, sameRegion, touchingCurves } from '../src/sketch';
 import type { Id, Vec2 } from '../src/types';
 import { LENGTH_TOLERANCE } from '../src/util';
 
@@ -194,6 +194,87 @@ describe('the broad phase of the profile (D68)', () => {
     expect(partial).toBeGreaterThan(1000);
     expect(standing).toBeGreaterThan(100);
     expect(lost).toBeGreaterThan(10);
+  });
+
+  // The oracle of the review of D79, on random sketches: the regions that stand are the regions of
+  // the sketch without the faulty curves, less those lost to a faulty part inside them, and that
+  // sketch is valid; and no point of a faulty curve with extent lies inside a region that stands
+  // (tested on its polygons, away from their edges by twice the chord tolerance).
+  it('the regions that stand are those of the sketch without the faulty curves, and hold no faulty curve (D79)', () => {
+    const rng = random(791);
+    const insidePolygon = (p: [number, number], xy: number[]): boolean => {
+      let odd = false;
+      for (let i = 0, j = xy.length / 2 - 1; i < xy.length / 2; j = i++) {
+        const [xi, yi, xj, yj] = [xy[2 * i], xy[2 * i + 1], xy[2 * j], xy[2 * j + 1]];
+        if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) odd = !odd;
+      }
+      return odd;
+    };
+    const nearLoop = (p: [number, number], loop: Loop, d: number): boolean => {
+      const n = loop.xy.length / 2;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const [ax, ay, bx, by] = [loop.xy[2 * i], loop.xy[2 * i + 1], loop.xy[2 * j], loop.xy[2 * j + 1]];
+        const [dx, dy] = [bx - ax, by - ay];
+        const t = dx * dx + dy * dy > 0 ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy))) : 0;
+        if (Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy) < d) return true;
+      }
+      return false;
+    };
+    const inRegion = (p: [number, number], region: Region): boolean =>
+      insidePolygon(p, region.outer.xy) && !region.holes.some((hole) => insidePolygon(p, hole.xy)) && ![region.outer, ...region.holes].some((loop) => nearLoop(p, loop, 0.02));
+    let [partial, standing, checked] = [0, 0, 0];
+    for (let k = 0; k < 4000; k++) {
+      const c = randomCase(rng);
+      const joins = joinsOf(c.pairs, c.geometry);
+      let profile;
+      try {
+        profile = profileOf(c.curves, joins, c.geometry, 0.01, undefined, { partial: true });
+      } catch {
+        continue; // a point without a position, as the profile of before
+      }
+      if (!profile.partial) continue;
+      partial++;
+      const faulty = new Set(profile.partial.curves);
+      const reduced = profileOf(c.curves.filter((curve) => !faulty.has(curve.id)), joins, c.geometry, 0.01);
+      expect(reduced.valid, `case ${k}`).toBe(true);
+      const kept = reduced.regions.filter((region) => !profile.partial?.lost.some((lost) => sameRegion(lost, region.ref)));
+      expect(JSON.stringify(kept), `case ${k}`).toBe(JSON.stringify(profile.partial.regions));
+      if (profile.partial.regions.length) standing++;
+      // points of the faulty curves with extent: the ends and the middle of a line, the ends and the
+      // middle of an arc on the circle of its start, four points of a circle
+      const at = (id: Id): [number, number] => [c.geometry.points[joins(id)].x, c.geometry.points[joins(id)].y];
+      for (const curve of c.curves) {
+        if (!faulty.has(curve.id)) continue;
+        const shape = curve.shape;
+        let points: [number, number][] = [];
+        if (shape.type === 'line') {
+          const [a, b] = [at(shape.a), at(shape.b)];
+          if (Math.hypot(b[0] - a[0], b[1] - a[1]) > LENGTH_TOLERANCE) points = [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]];
+        } else if (shape.type === 'circle') {
+          const o = [c.geometry.points[shape.center].x, c.geometry.points[shape.center].y];
+          const r = c.geometry.radii[curve.id];
+          if (r > LENGTH_TOLERANCE) points = [0, 1, 2, 3].map((q): [number, number] => [o[0] + r * Math.cos((q * Math.PI) / 2), o[1] + r * Math.sin((q * Math.PI) / 2)]);
+        } else if (shape.type === 'arc') {
+          const o = [c.geometry.points[shape.center].x, c.geometry.points[shape.center].y];
+          const [a, b] = [at(shape.start), at(shape.end)];
+          const r = Math.hypot(a[0] - o[0], a[1] - o[1]);
+          const start = Math.atan2(a[1] - o[1], a[0] - o[0]);
+          const sweep = (((Math.atan2(b[1] - o[1], b[0] - o[0]) - start) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
+          // as the profile reads an arc: on the circle of its start, also where the sketch is not solved
+          // and its end lies off that circle (a known limit of D79)
+          const on = (angle: number): [number, number] => [o[0] + r * Math.cos(angle), o[1] + r * Math.sin(angle)];
+          if (r > LENGTH_TOLERANCE && Math.hypot(b[0] - a[0], b[1] - a[1]) > LENGTH_TOLERANCE) points = [a, on(start + sweep), on(start + sweep / 2)];
+        }
+        for (const p of points) {
+          checked++;
+          for (const region of profile.partial.regions) expect(inRegion(p, region), `case ${k}: ${curve.id} at ${p} in ${region.ref.outerLoop}`).toBe(false);
+        }
+      }
+    }
+    expect(partial).toBeGreaterThan(500);
+    expect(standing).toBeGreaterThan(50);
+    expect(checked).toBeGreaterThan(1000);
   });
 
   // D70: the box of a spline in the broad phase is the box of its control points, which holds the

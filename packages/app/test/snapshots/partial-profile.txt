@@ -87,7 +87,7 @@
       h2: "Sketch: Sketch 1"
       div#sketch-status
         p.badge.open: "Degrees of freedom: 6"
-        p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 0. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+        p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 0. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
         p.hint: "Contacts marked in the view: 1. Split crossings (the tool Split) cuts them; then Trim removes the pieces that should go."
       p.hint: "Free (blue in the view): points p1, p2, p3, p4."
       div.buttons
@@ -193,9 +193,9 @@
     -   button title="Click two opposite corners.": "Rectangle"
   panel:
     +   p.badge.open: "Degrees of freedom: 8"
-    +   p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 1. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+    +   p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 1. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
     -   p.badge.open: "Degrees of freedom: 6"
-    -   p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 0. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+    -   p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 0. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
     + p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7."
     - p.hint: "Free (blue in the view): points p1, p2, p3, p4."
     + h2: "Constraints and dimensions (6)"
@@ -294,7 +294,7 @@
     - h2: "Sketch: Sketch 1"
     - div#sketch-status
     -   p.badge.open: "Degrees of freedom: 8"
-    -   p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 1. The curves in red cross or touch away from joined points, have no length, or are closer than the division of arcs can tell apart."
+    -   p.issue.error: "Part of the profile is invalid (2 curves); closed regions: 1. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where."
     -   p.hint: "Contacts marked in the view: 1. Split crossings (the tool Split) cuts them; then Trim removes the pieces that should go."
     - p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7."
     +   button: "Clear picked regions"

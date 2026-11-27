@@ -198,3 +198,46 @@ describe('the cut tools on a feature that is alive again (the scoop faulty, the 
     expect(bodyVolume(after, 'disc')).toBeCloseTo(disc, 9);
   });
 });
+
+describe('the review of D79: a fault that comes and goes by a parameter, beside the readers of the sketch', () => {
+  // The sketch s holds a triangle whose apex is at the height `h` (at 0 it collapses onto its base:
+  // its lines lie on each other), a tab added into a base body, a pattern of the tab, a point of a
+  // hole into the base; the sketch t projects the tab and extrudes it as a body of its own.
+  it('only the triangle fails at h = 0, with its curves; everything else keeps its state and its faces; all is ok again at h = 10', () => {
+    const engine = newEngine();
+    const project = (id: Id, entity: Id): Command => ({ type: 'addExternal', sketch: 't', id, ref: { type: 'sketch', sketch: 's', entity, kind: 'line', regions: true } }) as Command;
+    run(
+      engine,
+      parameter('h', '10'),
+      addSketch('b', XY),
+      rectangle('b', 'bs', 0, 0, 100, 40),
+      addExtrude('base', 'b', [rectLoop('bs')], 5),
+      addSketch('s', XY),
+      batch(point('ta', 10, 50), point('tb', 30, 50), point('tc', 20, 60), fixed('ta', 10, 50), fixed('tb', 30, 50), fixed('tc', 20, '50 + h'), line('t1', 'ta', 'tb'), line('t2', 'tb', 'tc'), line('t3', 'tc', 'ta'), point('hp', 80, 20), fixed('hp', 80, 20)),
+      rectangle('s', 'tab', 10, 10, 10, 10, null),
+      addExtrude('tri', 's', [['t1', 't2', 't3']], 3),
+      addExtrude('tabAdd', 's', [rectLoop('tab')], 8, 'add', 'base'),
+      { type: 'addFeature', feature: { id: 'row', name: 'row', suppressed: false, type: 'pattern', source: { type: 'features', features: ['tabAdd'] }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 3, span: { type: 'spacing', spacing: 25 } } } } as Command,
+      { type: 'addFeature', feature: { id: 'hl', name: 'hl', suppressed: false, type: 'hole', sketch: 's', points: ['hp'], shape: { type: 'plain', diameter: 3 }, extent: { type: 'throughAll', side: 'forward' }, targets: ['base'] } } as Command,
+      addSketch('t', XY),
+      batch(project('pa', 'taba'), project('pb', 'tabb'), project('pc', 'tabc'), project('pd', 'tabd')),
+      { type: 'addFeature', feature: { id: 'ptab', name: 'ptab', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 't', regions: [{ outerLoop: ['pa', 'pb', 'pc', 'pd'] }] }, extent: { type: 'distance', start: 20, distance: 2 }, operation: 'new' } } as Command,
+    );
+    const statuses = (state: EngineState) => Object.fromEntries(Object.entries(state.evaluation.features).map(([id, result]) => [id, result.status]));
+    const before = engine.getState();
+    const ok = Object.fromEntries(Object.keys(before.evaluation.features).map((id) => [id, 'ok']));
+    expect(statuses(before)).toEqual(ok);
+    const faces = { base: faceNames(before, 'base'), ptab: faceNames(before, 'ptab') };
+    const volumes = { base: bodyVolume(before, 'base'), ptab: bodyVolume(before, 'ptab') };
+    const zero = run(engine, parameter('h', '0'));
+    expect(statuses(zero)).toEqual({ ...ok, tri: 'error' });
+    expect(errorOf(zero, 'tri')).toMatchObject({ code: 'invalidProfile', refs: ['s', 't1', 't2', 't3'] });
+    expect(solved(zero).invalidCurves).toEqual(['t1', 't2', 't3']);
+    expect({ base: faceNames(zero, 'base'), ptab: faceNames(zero, 'ptab') }).toEqual(faces);
+    expect(bodyVolume(zero, 'base')).toBeCloseTo(volumes.base, 6);
+    expect(bodyVolume(zero, 'ptab')).toBeCloseTo(volumes.ptab, 6);
+    const back = run(engine, parameter('h', '10'));
+    expect(statuses(back)).toEqual(ok);
+    expect(bodyVolume(back, 'tri')).toBeCloseTo(bodyVolume(before, 'tri'), 6);
+  });
+});

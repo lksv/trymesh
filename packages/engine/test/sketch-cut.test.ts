@@ -585,9 +585,10 @@ describe('a partly invalid sketch (D79)', () => {
     const plate = (more: Record<Id, [number, number]>, curves: Record<Id, Curve | [Curve, number]>, stray: boolean) =>
       build({ ...RECT, ...more, ...(stray ? STRAY.points : {}) }, { ...RECT_LINES, ...curves, ...(stray ? STRAY.curves : {}) }, {}, [extrude('E', [['ra', 'rb', 'rc', 'rd']])]);
     // the faulty variants: the curve the refusal names is made faulty by a circle that touches it,
-    // or by a line of no length at its end; the wholly invalid one has the plate faulty too
+    // or by a line of no length at its end (`spoil`); the extended curve by a line of no length at
+    // its other end (`spoilX`); the wholly invalid one has the plate faulty too
     const WHOLE = { points: { w1: [0, 0] } as Record<Id, [number, number]>, curves: { wz: line('r1', 'w1') } };
-    const cases: { name: string; points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]>; input: SketchToolInputs['extend']; text: RegExp; spoil: { points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]> } }[] = [
+    const cases: { name: string; points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]>; input: SketchToolInputs['extend']; text: RegExp; spoil: { points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]> }; spoilX: { points: Record<Id, [number, number]>; curves: Record<Id, Curve | [Curve, number]> } }[] = [
       {
         name: 'a circle that would get one point',
         points: { qa: [20, 5], qb: [20, 12], qo: [20, 22] },
@@ -595,6 +596,7 @@ describe('a partly invalid sketch (D79)', () => {
         input: { curve: 'ql', end: 'b' },
         text: /^the extension of "ql" would end on the circle "qc", which would then have that one point and cannot be cut: the profile would become invalid; draw across the circle and trim instead$/,
         spoil: { points: { qk: [26, 22] }, curves: { qt: [{ type: 'circle', center: 'qk' }, 3] } },
+        spoilX: { points: { qz: [20, 5] }, curves: { qlz: line('qa', 'qz') } },
       },
       {
         name: 'a touch no tool can cut',
@@ -603,6 +605,7 @@ describe('a partly invalid sketch (D79)', () => {
         input: { curve: 'y2', end: 'b' },
         text: /^the extension of "y2" would pass \[20, 15\], where it only touches "pk", which no tool can cut: the profile would become invalid$/,
         spoil: { points: { pq: [26, 18] }, curves: { pt: [{ type: 'circle', center: 'pq' }, 3] } },
+        spoilX: { points: { yz: [5, 15] }, curves: { y2z: line('ya', 'yz') } },
       },
       {
         name: 'a spline met before the stop',
@@ -611,10 +614,11 @@ describe('a partly invalid sketch (D79)', () => {
         input: { curve: 'u', end: 'b' },
         text: /^the extension of "u" would meet the spline "sp" at \[30, 2\d(\.\d+)?\], which is not cut and holds no point: the profile would become invalid/,
         spoil: { points: { s4: [35, 20] }, curves: { sz: line('s3', 's4') } },
+        spoilX: { points: { uz: [30, 5] }, curves: { uzl: line('ua', 'uz') } },
       },
     ];
     for (const c of cases) {
-      it(`${c.name}: refused when the curve is sound, accepted as on master when it is faulty, unchanged in a valid and in a wholly invalid sketch`, () => {
+      it(`${c.name}: refused when the curve met or the extended curve is sound, accepted as on master when both are faulty, unchanged in a valid and in a wholly invalid sketch`, () => {
         const refused = (doc: Document) => {
           const { master, now } = both(doc, 'extend', c.input);
           return [master.ok ? 'accepted' : master.message, now.ok ? 'accepted' : now.message];
@@ -626,13 +630,31 @@ describe('a partly invalid sketch (D79)', () => {
         // another part faulty: master accepts, now refused with the text of the valid sketch
         const partly = refused(plate(c.points, c.curves, true));
         expect(partly).toEqual(['accepted', valid[0]]);
-        // the curve named is faulty: accepted, as on master
-        const faulty = refused(plate({ ...c.points, ...c.spoil.points }, { ...c.curves, ...c.spoil.curves }, true));
-        expect(faulty).toEqual(['accepted', 'accepted']);
+        // the curve named is faulty, the extended curve sound: refused (its outline would be lost)
+        const named = refused(plate({ ...c.points, ...c.spoil.points }, { ...c.curves, ...c.spoil.curves }, true));
+        expect(named).toEqual(['accepted', valid[0]]);
+        // both faulty: accepted, as on master (the extension may be the repair)
+        const spoiled = { points: { ...c.points, ...c.spoil.points, ...c.spoilX.points }, curves: { ...c.curves, ...c.spoil.curves, ...c.spoilX.curves } };
+        expect(refused(plate(spoiled.points, spoiled.curves, true))).toEqual(['accepted', 'accepted']);
         // every part faulty: as on master
-        const whole = refused(plate({ ...c.points, ...c.spoil.points, ...WHOLE.points }, { ...c.curves, ...c.spoil.curves, ...WHOLE.curves }, true));
+        const whole = refused(plate({ ...spoiled.points, ...WHOLE.points }, { ...spoiled.curves, ...WHOLE.curves }, true));
         expect(whole).toEqual(['accepted', 'accepted']);
       });
     }
+
+    it('the review of D79: a line joined at a corner of a standing outline, extended onto a faulty spline, is refused; its part would be lost', () => {
+      // the rectangle under E, a line dl from its corner r3 outwards along y = 30, a spline beyond it
+      // crossed by cr below that line
+      // (so invalidCurves is [cr, sp]), and a target line tg beyond the spline
+      const doc = plate(
+        { d1: [45, 30], s1: [55, 25], s2: [60, 40], s3: [65, 25], c1: [64, 20], c2: [64, 28], t1: [80, 0], t2: [80, 60] },
+        { dl: line('r3', 'd1'), sp: { type: 'spline', points: ['s1', 's2', 's3'] }, cr: line('c1', 'c2'), tg: line('t1', 't2') },
+        false,
+      );
+      const { master, now } = both(doc, 'extend', { curve: 'dl', end: 'b' });
+      expect(stepResultOf(doc).invalidCurves).toEqual(['cr', 'sp']);
+      expect(master.ok).toBe(true);
+      expect(!now.ok && now.message).toMatch(/^the extension of "dl" would meet the spline "sp" at /);
+    });
   });
 });

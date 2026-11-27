@@ -22,13 +22,14 @@ export const ROLES: Record<FaceName['role'], string> = {
   splitFace: 'cut face of a split',
   chamfer: 'chamfer',
   fillet: 'fillet',
+  holeChamfer: 'chamfer of a hole',
 };
 // What tells apart the faces of a wall and of a hole: the side of its curve, the point of its end
 // or of the hole, the number of a flat.
 const wallPart = (name: FaceName): string =>
   name.role === 'wallSide'
     ? ` (${name.side} of ${name.curve})`
-    : name.role === 'wallEnd' || name.role === 'holeBore' || name.role === 'holeHead'
+    : name.role === 'wallEnd' || name.role === 'holeBore' || name.role === 'holeHead' || name.role === 'holeChamfer'
       ? ` (at ${name.point})`
       : name.role === 'holeFlat'
         ? ` (${name.flat} at ${name.point})`

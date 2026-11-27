@@ -1,0 +1,551 @@
+
+=== 1. a chamfer typed: the preview has the cone at the mouth of the plain hole
+  engine: execute({"type":"batch","commands":[{"type":"addFeature","feature":{"id":"s","name":"s","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"s","id":"p0","x":0,"y":0},{"type":"addPoint","sketch":"s","id":"p1","x":40,"y":0},{"type":"addPoint","sketch":"s","id":"p2","x":40,"y":30},{"type":"addPoint","sketch":"s","id":"p3","x":0,"y":30},{"type":"addCurve","sketch":"s","id":"l0","curve":{"type":"line","a":"p0","b":"p1"}},{"type":"addCurve","sketch":"s","id":"l1","curve":{"type":"line","a":"p1","b":"p2"}},{"type":"addCurve","sketch":"s","id":"l2","curve":{"type":"line","a":"p2","b":"p3"}},{"type":"addCurve","sketch":"s","id":"l3","curve":{"type":"line","a":"p3","b":"p0"}},{"type":"addFeature","feature":{"id":"plate","name":"Plate","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s","regions":[{"outerLoop":["l0","l1","l2","l3"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}},{"type":"addFeature","feature":{"id":"top","name":"Top","suppressed":false,"type":"sketch","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"top","id":"q","x":10,"y":10}]}) -> ok
+  engine: getState("top")  (x3)
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"plain","diameter":3},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  engine: getState("top")
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"plain","diameter":3,"chamfer":0.5},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  features: s, plate, top
+  feature s:
+      {"id":"s","name":"s","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
+      point p0: {"x":0,"y":0}
+      point p1: {"x":40,"y":0}
+      point p2: {"x":40,"y":30}
+      point p3: {"x":0,"y":30}
+      curve l0: {"type":"line","a":"p0","b":"p1"}
+      curve l1: {"type":"line","a":"p1","b":"p2"}
+      curve l2: {"type":"line","a":"p2","b":"p3"}
+      curve l3: {"type":"line","a":"p3","b":"p0"}
+  feature plate:
+      {"id":"plate","name":"Plate","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s","regions":[{"outerLoop":["l0","l1","l2","l3"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}
+  feature top:
+      {"id":"top","name":"Top","suppressed":false,"type":"sketch","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}}}
+      point q: {"x":10,"y":10}
+  document: {"parameters":[],"checks":[],"settings":{"chordTolerance":0.01},"schemaVersion":10}
+  toolbar:
+      div.group
+        button title="Empty document": "New"
+        button: "Open"
+        button: "Save"
+        button: "Export STL"
+        input type=file hidden
+      div.group
+        button title="Connect to the MCP server (packages/mcp): the AI then reads and changes the document open in the app": "AI"
+      div.group
+        button disabled title="Ctrl+Z": "↶ Undo"
+        button disabled title="Ctrl+Shift+Z": "↷ Redo"
+      div.group
+        button: "Fit all"
+        button title="Save a picture of the model as PNG: the bodies that are shown, from the camera of the view and cut as the view is; without the selection, sketches, planes and dimensions": "Save picture"
+        button.active title="Show or hide the planes XY, XZ, YZ": "Base planes"
+  timeline:
+      h2: "Timeline"
+      div.row.ok
+        span.dot: "●"
+        span.name: "s"
+        button.icon disabled title="Hide or show": "👁"
+        button.icon disabled title="Move earlier": "↑"
+        button.icon disabled title="Move later": "↓"
+        button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+      div.row.ok
+        span.dot: "●"
+        span.name: "Plate"
+        button.icon disabled title="Hide or show": "👁"
+        button.icon disabled title="Move earlier": "↑"
+        button.icon disabled title="Move later": "↓"
+        button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+      div.row.ok
+        span.dot: "●"
+        span.name: "Top"
+        button.icon disabled title="Hide or show": "👁"
+        button.icon disabled title="Move earlier": "↑"
+        button.icon disabled title="Move later": "↓"
+        button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+  panel:
+      h2: "New hole"
+      label
+        "Sketch"
+        select value="top"
+          option value="s": "s"
+          option selected value="top": "Top"
+      fieldset
+        legend: "Points"
+        label.check
+          input type=checkbox unchecked
+          "origin of the sketch"
+        label.check
+          input type=checkbox checked
+          "q"
+        p.hint: "One hole at every point ticked; a point of projected geometry cannot carry a hole (draw a point and make it coincident with it)."
+      label
+        "Kind"
+        select value="plain"
+          option selected value="plain": "Plain"
+          option value="counterbore": "Counterbore"
+          option value="countersink": "Countersink"
+          option value="nutPocket": "Nut pocket"
+      label
+        "Diameter (mm or an expression)"
+        span.field
+          input value="3"
+          small.computed data-field="shape/diameter" data-unit="mm"
+      label
+        "Chamfer at the mouth (mm or an expression; empty = none)"
+        span.field
+          input value="0.5"
+          small.computed data-field="shape/chamfer" data-unit="mm"
+      label
+        "Extent"
+        select value="throughAll"
+          option selected value="throughAll": "Through all"
+          option value="distance": "Distance"
+      p: "Start at: Sketch plane"
+      div.buttons
+        button: "Pick the start"
+      label
+        "Side"
+        select value="backward"
+          option selected value="backward": "Against the normal"
+          option value="forward": "Along the normal"
+      p.hint: "The depth follows the target bodies at every recompute. On a face the normal points out of the body, so a hole into it goes against it."
+      fieldset.targets
+        legend: "Target bodies"
+        label.check
+          input type=checkbox checked
+          "Plate"
+      label
+        "Label (for people and a parts list; empty = none)"
+        input value=""
+      fieldset
+        legend: "From the catalog"
+        label
+          "For"
+          select value="clearance"
+            option selected value="clearance": "Clearance hole"
+            option value="socketHead": "Socket head cap screw"
+            option value="countersunk": "Countersunk screw"
+            option value="nutPocket": "Hex nut"
+            option value="heatSetInsert": "Heat-set insert"
+        label
+          "Size"
+          select value="M2"
+            option selected value="M2": "M2"
+            option value="M2.5": "M2.5"
+            option value="M3": "M3"
+            option value="M3.5": "M3.5"
+            option value="M4": "M4"
+            option value="M5": "M5"
+            option value="M6": "M6"
+            option value="M8": "M8"
+        label
+          "Series of the through hole"
+          select value="medium"
+            option value="fine": "Fine"
+            option selected value="medium": "Medium"
+            option value="coarse": "Coarse"
+        label
+          "Allowance (an expression added to the diameters, such as a parameter; empty = none)"
+          input value=""
+        div.buttons
+          button: "Fill from the catalog"
+      p#draft-problem.issue.warning
+      div.buttons
+        button.primary: "OK"
+        button: "Cancel"
+  status: Tick the points of the sketch; the sizes of a screw, a nut or an insert come from the catalog.
+  view: 5 scene(s) set
+  scene:
+      bodies: plate
+      line #26303c width 1.5: 648 numbers, sum 24240.471
+      line #8b9bb4 width 1: 24 numbers, sum 374.778
+      line #8b9bb4 width 1: 24 numbers, sum 249.852
+      line #8b9bb4 width 1: 24 numbers, sum 124.926
+      line #5b7aa8 width 1.5: 24 numbers, sum 1400
+      fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
+      fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
+      fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
+  view: fit [-20, -20, -20] .. [20, 20, 20]
+
+=== 2. a counterbore: the chamfer of the draft stays, now at the rim of the head
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":null,"headDepth":null,"chamfer":0.5},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> invalidCommand: addFeature.feature.shape.headDiameter: a finite number is expected
+  engine: getState("top")  (x2)
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":null,"chamfer":0.5},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> invalidCommand: addFeature.feature.shape.headDepth: a finite number is expected
+  engine: getState("top")
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3,"chamfer":0.5},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  panel:
+    +   select value="counterbore"
+    +     option value="plain": "Plain"
+    +     option selected value="counterbore": "Counterbore"
+    -   select value="plain"
+    -     option selected value="plain": "Plain"
+    -     option value="counterbore": "Counterbore"
+    +   "Head diameter (mm or an expression)"
+    +   span.field
+    +     input value="6"
+    +     small.computed data-field="shape/headDiameter" data-unit="mm"
+    + label
+    +   "Head depth (mm or an expression)"
+    +   span.field
+    +     input value="3"
+    +     small.computed data-field="shape/headDepth" data-unit="mm"
+    + label
+  view: 3 scene(s) set
+  scene:
+    + line #26303c width 1.5: 1332 numbers, sum 48643.379
+    - line #26303c width 1.5: 648 numbers, sum 24240.471
+
+=== 3. a countersink: no field of a chamfer, and none in the draft
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3,"chamfer":0.8},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"countersink","diameter":3,"headDiameter":null,"angle":null},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> invalidCommand: addFeature.feature.shape.headDiameter: a finite number is expected
+  engine: getState("top")  (x2)
+  panel:
+    +   select value="countersink"
+    -   select value="counterbore"
+    +     option value="counterbore": "Counterbore"
+    +     option selected value="countersink": "Countersink"
+    -     option selected value="counterbore": "Counterbore"
+    -     option value="countersink": "Countersink"
+    +     input value=""
+    -     input value="6"
+    +   "Angle of the countersink (° or an expression in radians)"
+    -   "Head depth (mm or an expression)"
+    +     input value=""
+    +     small.computed data-field="shape/angle" data-unit="rad"
+    -     input value="3"
+    -     small.computed data-field="shape/headDepth" data-unit="mm"
+    -   "Chamfer at the mouth (mm or an expression; empty = none)"
+    -   span.field
+    -     input value="0.5"
+    -     small.computed data-field="shape/chamfer" data-unit="mm"
+    - label
+    + p#draft-problem.issue.error: "addFeature.feature.shape.headDiameter: a finite number is expected"
+    - p#draft-problem.issue.warning
+  view: 2 scene(s) set
+  scene:
+    + line #26303c width 1.5: 72 numbers, sum 4060
+    - line #26303c width 1.5: 1332 numbers, sum 48643.379
+
+=== 4. plain again: no chamfer, as the draft has none, although the plain shape had 0.5
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"plain","diameter":3},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  engine: getState("top")
+  panel:
+    +   select value="plain"
+    +     option selected value="plain": "Plain"
+    -   select value="countersink"
+    -     option value="plain": "Plain"
+    +     option value="countersink": "Countersink"
+    -     option selected value="countersink": "Countersink"
+    +   "Chamfer at the mouth (mm or an expression; empty = none)"
+    -   "Head diameter (mm or an expression)"
+    +     small.computed data-field="shape/chamfer" data-unit="mm"
+    -     small.computed data-field="shape/headDiameter" data-unit="mm"
+    -   "Angle of the countersink (° or an expression in radians)"
+    -   span.field
+    -     input value=""
+    -     small.computed data-field="shape/angle" data-unit="rad"
+    - label
+    + p#draft-problem.issue.warning
+    - p#draft-problem.issue.error: "addFeature.feature.shape.headDiameter: a finite number is expected"
+  view: 1 scene(s) set
+  scene:
+    + line #26303c width 1.5: 408 numbers, sum 14956.204
+    - line #26303c width 1.5: 72 numbers, sum 4060
+
+=== 5. the counterbore again: its head remembered, not its chamfer of 0.8
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  engine: getState("top")
+  panel:
+    +   select value="counterbore"
+    +     option value="plain": "Plain"
+    +     option selected value="counterbore": "Counterbore"
+    -   select value="plain"
+    -     option selected value="plain": "Plain"
+    -     option value="counterbore": "Counterbore"
+    +   "Head diameter (mm or an expression)"
+    +   span.field
+    +     input value="6"
+    +     small.computed data-field="shape/headDiameter" data-unit="mm"
+    + label
+    +   "Head depth (mm or an expression)"
+    +   span.field
+    +     input value="3"
+    +     small.computed data-field="shape/headDepth" data-unit="mm"
+    + label
+  view: 1 scene(s) set
+  scene:
+    + line #26303c width 1.5: 1008 numbers, sum 36202.042
+    - line #26303c width 1.5: 408 numbers, sum 14956.204
+
+=== 6. filled from the catalog for a socket head: the chamfer of the draft stays and the status line says so
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
+  engine: getState("top")
+  engine: query("hardwareHole", {"use":"socketHead","size":"M2","fit":"medium"}) -> ok
+  engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"],"label":"M2 socket head cap screw"},"index":3}, "d1") -> ok
+  engine: getState("top")
+  panel:
+    +     input value="2.4"
+    -     input value="3"
+    +     input value="3.98"
+    -     input value="6"
+    +     input value="2"
+    -     input value="3"
+    +     input value="0.4"
+    -     input value=""
+    +   input value="M2 socket head cap screw"
+    -   input value=""
+    +     select value="socketHead"
+    +       option value="clearance": "Clearance hole"
+    +       option selected value="socketHead": "Socket head cap screw"
+    -     select value="clearance"
+    -       option selected value="clearance": "Clearance hole"
+    -       option value="socketHead": "Socket head cap screw"
+    -       option value="M3.5": "M3.5"
+  status: M2 socket head cap screw: the sizes from clearanceHoles and socketHeadScrews; the extent stays through all (against the normal); the chamfer of 0.4 mm stays.
+  view: 2 scene(s) set
+  scene:
+    + line #26303c width 1.5: 1122 numbers, sum 41740.283
+    - line #26303c width 1.5: 1008 numbers, sum 36202.042
+
+=== 7. selected: the summary names the chamfer; the cone is highlighted with the hole
+  engine: getState("top")
+  engine: execute({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"],"label":"M2 socket head cap screw"},"index":3}) -> ok
+  features: s, plate, top, d1
+  feature d1:
+      {"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"],"label":"M2 socket head cap screw"}
+  toolbar:
+    +   button title="Ctrl+Z": "↶ Undo"
+    -   button disabled title="Ctrl+Z": "↶ Undo"
+    +   button title="A new sketch on a plane or a planar face": "Sketch"
+    +   button title="Extrude regions of a sketch": "Extrude"
+    +   button title="Turn regions of a sketch about an axis in its plane": "Revolve"
+    +   button title="Holes for screws, nuts and inserts at points of a sketch": "Hole"
+    +   button title="Chamfer edges of a body by a distance": "Chamfer"
+    +   button title="Round edges of a body by a radius": "Fillet"
+    +   button title="A plane offset from a plane or a planar face": "Plane"
+    +   button title="Repeat extrusions that add or cut, or a body: around an axis, along a direction, or mirrored in a plane": "Pattern"
+    +   button title="Place a stored mesh (a bought part read from an STL file) as a body": "Mesh"
+    +   button title="Insert another document (a part saved as a document file) as a part of this one": "Insert"
+    +   button title="Join, subtract or intersect finished bodies; subtract with a clearance": "Combine"
+    +   button title="Cut a body into two by a plane; both parts get the cut face": "Split"
+    + div.group
+    +   select value="" title="Ask a query about the model"
+    +     option selected value="": "Queries…"
+    +     option value="interference" title="Which bodies share a volume, pair by pair. Bodies that only touch are not reported.": "Interference"
+    +     option value="sketchDiagnosis" title="How far a sketch is determined: its degrees of freedom, the entities that can still move, and the constraints that are duplicate, redundant or in conflict.": "Diagnosis of a sketch"
+    +     option value="constraintExplanation" title="Whether a constraint of a sketch follows from other constraints, and from which.": "Explanation of a constraint"
+    +     option value="sketchContacts" title="Where the curves of a sketch that form regions cross, touch, end on each other or overlap apart from common points, which is what makes its profile invalid, and what the sketch tool split would do at each place. Ask it when a sketch reports `valid: false`, before split and trim.": "Contacts of the outline curves of a sketch"
+    +     option value="sketchSources" title="The sketches before a sketch on the timeline and whether each lies on a parallel plane, and, for one of them, every point and curve a projection may name, placed in the coordinates of the asking sketch. Ask it before addExternal with `type: "sketch"` or the sketch tool projectSketch.": "What a sketch can project from earlier sketches"
+    +     option value="body" title="A body in detail: its faces with their names, surfaces and areas, and its edges with their names and shapes. The names are what references use: the plane of a sketch on a face, the projection of an edge, an entity in the arguments of another query.": "Description of a body"
+    +     option value="catalog" title="A table of data the engine carries, such as sizes of hardware or densities of materials. A catalog fills in fields; the document stores the numbers, not a reference to the row.": "Data catalog"
+    +     option value="measure" title="Distance and angle between two faces, edges or sketch points. Exact for planes, cylinders, cones, spheres, tori, straight and circular edges and sketch points; the smallest distance on the mesh for every pair. The time grows with the number of triangles of the two faces.": "Measure"
+    +     option value="section" title="What a plane cuts out of the bodies: closed loops with their areas and, for every piece of a loop, the face it lies on.": "Section"
+    +     option value="gap" title="How close bodies are to each other: for every pair within the search distance the smallest distance between their surfaces and where it is. Two bodies ask about one pair. Bodies that touch or collide have the distance zero. Every pair of the bodies asked about is examined, so the time grows with the number of bodies, with their triangles and with the search distance.": "Smallest gap"
+    +     option value="mass" title="Mass, centre of mass and inertia of one body or of several taken as one rigid piece (all bodies of the state without `bodies`). A body counts with the mass or the density of its body properties; `densities` overrides them by body (a what-if in another material), and `density` serves every body that states neither. A fill factor scales the bodies that take `density`. An auxiliary body adds nothing and is listed in `skipped`, and so is a reference part without `bodies` when it states neither a mass nor a density; a body whose mass or density cannot be evaluated fails the query.": "Mass properties"
+    +     option value="print" title="How a body prints in given orientations: its size against the bed, the area that lies on the bed and the area that overhangs, per named face. Several orientations in one call can be compared. An orientation is a direction that is up, or the planar face that lies on the bed. It does not know bridges, wall thickness or supports.": "Print check"
+    +     option value="hardwareHole" title="The shape of a hole for a screw, a nut or a heat-set insert of a size, from the hardware catalogs: put `shape` and `label` of the answer into a feature of the type hole (and for an insert `depth` into its extent). The heads and the nut are the largest sizes the standards allow and nothing is added to them; room for the printer is the allowance, best a parameter. The catalogs are clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts and heatSetInserts; the query `catalog` shows their rows and sources. A chamfer at the mouth is not a catalog size: add `chamfer` to the `shape` of a plain hole or a counterbore yourself.": "Hole for a piece of hardware"
+    +     option value="mechanism" title="The links and joints of the model as resolved for the state asked about: where each link stands in the pose, the numbers and the axis of each joint, and what is in error. With `beyond`, what hangs on that joint. Asked with `after: { type: "setPose", … }` it answers for a pose that is not written.": "Mechanism"
+    +     option value="partsList" title="What to print and what to buy: the bodies of the model as rows of parts, and the hardware of the hole features. A printed part is a body with the use `part`, a bought part one with the use `reference` (body properties); auxiliary bodies are no parts. A body and its copies made by a pattern are one row with a count while they are the same part: a mirror image is another part, and so is a copy with another material, colour, mass or name, and a body that a feature changed after the pattern (so model what every copy should have before the pattern). Hardware is counted from the labels of the hole features: one piece per hole the model has, by where the holes are (a hole through several bodies is one hole, and so are holes that continue one another on one line; a copy of a body at another place has its holes too, also one further along the same line; a hole that missed or was cut away is not counted). So the label of a hole should name the piece that goes into it, with what the catalog does not know ("M3x10 countersunk screw"), and a hole that takes no piece of its own should have none. Every copy counts, also one laid out for printing. The answer is for the model as modelled, whatever the pose.": "Parts list"
+    +     option value="entryCurves" title="The curves of one entry of `external` of a sketch at their places, a page at a time: of an imported outline (get_sketch lists its first curves only), of a projection, or the copies of a mirror or pattern. A spline comes with its control points (`control`: `<id>/<i>` stands at `control[i]`), which constraints and projections may name, and where it runs.": "The curves of an entry of a sketch"
+    +     option value="sketchRegions" title="The regions of a sketch with their whole references, as an extrusion or a revolution names them (`{ outerLoop: [...] }`), a page at a time: get_sketch prints a loop of more than twenty curves short, with the `index` to ask here. `curve` keeps the regions a curve bounds (the way from a curve of an imported outline to the region to extrude); `holes` lists the curves of the holes too.": "The regions of a sketch"
+    +   select value="" title="Export the model in a format of the engine"
+    +     option selected value="": "Export…"
+    +     option value="stl" title="Bodies as triangle meshes in binary STL, for a slicer. One file with the chosen bodies, or with `perBody` a folder with a file per body (one printable part per file).": "STL"
+    +     option value="3mf" title="Bodies as the objects of one 3MF document, for a slicer: each body is an object with its name (the name of the body properties), its ID as the part number and, when the body has a colour, a base material with that colour, named by the material of the body. One file, in millimetres, the bodies where they are modelled. The file is a ZIP, compressed when the engine has a compressor: about a fifth of the size of the STL of the same bodies; otherwise about a quarter larger than the STL.": "3MF"
+    +     option value="dxf" title="The outline a plane cuts out of bodies as a DXF drawing in millimetres, for laser cutting and drilling templates (the same cut as the query section). A whole circle is a CIRCLE with the centre and radius of its surface; every other loop is one closed POLYLINE with lines and arcs. Outer loops are on the layer OUTER, holes on the layer HOLES. The coordinates are the x and y of the plane, as the query section reports them. One file in the form of DXF release 12.": "DXF (outline)"
+    +     option value="svg" title="The outline a plane cuts out of bodies as an SVG drawing with one user unit per millimetre (the same cut as the query section). A whole circle is a `circle` with the centre and radius of its surface; every other loop is one closed `path` with lines and arcs; class `outer` or `hole`, a group per body. The y of the plane points up and that of SVG down: a point (u, v) of the plane is written (u, −v). Stroked, not filled. One file.": "SVG (outline)"
+    +     option value="partsCsv" title="The parts list of the model (the query partsList) as one CSV table for a spreadsheet: a record per kind of printed part, of bought part and of hardware, with its count, material, colour, the mass of one and of all in grams, a note for a row of copies that are not in the row of their source, and the IDs of its bodies or hole features. Comma separated, UTF-8, a decimal point. One file.": "Parts list (CSV)"
+    +     option value="urdf" title="The mechanism as a URDF robot description for ROS and simulators: a folder with robot.urdf and one binary STL per body in metres in the frame of its link. One tree from one root link; the frame of a link at the axis of its joint with the axes of the model; the mass, centre of mass and inertia of each link from its bodies (query mass); a visual and a collision mesh per body. Every revolute and prismatic joint needs `effort` and `velocity` (setJoint). The root is not fixed: the simulator decides.": "URDF (robot)"
+    +     option value="mjcf" title="The mechanism as a MuJoCo model: a folder with robot.xml and one binary STL per body in metres in the frame of its link. One tree from one root link, welded to the world; the frame of a link at the axis of its joint with the axes of the model; the mass, centre of mass and inertia of each link from its bodies (query mass); a mesh geom per body, the two links of a joint excluded from contact; a motor per joint with an `effort` (with `gearRatio`), `rotorInertia · gearRatio²` as the armature of the joint, and the pose of the document as the keyframe `pose`.": "MJCF (MuJoCo)"
+    +   button disabled title="Check which bodies share a volume": "Collisions"
+    + div.group
+  timeline:
+    +   button.icon title="Hide or show": "👁"
+    -   button.icon disabled title="Hide or show": "👁"
+    +   button.icon title="Move later": "↓"
+    +   button.icon title="Roll the model back to here: further features are inserted after this one": "⇤"
+    -   button.icon disabled title="Move later": "↓"
+    -   button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+    +   button.icon title="Hide or show": "👁"
+    +   button.icon title="Move earlier": "↑"
+    +   button.icon title="Move later": "↓"
+    +   button.icon title="Roll the model back to here: further features are inserted after this one": "⇤"
+    -   button.icon disabled title="Hide or show": "👁"
+    -   button.icon disabled title="Move earlier": "↑"
+    -   button.icon disabled title="Move later": "↓"
+    -   button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+    +   button.icon title="Hide or show": "👁"
+    +   button.icon title="Move earlier": "↑"
+    +   button.icon title="Move later": "↓"
+    +   button.icon title="Roll the model back to here: further features are inserted after this one": "⇤"
+    + div.row.ok.selected
+    +   span.dot: "●"
+    +   span.name: "Hole 1"
+    +   button.icon disabled title="A body is hidden at the feature that created it": "👁"
+    +   button.icon title="Move earlier": "↑"
+    -   button.icon disabled title="Hide or show": "👁"
+    -   button.icon disabled title="Move earlier": "↑"
+    +   button.icon title="Roll the model back to here: further features are inserted after this one": "⇤"
+    -   button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+  panel:
+    + h2: "Hole"
+    - h2: "New hole"
+    +   "Feature name"
+    +   input value="Hole 1"
+    -   "Sketch"
+    -   select value="top"
+    -     option value="s": "s"
+    -     option selected value="top": "Top"
+    - fieldset
+    -   legend: "Points"
+    -   label.check
+    -     input type=checkbox unchecked
+    -     "origin of the sketch"
+    -   label.check
+    -     input type=checkbox checked
+    -     "q"
+    -   p.hint: "One hole at every point ticked; a point of projected geometry cannot carry a hole (draw a point and make it coincident with it)."
+    - label
+    -   "Kind"
+    -   select value="counterbore"
+    -     option value="plain": "Plain"
+    -     option selected value="counterbore": "Counterbore"
+    -     option value="countersink": "Countersink"
+    -     option value="nutPocket": "Nut pocket"
+    - label
+    -   "Diameter (mm or an expression)"
+    -   span.field
+    -     input value="2.4"
+    -     small.computed data-field="shape/diameter" data-unit="mm"
+    - label
+    -   "Head diameter (mm or an expression)"
+    -   span.field
+    -     input value="3.98"
+    -     small.computed data-field="shape/headDiameter" data-unit="mm"
+    - label
+    -   "Head depth (mm or an expression)"
+    -   span.field
+    -     input value="2"
+    -     small.computed data-field="shape/headDepth" data-unit="mm"
+    - label
+    -   "Chamfer at the mouth (mm or an expression; empty = none)"
+    -   span.field
+    -     input value="0.4"
+    -     small.computed data-field="shape/chamfer" data-unit="mm"
+    - label
+    -   "Extent"
+    -   select value="throughAll"
+    -     option selected value="throughAll": "Through all"
+    -     option value="distance": "Distance"
+    - p: "Start at: Sketch plane"
+    +   button.primary: "Edit feature"
+    +   button: "Suppress"
+    +   button: "Delete"
+    + p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep, chamfer 0.4 mm; through all (against the normal); 1 point of Top; bodies: Plate."
+    + p.hint: "The hole is 10 mm deep, its head 2 mm."
+    + h2: "Parameters (0)"
+    + div.constraint
+    +   input.pname value="" placeholder="name"
+    +   input.expr value="" placeholder="expression, e.g. 2 * a"
+    +   button: "Add"
+    + p.hint: "An expression can be typed into numeric fields and dimensions instead of a number. Angles in an expression are in radians; write degrees as deg(30)."
+    + h2: "Checks (0)"
+    + div.constraint
+    +   input.pname value="" placeholder="name"
+    +   input.expr value="" placeholder="condition, e.g. a < b"
+    +   button: "Add"
+    + h2: "Mechanism"
+    + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    -   button: "Pick the start"
+    - label
+    -   "Side"
+    -   select value="backward"
+    -     option selected value="backward": "Against the normal"
+    -     option value="forward": "Along the normal"
+    - p.hint: "The depth follows the target bodies at every recompute. On a face the normal points out of the body, so a hole into it goes against it."
+    - fieldset.targets
+    -   legend: "Target bodies"
+    -   label.check
+    -     input type=checkbox checked
+    -     "Plate"
+    - label
+    -   "Label (for people and a parts list; empty = none)"
+    -   input value="M2 socket head cap screw"
+    - fieldset
+    -   legend: "From the catalog"
+    -   label
+    -     "For"
+    -     select value="socketHead"
+    -       option value="clearance": "Clearance hole"
+    -       option selected value="socketHead": "Socket head cap screw"
+    -       option value="countersunk": "Countersunk screw"
+    -       option value="nutPocket": "Hex nut"
+    -       option value="heatSetInsert": "Heat-set insert"
+    -   label
+    -     "Size"
+    -     select value="M2"
+    -       option selected value="M2": "M2"
+    -       option value="M2.5": "M2.5"
+    -       option value="M3": "M3"
+    -       option value="M4": "M4"
+    -       option value="M5": "M5"
+    -       option value="M6": "M6"
+    -       option value="M8": "M8"
+    -   label
+    -     "Series of the through hole"
+    -     select value="medium"
+    -       option value="fine": "Fine"
+    -       option selected value="medium": "Medium"
+    -       option value="coarse": "Coarse"
+    -   label
+    -     "Allowance (an expression added to the diameters, such as a parameter; empty = none)"
+    -     input value=""
+    -   div.buttons
+    -     button: "Fill from the catalog"
+    - p#draft-problem.issue.warning
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    -   button.primary: "OK"
+    -   button: "Cancel"
+  status: Hole added.
+  view: 3 scene(s) set
+  scene:
+    + face plate #8 #f97316 opacity 0.3
+    + face plate #9 #f97316 opacity 0.3
+    + face plate #10 #f97316 opacity 0.3
+    + face plate #11 #f97316 opacity 0.3
+
+=== 8. edited: the chamfer emptied, the patch removes it
+  engine: preview({"type":"updateFeature","id":"d1","patch":{"sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward","from":null},"targets":["plate"],"label":"M2 socket head cap screw"}}, "d1") -> ok
+  engine: getState("top")
+  engine: preview({"type":"updateFeature","id":"d1","patch":{"sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":null},"extent":{"type":"throughAll","side":"backward","from":null},"targets":["plate"],"label":"M2 socket head cap screw"}}, "d1") -> ok
+  engine: getState("top")
+  engine: execute({"type":"updateFeature","id":"d1","patch":{"sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":null},"extent":{"type":"throughAll","side":"backward","from":null},"targets":["plate"],"label":"M2 socket head cap screw"}}) -> ok
+  feature d1:
+    + {"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"],"label":"M2 socket head cap screw"}
+    - {"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":2.4,"headDiameter":3.98,"headDepth":2,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"],"label":"M2 socket head cap screw"}
+  timeline:
+    + div.row.ok
+    - div.row.ok.selected
+  panel:
+    + h2: "Model"
+    + p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
+    - h2: "Hole"
+    - label
+    -   "Feature name"
+    -   input value="Hole 1"
+    - div.buttons
+    -   button.primary: "Edit feature"
+    -   button: "Suppress"
+    -   button: "Delete"
+    - p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep, chamfer 0.4 mm; through all (against the normal); 1 point of Top; bodies: Plate."
+    - p.hint: "The hole is 10 mm deep, its head 2 mm."
+  status: Change saved.
+  view: 4 scene(s) set
+  scene:
+    + line #26303c width 1.5: 840 numbers, sum 30847.823
+    - line #26303c width 1.5: 1122 numbers, sum 41740.283
+    - face plate #8 #f97316 opacity 0.3
+    - face plate #9 #f97316 opacity 0.3
+    - face plate #10 #f97316 opacity 0.3
+    - face plate #11 #f97316 opacity 0.3

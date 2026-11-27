@@ -49,7 +49,8 @@ export const hardwareHole: QuerySpec<typeof HARDWARE_HOLE_ARGS, HardwareHole> = 
   title: 'Hole for a piece of hardware',
   summary:
     'The shape of a hole for a screw, a nut or a heat-set insert of a size, from the hardware catalogs: put `shape` and `label` of the answer into a feature of the type hole (and for an insert `depth` into its extent). ' +
-    'The heads and the nut are the largest sizes the standards allow and nothing is added to them; room for the printer is the allowance, best a parameter. The catalogs are clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts and heatSetInserts; the query `catalog` shows their rows and sources.',
+    'The heads and the nut are the largest sizes the standards allow and nothing is added to them; room for the printer is the allowance, best a parameter. The catalogs are clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts and heatSetInserts; the query `catalog` shows their rows and sources. ' +
+    'A chamfer at the mouth is not a catalog size: add `chamfer` to the `shape` of a plain hole or a counterbore yourself.',
   returns: '`shape` (a hole shape with its numeric fields in mm, expressions when an allowance was given; the angle of a countersink is always an expression in degrees), `label`, `depth` in mm for an insert, and `from` (the names of the catalogs used).',
   args: HARDWARE_HOLE_ARGS,
   run(_context, { use, size, fit, allowance }) {

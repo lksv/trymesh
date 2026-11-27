@@ -127,6 +127,8 @@ const TOOLS: { name: string; commands: Command[]; source: Id; off?: number }[] =
   { name: 'a plain hole, blind', source: 'F', commands: [{ type: 'addPoint', sketch: 'T', id: 'h', x: 12, y: 30 }, hole('F', 'T', ['h'], { type: 'plain', diameter: 4 }, { type: 'distance', start: 0, distance: -4 }, ['A'])] },
   { name: 'a counterbore through all', source: 'F', commands: [{ type: 'addPoint', sketch: 'T', id: 'h', x: 12, y: 30 }, hole('F', 'T', ['h'], { type: 'counterbore', diameter: 3, headDiameter: 6, headDepth: 2 }, { type: 'throughAll', side: 'backward' }, ['A'])] },
   { name: 'a countersink through all', source: 'F', commands: [{ type: 'addPoint', sketch: 'T', id: 'h', x: 12, y: 30 }, hole('F', 'T', ['h'], { type: 'countersink', diameter: 3, headDiameter: 6, angle: Math.PI / 2 }, { type: 'throughAll', side: 'backward' }, ['A'])] },
+  { name: 'a plain hole with a chamfer, through all (D77)', source: 'F', commands: [{ type: 'addPoint', sketch: 'T', id: 'h', x: 12, y: 30 }, hole('F', 'T', ['h'], { type: 'plain', diameter: 3, chamfer: 0.8 }, { type: 'throughAll', side: 'backward' }, ['A'])] },
+  { name: 'a counterbore with a chamfer, blind (D77)', source: 'F', commands: [{ type: 'addPoint', sketch: 'T', id: 'h', x: 12, y: 30 }, hole('F', 'T', ['h'], { type: 'counterbore', diameter: 3, headDiameter: 6, headDepth: 2, chamfer: 0.5 }, { type: 'distance', start: 0, distance: -5 }, ['A'])] },
   { name: 'a nut pocket', source: 'F', commands: [{ type: 'addPoint', sketch: 'T', id: 'h', x: 12, y: 30 }, hole('F', 'T', ['h'], { type: 'nutPocket', diameter: 3, acrossFlats: 5.5, headDepth: 2.5, rotation: 0.1 }, { type: 'distance', start: 0, distance: -6 }, ['A'])] },
   {
     name: 'a gear cut',

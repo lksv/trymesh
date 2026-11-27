@@ -83,9 +83,11 @@ describe('the hole feature in the document', () => {
     const fields = FEATURE_TYPE_INFO.hole.fields.map((field) => `${field.path}${field.when ? ` (${field.when.equals})` : ''}`);
     expect(fields).toEqual([
       'shape/diameter (plain)',
+      'shape/chamfer (plain)',
       'shape/diameter (counterbore)',
       'shape/headDiameter (counterbore)',
       'shape/headDepth (counterbore)',
+      'shape/chamfer (counterbore)',
       'shape/diameter (countersink)',
       'shape/headDiameter (countersink)',
       'shape/angle (countersink)',
@@ -174,6 +176,92 @@ describe('the hole feature in the document', () => {
     invalid(doc, update('H', { shape: { headDepth: null } as never }), /headDepth/);
     invalid(doc, update('H', { operation: 'cut' } as never), /updateFeature\.patch\.operation/);
     expect(feature(run(doc, { type: 'setField', feature: 'H', path: 'shape/headDepth', value: '2 + comp' }), 'H').shape).toMatchObject({ headDepth: 2.2 });
+  });
+});
+
+describe('the chamfer at the mouth of a hole in the document (D77)', () => {
+  const COUNTERSINK = { type: 'countersink', diameter: 3.4, headDiameter: 6, angle: 'deg(90)' } as const;
+  const NUT = { type: 'nutPocket', diameter: 3.4, acrossFlats: 5.5, headDepth: 2.4, rotation: 0 } as const;
+  const paths = (doc: Document, id: string): string[] => fieldsOf(feature(doc, id)).map((field) => field.path);
+
+  it('an optional field of a plain hole and a counterbore: a number, an expression, zero kept, absent left out', () => {
+    const doc = run(
+      base(),
+      add(hole('A0', { shape: { type: 'plain', diameter: 3, chamfer: 0.5 } })),
+      add(hole('A1', { shape: { ...COUNTERBORE, chamfer: '0.5 + comp' } })),
+      add(hole('A2', { shape: { type: 'plain', diameter: 3, chamfer: 0 } })),
+      add(hole('A3')),
+    );
+    expect(feature(doc, 'A0').shape).toEqual({ type: 'plain', diameter: 3, chamfer: 0.5 });
+    expect(feature(doc, 'A1').shape).toEqual({ ...COUNTERBORE, chamfer: 0.7 });
+    expect(feature(doc, 'A1').expressions).toEqual({ 'shape/chamfer': '0.5 + comp' });
+    expect(featureInput(feature(doc, 'A1')).shape).toEqual({ ...COUNTERBORE, chamfer: '0.5 + comp' });
+    // a stored zero is kept, as for the taper
+    expect(feature(doc, 'A2').shape).toEqual({ type: 'plain', diameter: 3, chamfer: 0 });
+    expect('chamfer' in feature(doc, 'A3').shape).toBe(false);
+    // fieldsOf lists it only while it is there
+    expect(paths(doc, 'A0')).toEqual(['shape/diameter', 'shape/chamfer']);
+    expect(paths(doc, 'A1')).toEqual(['shape/diameter', 'shape/headDiameter', 'shape/headDepth', 'shape/chamfer']);
+    expect(paths(doc, 'A3')).toEqual(['shape/diameter']);
+    // load, with and without it
+    expect(validateDocument(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+  });
+
+  it('refused on a countersink and a nut pocket with the reason, and when negative', () => {
+    const doc = base();
+    invalid(doc, add(hole('H', { shape: { ...COUNTERSINK, chamfer: 0.5 } as never })), /shape\.chamfer: a hole of the type countersink has no such field; a countersink has no chamfer: its mouth is a cone already \(headDiameter and angle\)/);
+    invalid(doc, add(hole('H', { shape: { ...NUT, chamfer: 0.5 } as never })), /shape\.chamfer: a hole of the type nutPocket has no such field; a nut pocket has no chamfer/);
+    invalid(doc, add(hole('H', { shape: { type: 'plain', diameter: 3, chamfer: -0.1 } })), /shape\.chamfer/);
+    invalid(doc, add(hole('H', { shape: { type: 'plain', diameter: 3, chamfer: '-comp' } })), /shape\.chamfer: expression "-comp" gives -0\.2/);
+  });
+
+  it('setField adds it to a plain hole and a counterbore, not to the other kinds', () => {
+    const doc = run(base(), add(hole('P')), add(hole('C', { shape: COUNTERBORE })), add(hole('K', { shape: COUNTERSINK })), add(hole('N', { shape: NUT })));
+    expect(feature(run(doc, { type: 'setField', feature: 'P', path: 'shape/chamfer', value: 0.4 }), 'P').shape).toEqual({ type: 'plain', diameter: 3, chamfer: 0.4 });
+    const set = run(doc, { type: 'setField', feature: 'C', path: 'shape/chamfer', value: 'comp' });
+    expect(feature(set, 'C').shape).toEqual({ ...COUNTERBORE, chamfer: 0.2 });
+    expect(feature(set, 'C').expressions).toEqual({ 'shape/chamfer': 'comp' });
+    invalid(doc, { type: 'setField', feature: 'K', path: 'shape/chamfer', value: 0.4 }, /"shape\/chamfer" is not a numeric field of feature "K"/);
+    invalid(doc, { type: 'setField', feature: 'N', path: 'shape/chamfer', value: 0.4 }, /"shape\/chamfer" is not a numeric field of feature "N"/);
+  });
+
+  it('null removes it, also where there is none on a plain hole or a counterbore; on a countersink or a nut pocket it is an invalid command', () => {
+    const doc = run(
+      base(),
+      add(hole('P', { shape: { type: 'plain', diameter: 3, chamfer: '0.3 + comp' } })),
+      add(hole('C', { shape: { ...COUNTERBORE, chamfer: 0.5 } })),
+      add(hole('K', { shape: COUNTERSINK })),
+      add(hole('N', { shape: NUT })),
+    );
+    const removed = run(doc, update('P', { shape: { chamfer: null } }), update('C', { shape: { chamfer: null } }));
+    expect(feature(removed, 'P').shape).toEqual({ type: 'plain', diameter: 3 });
+    expect(feature(removed, 'P').expressions).toBeUndefined();
+    expect(feature(removed, 'C').shape).toEqual(COUNTERBORE);
+    // accepted where there is none: a form sends it whenever its chamfer is empty
+    const again = run(removed, update('P', { shape: { chamfer: null } }), update('C', { shape: { chamfer: null } }));
+    expect(again.features).toEqual(removed.features);
+    invalid(doc, update('K', { shape: { chamfer: null } }), /updateFeature\.patch\.shape\.chamfer: this hole has no such field/);
+    invalid(doc, update('N', { shape: { chamfer: null } }), /updateFeature\.patch\.shape\.chamfer: this hole has no such field/);
+    // a value merges into a shape of the same kind
+    expect(feature(run(doc, update('C', { shape: { chamfer: 0.8 } })), 'C').shape).toEqual({ ...COUNTERBORE, chamfer: 0.8 });
+    invalid(doc, update('K', { shape: { chamfer: 0.8 } }), /shape\.chamfer: a hole of the type countersink has no such field/);
+  });
+
+  it('a change of kind drops it with its expression, keeps it when the patch repeats it, and refuses it for a kind without one', () => {
+    const doc = run(base(), add(hole('P', { shape: { type: 'plain', diameter: 3, chamfer: '0.3 + comp' } })));
+    const counterbore = run(doc, update('P', { shape: COUNTERBORE }));
+    expect(feature(counterbore, 'P').shape).toEqual(COUNTERBORE);
+    expect(feature(counterbore, 'P').expressions).toBeUndefined();
+    const kept = run(doc, update('P', { shape: { ...COUNTERBORE, chamfer: '0.3 + comp' } }));
+    expect(feature(kept, 'P').shape).toEqual({ ...COUNTERBORE, chamfer: 0.5 });
+    expect(feature(kept, 'P').expressions).toEqual({ 'shape/chamfer': '0.3 + comp' });
+    invalid(doc, update('P', { shape: { ...COUNTERSINK, chamfer: 0.3 } as never }), /a countersink has no chamfer/);
+    // null in a patch to a kind without one is accepted where the hole had a chamfer: it asks for what happens anyway
+    const countersink = run(doc, update('P', { shape: { ...COUNTERSINK, chamfer: null } as never }));
+    expect(feature(countersink, 'P').shape).toEqual({ type: 'countersink', diameter: 3.4, headDiameter: 6, angle: Math.PI / 2 });
+    expect(feature(countersink, 'P').expressions).toEqual({ 'shape/angle': 'deg(90)' });
+    // and refused where it had none
+    invalid(counterbore, update('P', { shape: { ...NUT, chamfer: null } as never }), /updateFeature\.patch\.shape\.chamfer: this hole has no such field/);
   });
 });
 

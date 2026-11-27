@@ -16,7 +16,8 @@ import type { FeatureModule } from './module';
 // ---------------------------------------------------------------- the document
 
 const POSITIVE = { unit: 'mm', min: { value: 0, open: true } } as const;
-// The numeric fields of a shape (`shape/<name>`). None has a default: a hole is all its numbers.
+// The numeric fields of a shape (`shape/<name>`). Only the chamfer has a default, which is what its
+// absence means (D44): no chamfer. The rest of a hole is all its numbers.
 export const HOLE_FIELDS = {
   diameter: { title: 'Diameter', ...POSITIVE },
   headDiameter: { title: 'Head diameter', ...POSITIVE },
@@ -24,24 +25,35 @@ export const HOLE_FIELDS = {
   angle: { title: 'Angle of the countersink', unit: 'rad', min: { value: 0, open: true }, max: { value: Math.PI, open: true } },
   acrossFlats: { title: 'Across flats', ...POSITIVE },
   rotation: { title: 'Rotation', unit: 'rad' },
+  chamfer: { title: 'Chamfer at the mouth', unit: 'mm', min: { value: 0 }, default: 0 },
 } as const satisfies Record<string, NumberSpec>;
 type ShapeField = keyof typeof HOLE_FIELDS;
 // The fields of each kind, in the order a form shows them.
 export const HOLE_SHAPES: { [K in HoleShape['type']]: readonly Exclude<keyof Extract<HoleShape, { type: K }>, 'type'>[] } = {
-  plain: ['diameter'],
-  counterbore: ['diameter', 'headDiameter', 'headDepth'],
+  plain: ['diameter', 'chamfer'],
+  counterbore: ['diameter', 'headDiameter', 'headDepth', 'chamfer'],
   countersink: ['diameter', 'headDiameter', 'angle'],
   nutPocket: ['diameter', 'acrossFlats', 'headDepth', 'rotation'],
 };
 const KINDS = Object.keys(HOLE_SHAPES) as HoleShape['type'][];
 export const MAX_LABEL = 200;
+// Why a kind has no chamfer: an AI tries the key on every kind.
+const NO_CHAMFER: Partial<Record<HoleShape['type'], string>> = {
+  countersink: 'a countersink has no chamfer: its mouth is a cone already (headDiameter and angle)',
+  nutPocket: 'a nut pocket has no chamfer',
+};
 
+// A field with a default (the chamfer) is read only when it is given and is otherwise left out; a
+// stored zero is kept.
 function holeShape(fields: Fields, v: unknown, what: string): HoleShape {
   const given = object(v, what);
   const type = oneOf(given.type, KINDS, `${what}.type`);
   const names = HOLE_SHAPES[type] as readonly ShapeField[];
+  const noChamfer = NO_CHAMFER[type];
+  if (given.chamfer !== undefined && noChamfer !== undefined) fail(`${what}.chamfer: a hole of the type ${type} has no such field; ${noChamfer}`);
   onlyFields(given, ['type', ...names], what, `a hole of the type ${type}`);
-  return { type, ...Object.fromEntries(names.map((name) => [name, fields.number(given[name], `shape/${name}`, HOLE_FIELDS[name], `${what}.${name}`)])) } as HoleShape;
+  const read = names.filter((name) => given[name] !== undefined || (HOLE_FIELDS[name] as NumberSpec).default === undefined);
+  return { type, ...Object.fromEntries(read.map((name) => [name, fields.number(given[name], `shape/${name}`, HOLE_FIELDS[name], `${what}.${name}`)])) } as HoleShape;
 }
 
 function holeFeature(o: Dict, what: string, context: ValidationContext): HoleFeature {
@@ -74,18 +86,25 @@ const HOLE_EXTENT_FIELD_SPECS = EXTENT_FIELD_SPECS.filter((field) => field.when?
 
 const mm = (value: number): string => String(Number(value.toPrecision(6)) + 0);
 
-// What the numbers of a shape give: the depth of the head (zero for a plain hole), the largest
-// radius of a hole (for a hexagon the circle through its corners), or why they make no hole.
-function measured(shape: HoleShape): { head: number; outer: number } | { detail: string } {
+// What the numbers of a shape give: the depth of the head (zero for a plain hole), the chamfer at
+// the mouth (zero for none), the largest radius of a hole (for a hexagon the circle through its
+// corners; the mouth of a chamfer), or why they make no hole.
+function measured(shape: HoleShape): { head: number; chamfer: number; outer: number } | { detail: string } {
   const bore = shape.diameter;
-  if (shape.type === 'plain') return { head: 0, outer: bore / 2 };
+  if (shape.type === 'plain') {
+    const chamfer = shape.chamfer ?? 0;
+    return { head: 0, chamfer, outer: bore / 2 + chamfer };
+  }
   if (shape.type === 'nutPocket') {
     if (shape.acrossFlats <= bore + LENGTH_TOLERANCE) return { detail: `the bore of ${mm(bore)} mm does not fit between the flats, ${mm(shape.acrossFlats)} mm apart` };
-    return { head: shape.headDepth, outer: shape.acrossFlats / Math.sqrt(3) };
+    return { head: shape.headDepth, chamfer: 0, outer: shape.acrossFlats / Math.sqrt(3) };
   }
   if (shape.headDiameter <= bore + LENGTH_TOLERANCE) return { detail: `the head of ${mm(shape.headDiameter)} mm is not wider than the bore of ${mm(bore)} mm` };
-  const head = shape.type === 'counterbore' ? shape.headDepth : (shape.headDiameter - bore) / 2 / Math.tan(shape.angle / 2);
-  return { head, outer: shape.headDiameter / 2 };
+  if (shape.type === 'counterbore') {
+    const chamfer = shape.chamfer ?? 0;
+    return { head: shape.headDepth, chamfer, outer: shape.headDiameter / 2 + chamfer };
+  }
+  return { head: (shape.headDiameter - bore) / 2 / Math.tan(shape.angle / 2), chamfer: 0, outer: shape.headDiameter / 2 };
 }
 
 // A closed polyline around `center`: a circle of `count` points from the X axis of the sketch, or
@@ -110,6 +129,7 @@ const region = (outer: Loop): Region => ({ ref: { outerLoop: [outer.curves[0]] }
 const BORE = 'b';
 const HEAD = 'h';
 const FLAT = 'f';
+const CHAMFER = 'c';
 const sideKey = (part: string, point: Id, flat?: number): string => (flat === undefined ? `${part}/${point}` : `${part}/${point}/${flat}`);
 
 // The scale of the guards against the resolution of the kernel adapter (a head and a blind bore
@@ -134,12 +154,15 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
   const { shape } = feature;
   const size = measured(shape);
   if ('detail' in size) return failed('invalidHole', undefined, size.detail);
-  const { head, outer } = size;
+  const { head, chamfer, outer } = size;
   const boreR = shape.diameter / 2;
   const headR = shape.type === 'counterbore' || shape.type === 'countersink' ? shape.headDiameter / 2 : 0;
+  // the radius below the chamfer: the head of a counterbore, the bore of a plain hole
+  const underR = headR > 0 ? headR : boreR;
   // The mouth from a plane (D66): resolved in the state before the feature, its level measured once
-  // over the exact outline of the hole at the mouth (the circles of the bore and of the head, the
-  // corners of a hexagon), before the guards below, whose scale includes the mouth.
+  // over the exact outline of the hole at the mouth (the circles of the bore, of the head and of the
+  // mouth of a chamfer, the corners of a hexagon), before the guards below, whose scale includes the
+  // mouth.
   const { from } = feature.extent;
   let level = 0;
   if (from) {
@@ -150,6 +173,7 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
     const outline = [...centers.values()].flatMap(([cx, cy]): ExactCurve[] => [
       { type: 'circle', center: [cx, cy], radius: boreR },
       ...(headR > 0 ? [{ type: 'circle', center: [cx, cy], radius: headR } satisfies ExactCurve] : []),
+      ...(chamfer > 0 ? [{ type: 'circle', center: [cx, cy], radius: outer } satisfies ExactCurve] : []),
       ...(shape.type === 'nutPocket' ? [{ type: 'points', xy: corners(cx, cy, outer, shape.rotation) } satisfies ExactCurve] : []),
     ]);
     const measuredLevel = planeLevel({ point: resolved.origin, normal: resolved.normal }, sketch.frame, outline, 'hole');
@@ -175,6 +199,15 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
         ? `the hole is ${mm(Math.abs(extent.distance))} mm deep, not more than ${kernel}`
         : `the head is ${mm(head)} mm deep and the hole ${mm(Math.abs(extent.distance))} mm: ${head >= Math.abs(extent.distance) ? 'the head has to be shallower than the hole' : `the bore below the head has to be longer than ${mm(resolution)} mm, ${kernel}`}`,
     );
+  // A chamfer is a cone as deep as it is wide: longer than the resolution, and with a head (of
+  // a counterbore) or a bore (of a plain hole) below it longer than that too.
+  if (chamfer > 0) {
+    if (chamfer <= resolution) return failed('invalidHole', undefined, `the chamfer is ${mm(chamfer)} mm, not more than ${kernel}`);
+    if (shape.type === 'counterbore' && head - chamfer <= resolution)
+      return failed('invalidHole', undefined, `the chamfer is ${mm(chamfer)} mm deep and the head ${mm(head)} mm: ${chamfer >= head ? 'the chamfer has to be shallower than the head' : `the head below the chamfer has to be longer than ${mm(resolution)} mm, ${kernel}`}`);
+    if (shape.type === 'plain' && extent.type === 'distance' && Math.abs(extent.distance) - chamfer <= resolution)
+      return failed('invalidHole', undefined, `the chamfer is ${mm(chamfer)} mm deep and the hole ${mm(Math.abs(extent.distance))} mm: ${chamfer >= Math.abs(extent.distance) ? 'the chamfer has to be shallower than the hole' : `the bore below the chamfer has to be longer than ${mm(resolution)} mm, ${kernel}`}`);
+  }
   // the holes of one tool must not overlap
   const points = [...centers];
   for (let i = 0; i < points.length; i++) {
@@ -185,9 +218,9 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
   }
 
   // The outlines in the coordinates of the sketch, computed once: every circle has the number of
-  // sides of the largest circle of the hole; the hexagon has six.
+  // sides of the largest circle of the hole (the mouth of a chamfer included); the hexagon has six.
   const sign = extent.type === 'distance' ? Math.sign(extent.distance) : extent.side === 'forward' ? 1 : -1;
-  const count = segments(2 * Math.PI, Math.max(boreR, headR), settings.chordTolerance);
+  const count = segments(2 * Math.PI, Math.max(boreR, headR) + chamfer, settings.chordTolerance);
   const bores = points.map(([point, center]) => region(loop(center, boreR, count, 0, () => sideKey(BORE, point))));
   const heads =
     shape.type === 'nutPocket'
@@ -195,11 +228,15 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
       : headR > 0
         ? points.map(([point, center]) => region(loop(center, headR, count, 0, () => sideKey(HEAD, point))))
         : [];
+  const mouths = chamfer > 0 ? points.map(([point, center]) => region(loop(center, underR + chamfer, count, 0, () => sideKey(CHAMFER, point)))) : [];
   // The surfaces of the sides, in the coordinates of the sketch (z along the normal).
   const sideOf = (key: string): { name: FaceRole; info: FaceInfo } => {
     const [part, point, flat] = key.split('/');
     const [cx, cy] = centers.get(point) as Vec2;
     if (part === BORE) return { name: { role: 'holeBore', point }, info: { planar: false, surface: 'cylinder', center: [cx, cy, 0], axis: [0, 0, 1], radius: boreR, along: [0, 0, 1] } };
+    // the cone of a chamfer, of 45°: its apex beyond the mouth along the hole at the radius of its
+    // mouth, its axis back to the mouth (the cone of a countersink of 90° with that mouth)
+    if (part === CHAMFER) return { name: { role: 'holeChamfer', point }, info: { planar: false, surface: 'cone', apex: [cx, cy, mouth + sign * (underR + chamfer)], axis: [0, 0, -sign], halfAngle: Math.PI / 4, along: [0, 0, 1] } };
     if (part === FLAT) {
       // a flat starts at its corner in the sketch plane, as the side of a line of an extrusion does
       const corner = (k: number): Vec2 => {
@@ -216,13 +253,15 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
     const half = (shape as Extract<HoleShape, { type: 'countersink' }>).angle / 2;
     return { name: { role: 'holeHead', point }, info: { planar: false, surface: 'cone', apex: [cx, cy, mouth + (sign * headR) / Math.tan(half)], axis: [0, 0, -sign], halfAngle: half, along: [0, 0, 1] } };
   };
-  // The sections of a tool `length` long from the mouth.
+  // The sections of a tool `length` long from the mouth. A chamfer is a cone from the mouth to the
+  // circle below it (the bore, or the head of a counterbore), sharing that ring with what follows.
   const sections = (length: number): Section[] => {
     const at = (regions: Region[], depth: number): Ring => ({ w: mouth + sign * depth, regions });
     const bore = (from: number, seat: boolean): Section => ({ rings: [at(bores, from), at(bores, length)], sideOf, ...(seat ? { step: { role: 'holeSeat' } as FaceRole } : {}) });
-    if (shape.type === 'plain') return [bore(0, false)];
+    const cone = (under: Region[]): Section[] => (chamfer > 0 ? [{ rings: [at(mouths, 0), at(under, chamfer)], sideOf }] : []);
+    if (shape.type === 'plain') return [...cone(bores), bore(chamfer, false)];
     if (shape.type === 'countersink') return [{ rings: [at(heads, 0), at(bores, head)], sideOf }, bore(head, false)];
-    return [{ rings: [at(heads, 0), at(heads, head)], sideOf }, bore(head, true)];
+    return [...cone(heads), { rings: [at(heads, chamfer), at(heads, head)], sideOf }, bore(head, true)];
   };
 
   // The tool: "through all" is measured against the targets it is built for, and a copy of
@@ -234,15 +273,18 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
     let length = Math.abs(extent.type === 'distance' ? extent.distance : 0);
     let refuse: BuiltTool['refuseChange'];
     if (extent.type === 'throughAll') {
-      // A head has to leave more of the reach than the resolution of the kernel adapter for its
-      // bore. A head as deep as the reach or deeper is built as long as the head and the overshoot,
-      // and must not change a target: it may only touch targets that do not pass the mouth.
+      // What lies above the bore (a head, or the chamfer of a plain hole; the chamfer of
+      // a counterbore is inside its head) has to leave more of the reach than the resolution of the
+      // kernel adapter for the bore. One as deep as the reach or deeper is built as long as itself
+      // and the overshoot, and must not change a target: it may only touch targets that do not pass
+      // the mouth.
       const through = throughAll(extent.side, frame, targets, mouth);
       const resolution = 1e-4 * Math.max(1, through.scale);
-      if (head === 0 || through.reach > head + resolution) length = through.reach + through.overshoot;
+      const [above, what] = head > 0 ? [head, 'head'] : [chamfer, 'chamfer'];
+      if (above === 0 || through.reach > above + resolution) length = through.reach + through.overshoot;
       else {
-        length = head + through.overshoot;
-        refuse = { code: 'invalidHole', detail: `the head is ${mm(head)} mm deep and the targets reach only ${mm(through.reach)} mm from the mouth: the head has to be shallower than the hole` };
+        length = above + through.overshoot;
+        refuse = { code: 'invalidHole', detail: `the ${what} is ${mm(above)} mm deep and the targets reach only ${mm(through.reach)} mm from the mouth: the ${what} has to be shallower than the hole` };
       }
     }
     const tool = buildStack(feature.id, sections(length), frame, firstFaceId, deps.kernel, caps, steps);
@@ -264,7 +306,8 @@ export const hole: FeatureModule<HoleFeature> = {
     summary:
       'The same hole at every listed point of a sketch, along the normal of the sketch plane, cut out of the target bodies: plain, counterbore, countersink or a hexagon pocket for a nut, with the extent of a distance or through all forward or backward. ' +
       'Ask the query hardwareHole for the shape and the label of a hole for a screw, a nut or a heat-set insert of a size; the feature stores the numbers. A pattern repeats a hole like a cut. ' +
-      'The mouth may start from a plane or a planar face parallel to the sketch (extent.from): a counterbore at the top of a part whose sketch is at the bottom is from that face, through all backward.',
+      'The mouth may start from a plane or a planar face parallel to the sketch (extent.from): a counterbore at the top of a part whose sketch is at the bottom is from that face, through all backward. ' +
+      'A plain hole and a counterbore may have a `chamfer` at the mouth (45°, mm).',
     fields: [...SHAPE_FIELD_SPECS, ...HOLE_EXTENT_FIELD_SPECS],
     bodies: 'none',
   },
@@ -281,8 +324,13 @@ export const hole: FeatureModule<HoleFeature> = {
   patch: {
     fields: ['sketch', 'points', 'shape', 'extent', 'targets', 'label'],
     // `null` removes the label, also where the feature has none (a form sends it whenever its label
-    // is empty); so the plane the extent starts from (a form sends it whenever there is none)
-    removable: (_f, path) => (path.length === 1 && path[0] === 'label') || (path.length === 2 && path[0] === 'extent' && path[1] === 'from'),
+    // is empty); so the plane the extent starts from (a form sends it whenever there is none), and
+    // the chamfer of a shape that may have one (a plain hole or a counterbore after the patch): on
+    // the other kinds it stays the invalid command it is for any field a kind does not have
+    removable: (f, path) =>
+      (path.length === 1 && path[0] === 'label') ||
+      (path.length === 2 && path[0] === 'extent' && path[1] === 'from') ||
+      (path.length === 2 && path[0] === 'shape' && path[1] === 'chamfer' && (HOLE_SHAPES[f.shape.type] as readonly string[]).includes('chamfer')),
   },
   step,
 };

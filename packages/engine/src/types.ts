@@ -779,6 +779,7 @@ export interface PatternFeature extends FeatureBase {
 //   least one, none twice. Their order does not matter; the faces are named by the point.
 // - `shape`: what the hole looks like (HoleShape); every dimension is a numeric field
 //   `shape/<name>` and takes an expression, so a print compensation is a parameter added in it.
+//   `shape/chamfer` is optional: setField adds it to a plain hole or a counterbore.
 // - `extent`: where the mouth is and how deep the hole goes (HoleExtent).
 // - `targets`: one or more bodies, none twice, like a cut.
 // - `label`: free text for people and for a parts list ("M3 countersunk screw"), not empty, at most
@@ -992,7 +993,7 @@ export interface FilletFeature extends FeatureBase {
 }
 
 // The shape of one hole, a variant by `type`. The wider part (the head) is at the mouth of the hole,
-// where the extent starts. No field has a default.
+// where the extent starts. Every field is required except the chamfer, the one optional field.
 // - `plain`: a cylinder of `diameter`.
 // - `counterbore`: a cylinder of `headDiameter`, `headDepth` deep, then the bore of `diameter`.
 // - `countersink`: a cone from `headDiameter` at the mouth down to the bore of `diameter`; `angle`
@@ -1000,10 +1001,16 @@ export interface FilletFeature extends FeatureBase {
 //   depth of the cone follows: (headDiameter − diameter) / 2 / tan(angle / 2).
 // - `nutPocket`: a hexagon `acrossFlats` wide and `headDepth` deep, then the bore. `rotation` is the
 //   angle of one corner of the hexagon from the X axis of the sketch, counter-clockwise.
+// - `plain` and `counterbore` may have a `chamfer`: a cone of 45° at the mouth that widens it by
+//   that much on every side and is that deep (mm, 0 or more; absent and 0 mean none). On a
+//   counterbore it is on the rim of the head. A countersink is its own chamfer and a nut pocket has
+//   none. It goes into every point and every copy of a pattern, so break the rim of a hole with it
+//   rather than with a chamfer feature. A change of `type` replaces the shape: repeat `chamfer` in
+//   that patch to keep it; `{ shape: { chamfer: null } }` removes it.
 // The head has to be wider than the bore (for a nut pocket the bore has to fit between the flats).
 export type HoleShape =
-  | { type: 'plain'; diameter: number }
-  | { type: 'counterbore'; diameter: number; headDiameter: number; headDepth: number }
+  | { type: 'plain'; diameter: number; chamfer?: number }
+  | { type: 'counterbore'; diameter: number; headDiameter: number; headDepth: number; chamfer?: number }
   | { type: 'countersink'; diameter: number; headDiameter: number; angle: number }
   | { type: 'nutPocket'; diameter: number; acrossFlats: number; headDepth: number; rotation: number };
 
@@ -1295,6 +1302,8 @@ export type Extent =
 //   counter-clockwise, starting at the corner `rotation` points to.
 // - `holeSeat`: the planar step between the head and the bore of a counterbore or a nut pocket.
 //   The seats of all points of one feature lie in one plane and are one face, as the caps are.
+// - `holeChamfer`: the cone of the chamfer at the mouth at the point (`shape.chamfer`); a hole
+//   without a chamfer has none.
 // - The mouths are `startCap` and the bottoms `endCap`, one face each for all points.
 // The face of an imported mesh (a feature of the type `mesh`): `mesh`, one face for the whole
 // surface, not planar, without edges.
@@ -1322,6 +1331,7 @@ export type FaceName = (
   | { feature: Id; role: 'splitFace' } // the face a split cuts, on both bodies (D56)
   | { feature: Id; role: 'chamfer'; edge: number } // the face of a chamfer of the edge at that place of `edges`, from 0 (D63)
   | { feature: Id; role: 'fillet'; edge: number } // the face of a fillet of the edge at that place of `edges`, from 0 (D63)
+  | { feature: Id; role: 'holeChamfer'; point: Id } // the cone of the chamfer at the mouth of a hole, at the point (D77)
 ) & { copy?: CopyTag[] };
 
 // `pattern` names the feature that made the copy: a pattern, or a combine with a clearance, whose
@@ -1713,7 +1723,11 @@ export interface Issue {
 //   a cut that misses. The reach is that of the whole targets, not of the material under each
 //   point: a head that passes through a thin plate of a body that reaches deeper elsewhere is not
 //   detected.
-// - Two points are so close that their holes would overlap; `refs` name the two points.
+// - A chamfer (`shape.chamfer`) is above 0 but not more than the resolution of the kernel; it is
+//   not shallower than the head of a counterbore, or than a plain hole (by more than that
+//   resolution); for a plain hole "through all" the rule of a head above holds for the chamfer.
+// - Two points are so close that their holes would overlap (their chamfers count); `refs` name the
+//   two points.
 // invalidPattern: the counts, the directions and the spans do not make a pattern (a grid, D53).
 // - More places than 200 (count × second count, the original included); `refs` are the fields
 //   `transform/count` and `transform/second/count`, the message says the product.

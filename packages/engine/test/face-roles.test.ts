@@ -1,7 +1,7 @@
 // The catalog of face roles (D37): the validator of a face name, the key of a face and the parts
 // of a label are built from it.
 import { describe, expect, it } from 'vitest';
-import { FACE_ROLES, type RoleCatalog, faceKey, facePartNames, faceParts } from '../src/face-roles';
+import { FACE_ROLES, type RoleCatalog, faceKey, facePartNames, faceParts, faceText } from '../src/face-roles';
 import type { FaceName } from '../src/types';
 import { canonicalEdge, edgeKey } from '../src/util';
 import { CommandError, edgeName, faceName } from '../src/validation';
@@ -17,7 +17,7 @@ const refused = (run: () => unknown, message: RegExp) => {
 
 describe('roles of faces', () => {
   it('the roles of an extrusion and of a hole, in the order they are listed to a client', () => {
-    expect(Object.keys(FACE_ROLES)).toEqual(['side', 'startCap', 'endCap', 'wallSide', 'wallEnd', 'holeBore', 'holeHead', 'holeFlat', 'holeSeat', 'mesh', 'splitFace', 'chamfer', 'fillet']);
+    expect(Object.keys(FACE_ROLES)).toEqual(['side', 'startCap', 'endCap', 'wallSide', 'wallEnd', 'holeBore', 'holeHead', 'holeFlat', 'holeSeat', 'mesh', 'splitFace', 'chamfer', 'fillet', 'holeChamfer']);
     expect(Object.fromEntries(Object.entries(FACE_ROLES).map(([role, spec]) => [role, Object.keys(spec.parts)]))).toEqual({
       side: ['curve'],
       startCap: [],
@@ -32,6 +32,7 @@ describe('roles of faces', () => {
       splitFace: [],
       chamfer: ['edge'],
       fillet: ['edge'],
+      holeChamfer: ['point'],
     });
   });
 
@@ -46,6 +47,16 @@ describe('roles of faces', () => {
     expect(faceKey(flat)).toBe('H/holeFlat/2/"rim/center"');
     expect(faceKey({ ...flat, flat: 1 })).not.toBe(faceKey(flat));
     expect(faceKey({ feature: 'H', role: 'holeSeat', copy: [{ pattern: 'P', index: 1 }] })).toBe('H/holeSeat/@P:1');
+  });
+
+  it('the cone of the chamfer of a hole (D77): named by its point, keyed and labelled like the bore', () => {
+    const cone: FaceName = { feature: 'H', role: 'holeChamfer', point: 'p1' };
+    expect(faceName(cone, 'face')).toEqual(cone);
+    expect(faceKey(cone)).toBe('H/holeChamfer/p1');
+    expect(faceKey({ ...cone, copy: [{ pattern: 'P', index: 2 }] })).toBe('H/holeChamfer/p1/@P:2');
+    expect(faceText(cone)).toBe('H/holeChamfer/p1');
+    expect(FACE_ROLES.holeChamfer.title).toBe('chamfer of a hole');
+    refused(() => faceName({ feature: 'H', role: 'holeChamfer' }, 'face'), /point/);
   });
 
   it('the side of a copy of a mirror or pattern in a sketch is keyed with its ID quoted, also under a copy tag (D68)', () => {

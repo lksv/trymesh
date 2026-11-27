@@ -27,6 +27,8 @@ describe('names for a human', () => {
 
   it('a face names its feature, its role and the copies it went through', () => {
     expect(faceLabel({ feature: 'plate', role: 'endCap' }, nameOf)).toBe('Plate – opposite cap');
+    // the cone of the chamfer of a hole, by its point like the bore (D77)
+    expect(faceLabel({ feature: 'hole', role: 'holeChamfer', point: 'p1', copy: [{ pattern: 'P', index: 2 }] }, nameOf)).toBe('Hole – chamfer of a hole (at p1), copy 2 of Pattern 5');
     expect(faceLabel({ feature: 'hole', role: 'side', curve: 'k', copy: [{ pattern: 'P', index: 2 }] }, nameOf)).toBe('Hole – side, copy 2 of Pattern 5');
     expect(faceLabel({ feature: 'hole', role: 'side', curve: 'k', copy: [{ pattern: 'P', index: 2 }, { pattern: 'Q', index: 1 }] }, nameOf)).toBe('Hole – side, copy 2 of Pattern 5, copy 1 of (Q)');
   });

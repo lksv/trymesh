@@ -1,7 +1,7 @@
 // The hole in the app (D46): its form (the sketch and its points, the kind of hole with its fields,
 // the extent, the targets, the label, and the sizes from the catalog through the query
 // `hardwareHole`), its summary and the faces it highlights.
-import { type Command, DATA_CATALOGS, FEATURE_TYPE_INFO, type HoleFeature, type HoleShape, type Id, type Input, type QueryArgs, type SketchFeature } from '@trymesh/engine';
+import { type Command, DATA_CATALOGS, type Expr, FEATURE_TYPE_INFO, type HoleFeature, type HoleShape, type Id, type Input, type QueryArgs, type SketchFeature } from '@trymesh/engine';
 import { fmt, h } from '../dom';
 import type { PanelHost } from '../host';
 import { SIDES, shownValue, startText } from '../labels';
@@ -37,16 +37,27 @@ const FIELD_LABEL: Record<string, string> = {
   angle: 'Angle of the countersink (° or an expression in radians)',
   acrossFlats: 'Across flats (mm or an expression)',
   rotation: 'Rotation of a corner from the X axis (° or an expression in radians)',
+  chamfer: 'Chamfer at the mouth (mm or an expression; empty = none)',
 };
 
 // The numeric fields of a kind of shape, as the registry lists them.
 const fieldsOfKind = (kind: HoleShape['type']): string[] => FEATURE_TYPE_INFO.hole.fields.filter((field) => field.when?.path === 'shape/type' && field.when.equals === kind).map((field) => field.path.slice('shape/'.length));
+// The optional fields of a kind (the chamfer): absent is a value of its own, never empty.
+const optionalOfKind = (kind: HoleShape['type']): string[] => FEATURE_TYPE_INFO.hole.fields.filter((field) => field.when?.path === 'shape/type' && field.when.equals === kind && field.spec.default !== undefined).map((field) => field.path.slice('shape/'.length));
+const chamferOf = (shape: ShapeDraft): number | Expr | undefined => (shape as { chamfer?: number | Expr }).chamfer;
+// The shape with the chamfer given, or without one, where its kind takes one; otherwise without.
+function withChamfer(shape: ShapeDraft, chamfer: number | Expr | undefined): ShapeDraft {
+  const { chamfer: _old, ...rest } = shape as ShapeDraft & { chamfer?: number | Expr };
+  return (chamfer !== undefined && optionalOfKind(shape.type).includes('chamfer') ? { ...rest, chamfer } : rest) as ShapeDraft;
+}
 // A shape of another kind: what it had last in this form, or the diameter kept and the other
-// fields empty for the preview to ask for (a rotation starts at zero).
+// fields empty for the preview to ask for (a rotation starts at zero). The chamfer is the draft's
+// in both cases, as the diameter of a fresh shape is: where the kind takes one, the draft's (none
+// when the draft has none), whatever the remembered shape had.
 function shapeOfKind(draft: ShapeDraft, kind: HoleShape['type'], remembered: Extra['shapes']): ShapeDraft {
-  const known = remembered[kind];
-  if (known) return known;
-  return { type: kind, ...Object.fromEntries(fieldsOfKind(kind).map((name) => [name, name === 'diameter' ? draft.diameter : name === 'rotation' ? 0 : Number.NaN])) } as ShapeDraft;
+  const optional = optionalOfKind(kind);
+  const known = remembered[kind] ?? ({ type: kind, ...Object.fromEntries(fieldsOfKind(kind).filter((name) => !optional.includes(name)).map((name) => [name, name === 'diameter' ? draft.diameter : name === 'rotation' ? 0 : Number.NaN])) } as ShapeDraft);
+  return withChamfer(known, chamferOf(draft));
 }
 
 // The sizes the catalog of a use has.
@@ -70,11 +81,12 @@ const extentText = (extent: HoleDraft['extent']): string =>
 const pointsOf = (sketch: SketchFeature | undefined): Id[] => (sketch ? ['origin', ...Object.keys(sketch.points)] : []);
 
 // A patch of the same variant merges with the feature, so a start plane the draft no longer has is
-// removed by name, as the label is.
+// removed by name, as the label is, and so is a chamfer where the kind takes one.
 function holeCommand(draft: HoleDraft, editing: boolean, index: number): Command {
   if (!editing) return { type: 'addFeature', feature: draft, index };
   const { id, sketch, points, shape, extent, targets, label } = draft;
-  return { type: 'updateFeature', id, patch: { sketch, points, shape, extent: { ...extent, from: extent.from ?? null }, targets, label: label ?? null } };
+  const chamfer = optionalOfKind(shape.type).includes('chamfer') && chamferOf(shape) === undefined ? { chamfer: null } : {};
+  return { type: 'updateFeature', id, patch: { sketch, points, shape: { ...shape, ...chamfer }, extent: { ...extent, from: extent.from ?? null }, targets, label: label ?? null } };
 }
 
 // The label of the field of the mouth: from what the offset is measured.
@@ -122,7 +134,14 @@ function holePanel(m: HoleMode, host: PanelHost): HTMLElement[] {
       },
       ...(Object.keys(KINDS) as HoleShape['type'][]).map((kind) => option(kind, KINDS[kind], kind === draft.shape.type)),
     ),
-    ...fieldsOfKind(draft.shape.type).map((name) => draftField(host, m, FIELD_LABEL[name], `shape/${name}`, (value) => set({ ...m.draft, shape: { ...m.draft.shape, [name]: value } as ShapeDraft }, false))),
+    // an empty optional field (the chamfer) leaves the shape without it
+    ...fieldsOfKind(draft.shape.type).map((name) =>
+      draftField(host, m, FIELD_LABEL[name], `shape/${name}`, (value) => {
+        const { [name]: _old, ...rest } = m.draft.shape as Record<string, unknown>;
+        const empty = typeof value === 'number' && Number.isNaN(value) && optionalOfKind(m.draft.shape.type).includes(name);
+        set({ ...m.draft, shape: (empty ? rest : { ...m.draft.shape, [name]: value }) as ShapeDraft }, false);
+      }),
+    ),
     select(
       'Extent',
       (value) => {
@@ -194,7 +213,11 @@ function catalogFields(m: HoleMode, host: PanelHost, option: (value: string, lab
     const args: QueryArgs<'hardwareHole'> = { use: m.extra.use, size, fit: m.extra.fit, ...(m.extra.allowance.trim() ? { allowance: m.extra.allowance.trim() } : {}) };
     const answer = host.engine.query('hardwareHole', args);
     if (!answer.ok) return host.say(answer.error.message, true);
-    const { shape, label, depth } = answer.result;
+    const { label, depth } = answer.result;
+    // the chamfer of the draft stays where the kind of the answer takes one
+    const before = chamferOf(m.draft.shape);
+    const shape = withChamfer(answer.result.shape, before);
+    const chamferText = before === undefined ? '' : `; the chamfer of ${typeof before === 'number' ? fmt(before) : before} mm ${chamferOf(shape) === undefined ? `goes, a ${KINDS[shape.type].toLowerCase()} has none` : 'stays'}`;
     // An insert is a blind hole of its depth: the start of the draft stays and so does its direction
     // (the sign of its distance, or the side of "through all": backward is against the normal).
     // A screw or a nut leaves the extent as it is. The status line says what the extent is.
@@ -204,7 +227,7 @@ function catalogFields(m: HoleMode, host: PanelHost, option: (value: string, lab
     const sign = current.type === 'throughAll' ? (current.side === 'backward' ? -1 : 1) : distance !== undefined && distance > 0 ? 1 : -1;
     const extent: HoleDraft['extent'] = depth === undefined ? current : withFrom<HoleDraft['extent']>({ type: 'distance', start: current.type === 'distance' ? current.start : 0, distance: sign * depth }, current.from);
     m.draft = { ...m.draft, shape, label, extent };
-    host.say(`${label}: the sizes from ${answer.result.from.join(' and ')}; the extent ${depth === undefined ? 'stays' : 'is now'} ${extentText(extent)}.`);
+    host.say(`${label}: the sizes from ${answer.result.from.join(' and ')}; the extent ${depth === undefined ? 'stays' : 'is now'} ${extentText(extent)}${chamferText}.`);
     draftChanged(host);
   };
   return [
@@ -279,8 +302,9 @@ function shapeText(f: HoleFeature): string {
   const { shape } = f;
   const value = (name: string, number: number) => `${shownValue(f, `shape/${name}`, number)}`;
   const bore = `⌀ ${value('diameter', shape.diameter)} mm`;
-  if (shape.type === 'plain') return `plain ${bore}`;
-  if (shape.type === 'counterbore') return `counterbore ${bore}, head ⌀ ${value('headDiameter', shape.headDiameter)} mm, ${value('headDepth', shape.headDepth)} mm deep`;
+  const chamfer = (shape.type === 'plain' || shape.type === 'counterbore') && shape.chamfer !== undefined ? `, chamfer ${value('chamfer', shape.chamfer)} mm` : '';
+  if (shape.type === 'plain') return `plain ${bore}${chamfer}`;
+  if (shape.type === 'counterbore') return `counterbore ${bore}, head ⌀ ${value('headDiameter', shape.headDiameter)} mm, ${value('headDepth', shape.headDepth)} mm deep${chamfer}`;
   if (shape.type === 'countersink') return `countersink ${bore}, head ⌀ ${value('headDiameter', shape.headDiameter)} mm, ${f.expressions?.['shape/angle'] ? `${f.expressions['shape/angle']} = ` : ''}${fmt((shape.angle * 180) / Math.PI)}°`;
   return `nut pocket ${bore}, ${value('acrossFlats', shape.acrossFlats)} mm across flats, ${value('headDepth', shape.headDepth)} mm deep`;
 }

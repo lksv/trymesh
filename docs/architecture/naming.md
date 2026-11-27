@@ -23,6 +23,7 @@ type FaceName = (
   | { feature: Id; role: 'splitFace' }                                     // the face a split cuts, on both bodies (D56)
   | { feature: Id; role: 'chamfer'; edge: number }                         // the chamfer of the edge at that place of `edges`, from 0 (D63)
   | { feature: Id; role: 'fillet'; edge: number }                          // the fillet of the edge at that place of `edges`, from 0 (D63)
+  | { feature: Id; role: 'holeChamfer'; point: Id }                        // the cone of the chamfer at the mouth of a hole, at a point (D77)
 ) & { copy?: { pattern: Id; index: number }[] }; // a face of a copy made by a pattern, or of a pocket a combine with a clearance left (D56)
 ```
 

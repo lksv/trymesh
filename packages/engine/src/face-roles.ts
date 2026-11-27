@@ -37,6 +37,7 @@ export const FACE_ROLES: { [R in FaceName['role']]: FaceRoleSpec<R> } = {
   splitFace: { title: 'cut face of a split', parts: {} },
   chamfer: { title: 'chamfer of an edge', parts: { edge: { title: 'the place of the edge in the list of the feature, from 0', kind: 'integer' } } },
   fillet: { title: 'fillet of an edge', parts: { edge: { title: 'the place of the edge in the list of the feature, from 0', kind: 'integer' } } },
+  holeChamfer: { title: 'chamfer of a hole', parts: { point: { title: 'point of the hole', kind: 'text' } } },
 };
 
 // A catalog of roles as code that handles any role reads it. The functions below take one so that

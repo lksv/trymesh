@@ -79,6 +79,7 @@ const HEAD_DIAMETER = 'Head diameter (mm or an expression)';
 const HEAD_DEPTH = 'Head depth (mm or an expression)';
 const HOLE_DEPTH = 'Depth of the whole hole (mm or an expression; negative = against the normal, into the body under a face)';
 const LABEL = 'Label (for people and a parts list; empty = none)';
+const CHAMFER = 'Chamfer at the mouth (mm or an expression; empty = none)';
 // The name field, the expression field and the button of the row that adds a parameter (0) or a check (1).
 const adder = (h: Harness, which: number): { name: HTMLInputElement; value: HTMLInputElement; add: HTMLButtonElement } => {
   const row = h.button('panel', 'Add', which).parentElement as HTMLElement;
@@ -997,6 +998,54 @@ describe('the app, driven as a user drives it', () => {
     h.press('panel', 'OK');
     h.record('edited: a plain hole without a label');
     await matches(h, 'hole');
+  });
+
+  it('the chamfer at the mouth of a hole in the form: typed, the draft\'s across the kinds, none on a countersink, kept by the catalog, emptied (D77)', async () => {
+    const h = await start();
+    const XY = { kind: 'base', plane: 'XY' } as const;
+    const corners: [number, number][] = [[0, 0], [40, 0], [40, 30], [0, 30]];
+    // a plate 40 × 30 × 10 and a sketch on its top with the point q
+    outside(h, {
+      type: 'batch',
+      commands: [
+        { type: 'addFeature', feature: emptySketch('s', 's', XY) },
+        ...corners.map(([x, y], i): Command => ({ type: 'addPoint', sketch: 's', id: `p${i}`, x, y })),
+        ...corners.map((_, i): Command => ({ type: 'addCurve', sketch: 's', id: `l${i}`, curve: { type: 'line', a: `p${i}`, b: `p${(i + 1) % 4}` } })),
+        { type: 'addFeature', feature: { id: 'plate', name: 'Plate', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['l0', 'l1', 'l2', 'l3'] }] }, extent: { type: 'distance', start: 0, distance: 10 }, operation: 'new' } },
+        { type: 'addFeature', feature: emptySketch('top', 'Top', { kind: 'face', body: 'plate', face: { feature: 'plate', role: 'endCap' } }) },
+        { type: 'addPoint', sketch: 'top', id: 'q', x: 10, y: 10 },
+      ],
+    });
+    h.press('toolbar', 'Hole');
+    tick(h, 'q');
+    h.type(h.field(CHAMFER), '0.5');
+    h.record('a chamfer typed: the preview has the cone at the mouth of the plain hole');
+    h.choose('Kind', 'counterbore');
+    h.type(h.field(HEAD_DIAMETER), '6');
+    h.type(h.field(HEAD_DEPTH), '3');
+    h.record('a counterbore: the chamfer of the draft stays, now at the rim of the head');
+    h.type(h.field(CHAMFER), '0.8');
+    h.choose('Kind', 'countersink');
+    h.record('a countersink: no field of a chamfer, and none in the draft');
+    h.choose('Kind', 'plain');
+    h.record('plain again: no chamfer, as the draft has none, although the plain shape had 0.5');
+    h.choose('Kind', 'counterbore');
+    h.record('the counterbore again: its head remembered, not its chamfer of 0.8');
+    h.type(h.field(CHAMFER), '0.4');
+    h.choose('For', 'socketHead');
+    h.press('panel', 'Fill from the catalog');
+    h.record('filled from the catalog for a socket head: the chamfer of the draft stays and the status line says so');
+    h.press('panel', 'OK');
+    const name = h.engine.getState().document.features.at(-1)?.name as string;
+    h.row(name).click();
+    h.record('selected: the summary names the chamfer; the cone is highlighted with the hole');
+    doubleClick(h, name);
+    h.type(h.field(CHAMFER), '');
+    h.press('panel', 'OK');
+    h.record('edited: the chamfer emptied, the patch removes it');
+    const hole = h.engine.getState().document.features.at(-1);
+    expect(hole?.type === 'hole' && 'chamfer' in hole.shape).toBe(false);
+    await matches(h, 'hole-chamfer');
   });
 
   // A plate, a pin apart from it and a block that reaches into the plate, drawn through the app.
@@ -2060,7 +2109,7 @@ describe('the app, driven as a user drives it', () => {
           extrude('plate', 's', ['l0', 'l1', 'l2', 'l3'], 0, 5),
           { type: 'addFeature', feature: emptySketch('hs', 'hs', XY) },
           { type: 'addPoint', sketch: 'hs', id: 'q', x: 10, y: 10 },
-          { type: 'addFeature', feature: { id: 'holes', name: 'Holes', suppressed: false, type: 'hole', sketch: 'hs', points: ['q'], shape: { type: 'plain', diameter: 3.4 }, extent: { type: 'distance', start: 5, distance: -6 }, targets: ['plate'], label: 'M3x8 screw' } },
+          { type: 'addFeature', feature: { id: 'holes', name: 'Holes', suppressed: false, type: 'hole', sketch: 'hs', points: ['q'], shape: { type: 'plain', diameter: 3.4, chamfer: 0.5 }, extent: { type: 'distance', start: 5, distance: -6 }, targets: ['plate'], label: 'M3x8 screw' } },
           { type: 'addFeature', feature: { id: 'row', name: 'Row', suppressed: false, type: 'pattern', source: { type: 'body', body: 'plate' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 3, span: { type: 'spacing', spacing: 50 } } } },
           { type: 'addFeature', feature: emptySketch('ms', 'ms', XY) },
           { type: 'addPoint', sketch: 'ms', id: 'mc', x: 20, y: 60 },
@@ -2078,7 +2127,7 @@ describe('the app, driven as a user drives it', () => {
       rows()[0].click();
       h.record('the row of the plate picked: its three bodies drawn in the colour of a selection');
       rows()[2].click();
-      h.record('the row of the screws picked: the bores of the hole feature painted in the three plates');
+      h.record('the row of the screws picked: the bores of the hole feature and the cones of their chamfers painted in the three plates');
       outside(h, { type: 'setBodyProperties', body: 'row/2', patch: { color: '#000000' } });
       h.press('panel', 'Ask');
       h.record('a copy painted black and asked again: a row of its own, with a patch of its colour, a copy of the plate');

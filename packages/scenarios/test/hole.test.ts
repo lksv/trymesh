@@ -1,7 +1,8 @@
 // D46 (package 2c of D36) in the recompute, against the real adapters: the hole feature, its four
 // shapes at one point and at several, the volumes against the formulas, the surfaces and the edges,
 // sketches on a seat and on a flat, the names of the faces, "through all" with a head against the
-// reach of the targets, a pattern of a hole, and the refusals of the recompute.
+// reach of the targets, a pattern of a hole, and the refusals of the recompute; the chamfer at the
+// mouth (D77).
 import { describe, expect, it } from 'vitest';
 import type { Command, Engine, EngineState, FaceName, HoleExtent, HoleFeature, HoleShape, Id, Input, Surface } from '@trymesh/engine';
 import { XY, addExtrude, addSketch, batch, dimension, expectAllOk, faceNames, newEngine, onFace, rectLoop, rectangle, run, status, volume } from './kit';
@@ -321,5 +322,152 @@ describe('a hole: a pattern, and the refusals of the recompute', () => {
     expect(ofHole(state, 'B', 'H')).toEqual(['H/holeBore/p1']);
     const missed = preview(engine, { type: 'updateFeature', id: 'H', patch: { points: ['p2'] } });
     expect(missed.evaluation.features.H.warnings).toMatchObject([{ code: 'noEffect', refs: ['B'] }]);
+  });
+});
+
+// The volume of a frustum of regular polygons of `n` sides from the radius `a` to `b`, `h` long.
+const frustum = (n: number, a: number, b: number, h: number): number => (polygon(n, 1) * h * (a * a + a * b + b * b)) / 3;
+const CHAMFERED: Shape = { ...COUNTERBORE, chamfer: 0.5 } as Shape;
+// A counterbore of COUNTERBORE with the chamfer 0.5 through the plate 10 thick: the cone from 3.5
+// to 3, the rest of the head, the bore; every circle with the sides of the mouth.
+const chamferedCounterbore = (): number => {
+  const n = sides(3.5);
+  return frustum(n, 3.5, 3, 0.5) + polygon(n, 3) * 2.5 + polygon(n, 1.7) * 7;
+};
+
+describe('a hole: the chamfer at the mouth (D77)', () => {
+  it('a plain hole: a cone of 45° from the mouth into the bore, its surface, both rims circles a sketch projects', () => {
+    const engine = plate();
+    const state = run(engine, hole('H', ['p1', 'p2'], { type: 'plain', diameter: 3.4, chamfer: 0.8 }, THROUGH));
+    expectAllOk(state);
+    expect(ofHole(state, 'P', 'H')).toEqual(['H/holeBore/p1', 'H/holeBore/p2', 'H/holeChamfer/p1', 'H/holeChamfer/p2']);
+    // every circle has the sides of the mouth, radius 2.5
+    const n = sides(2.5);
+    near(volumeOf(state, 'P'), 12000 - 2 * (frustum(n, 2.5, 1.7, 0.8) + polygon(n, 1.7) * 9.2), 1e-2);
+    // the facts are those of a plain hole
+    expect(state.evaluation.features.H.facts).toEqual({ depth: expect.closeTo(10, 5) });
+    // the apex lies below the mouth by the radius of the mouth, the axis back up towards it
+    const cone = surface(state, { feature: 'H', role: 'holeChamfer', point: 'p2' }) as Extract<Surface, { kind: 'cone' }>;
+    expect(cone).toMatchObject({ kind: 'cone', axis: [0, 0, 1], halfAngle: expect.closeTo(Math.PI / 4, 12) });
+    near(cone.apex[0], 30, 1e-9);
+    near(cone.apex[1], 10, 1e-9);
+    near(cone.apex[2], 7.5, 1e-9);
+    const top: FaceName = { feature: 'P', role: 'endCap' };
+    const rims = run(
+      engine,
+      addSketch('R', XY),
+      { type: 'addExternal', sketch: 'R', id: 'mouth', ref: { type: 'edge', body: 'P', edge: { a: top, b: { feature: 'H', role: 'holeChamfer', point: 'p1' } }, kind: 'circle' } },
+      { type: 'addExternal', sketch: 'R', id: 'lower', ref: { type: 'edge', body: 'P', edge: { a: { feature: 'H', role: 'holeChamfer', point: 'p1' }, b: { feature: 'H', role: 'holeBore', point: 'p1' } }, kind: 'circle' } },
+    );
+    expect(rims.evaluation.features.R.status).toBe('ok');
+    near(rims.evaluation.features.R.sketch?.radii.mouth ?? 0, 2.5, 1e-9);
+    near(rims.evaluation.features.R.sketch?.radii.lower ?? 0, 1.7, 1e-9);
+    expect(rims.evaluation.features.R.sketch?.points['lower/center']).toMatchObject({ x: expect.closeTo(10, 9), y: expect.closeTo(10, 9) });
+  });
+
+  it('a counterbore: the cone at the rim of the head, then the head, the seat and the bore; zero is no chamfer', () => {
+    const engine = plate();
+    const state = run(engine, hole('C', ['p1'], CHAMFERED, THROUGH));
+    expectAllOk(state);
+    expect(ofHole(state, 'P', 'C')).toEqual(['C/holeBore/p1', 'C/holeChamfer/p1', 'C/holeHead/p1', 'C/holeSeat']);
+    near(volumeOf(state, 'P'), 12000 - chamferedCounterbore(), 1e-2);
+    expect(state.evaluation.features.C.facts).toEqual({ headDepth: 3, depth: expect.closeTo(10, 5) });
+    const cone = surface(state, { feature: 'C', role: 'holeChamfer', point: 'p1' }) as Extract<Surface, { kind: 'cone' }>;
+    expect(cone).toMatchObject({ kind: 'cone', axis: [0, 0, 1], halfAngle: expect.closeTo(Math.PI / 4, 12) });
+    near(cone.apex[2], 10 - 3.5, 1e-9);
+    // the rims of the cone are circles: against the top and against the head
+    const rims = state.evaluation.bodies.P.edges.filter((edge) => [edge.name.a, edge.name.b].some((name) => name.role === 'holeChamfer'));
+    expect(rims.map((edge) => edge.kind)).toEqual(['circle', 'circle']);
+    // a chamfer of 0 is the counterbore without one, triangle for triangle
+    const zero = preview(engine, { type: 'setField', feature: 'C', path: 'shape/chamfer', value: 0 });
+    const none = preview(engine, { type: 'updateFeature', id: 'C', patch: { shape: { chamfer: null } } });
+    expect(ofHole(zero, 'P', 'C')).toEqual(['C/holeBore/p1', 'C/holeHead/p1', 'C/holeSeat']);
+    expect(zero.evaluation.bodies.P.solid.positions).toEqual(none.evaluation.bodies.P.solid.positions);
+    expect(zero.evaluation.bodies.P.solid.triangles).toEqual(none.evaluation.bodies.P.solid.triangles);
+  });
+
+  it('a mouth at a plane: the cone at the face the hole starts from, its apex below it', () => {
+    // the sketch at the bottom of the plate, the mouth at its top, through all backward
+    const engine = plate();
+    run(engine, addSketch('B', XY), point('B', 'b1', 10, 10));
+    const state = run(engine, hole('F', ['b1'], { type: 'plain', diameter: 3.4, chamfer: 0.8 }, { type: 'throughAll', side: 'backward', from: { kind: 'face', body: 'P', face: { feature: 'P', role: 'endCap' } } }, ['P'], { sketch: 'B' }));
+    expectAllOk(state);
+    expect(state.evaluation.features.F.facts).toMatchObject({ startLevel: expect.closeTo(10, 9) });
+    expect(ofHole(state, 'P', 'F')).toEqual(['F/holeBore/b1', 'F/holeChamfer/b1']);
+    const cone = surface(state, { feature: 'F', role: 'holeChamfer', point: 'b1' }) as Extract<Surface, { kind: 'cone' }>;
+    expect(cone).toMatchObject({ kind: 'cone', axis: [0, 0, 1], halfAngle: expect.closeTo(Math.PI / 4, 12) });
+    near(cone.apex[2], 7.5, 1e-6);
+    const n = sides(2.5);
+    near(volumeOf(state, 'P'), 12000 - frustum(n, 2.5, 1.7, 0.8) - polygon(n, 1.7) * 9.2, 1e-2);
+  });
+
+  it('the refusals: a chamfer within the resolution, not shallower than the head or the hole, through all deeper than the targets, holes that overlap by their chamfers', () => {
+    const engine = plate();
+    run(engine, hole('C', ['p1', 'p2'], CHAMFERED, THROUGH));
+    const check = (command: Command, message: RegExp, refs?: Id[]) => {
+      const state = preview(engine, command);
+      expect(errorOf(state, 'C')).toMatchObject({ code: 'invalidHole', ...(refs ? { refs } : {}) });
+      expect(errorOf(state, 'C')?.message).toMatch(message);
+    };
+    // the largest coordinate is 40: the resolution 0.004
+    check({ type: 'setField', feature: 'C', path: 'shape/chamfer', value: 0.003 }, /the chamfer is 0\.003 mm, not more than the resolution of the kernel at the size of this model is 0\.004 mm/);
+    check({ type: 'setField', feature: 'C', path: 'shape/chamfer', value: 3 }, /the chamfer is 3 mm deep and the head 3 mm: the chamfer has to be shallower than the head/);
+    check({ type: 'setField', feature: 'C', path: 'shape/chamfer', value: 2.998 }, /the chamfer is 2\.998 mm deep and the head 3 mm: the head below the chamfer has to be longer than 0\.004 mm/);
+    expect(status(preview(engine, { type: 'setField', feature: 'C', path: 'shape/chamfer', value: 0.005 })).C).toBe('ok');
+    // a plain hole of a distance
+    const plain = (chamfer: number, distance: number): Command => ({ type: 'updateFeature', id: 'C', patch: { shape: { type: 'plain', diameter: 3.4, chamfer }, extent: { type: 'distance', start: 0, distance } } });
+    check(plain(5, -4.75), /the chamfer is 5 mm deep and the hole 4\.75 mm: the chamfer has to be shallower than the hole/);
+    check(plain(4.748, -4.75), /the chamfer is 4\.748 mm deep and the hole 4\.75 mm: the bore below the chamfer has to be longer than 0\.004 mm/);
+    expect(status(preview(engine, plain(4.7, -4.75))).C).toBe('ok');
+    // the overlap counts the chamfers: p1 and p2 are 20 apart, the heads 19.9 wide
+    expect(status(preview(engine, { type: 'updateFeature', id: 'C', patch: { shape: { headDiameter: 19.9, chamfer: 0.02 } } })).C).toBe('ok');
+    check({ type: 'updateFeature', id: 'C', patch: { shape: { headDiameter: 19.9, chamfer: 0.1 } } }, /the holes at the points "p1" and "p2" overlap: they are 20 mm apart and a hole is 20\.1 mm wide/, ['p1', 'p2']);
+    // a plain hole through all: the chamfer deeper than the plate cut it, so the mark refuses it
+    const thin = plate(0.5);
+    const state = run(thin, hole('H', ['p1'], { type: 'plain', diameter: 3.4, chamfer: 0.8 }, THROUGH));
+    expect(errorOf(state, 'H')).toMatchObject({ code: 'invalidHole', refs: ['P'] });
+    expect(errorOf(state, 'H')?.message).toMatch(/the chamfer is 0\.8 mm deep and the targets reach only 0\.5 mm from the mouth: the chamfer has to be shallower than the hole/);
+    near(volumeOf(state, 'P'), 40 * 30 * 0.5, 1e-6);
+    // pointing away from the plate it only touches: the warning of a cut that misses
+    expect(status(preview(thin, { type: 'updateFeature', id: 'H', patch: { extent: FORWARD } })).H).toBe('warning:noEffect');
+    // a chamfer shallower than the plate cuts its cone and its bore
+    expect(status(preview(thin, { type: 'setField', feature: 'H', path: 'shape/chamfer', value: 0.3 })).H).toBe('ok');
+  });
+
+  it('the Gridfinity case: a chamfered counterbore in a grid of features keeps its chamfer at every count', () => {
+    // a plate 100 × 60 × 10 with the sketch T on its top and the point p1 at (10, 10); the grid
+    // 20 apart in X and Y, its counts parameters
+    const engine = newEngine();
+    run(
+      engine,
+      { type: 'setParameter', name: 'cols', expr: '3' },
+      { type: 'setParameter', name: 'rows', expr: '2' },
+      addSketch('S', XY),
+      rectangle('S', 'r', 0, 0, 100, 60, null),
+      addExtrude('P', 'S', [rectLoop('r')], 10),
+      addSketch('T', onFace('P', { feature: 'P', role: 'endCap' })),
+      point('T', 'p1', 10, 10),
+      hole('C', ['p1'], CHAMFERED, THROUGH),
+      {
+        type: 'addFeature',
+        feature: {
+          id: 'G',
+          name: 'G',
+          suppressed: false,
+          type: 'pattern',
+          source: { type: 'features', features: ['C'] },
+          transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 'cols', span: { type: 'spacing', spacing: 20 }, second: { direction: { kind: 'base', axis: 'Y' }, count: 'rows', span: { type: 'spacing', spacing: 20 } } },
+        },
+      },
+    );
+    const one = chamferedCounterbore();
+    for (const [cols, rows] of [[3, 2], [4, 2], [1, 1]]) {
+      const state = run(engine, { type: 'setParameter', name: 'cols', expr: String(cols) }, { type: 'setParameter', name: 'rows', expr: String(rows) });
+      expectAllOk(state);
+      const names = faceNames(state, 'P');
+      expect(names.filter((name) => name.startsWith('C/holeChamfer/')).length, `${cols} × ${rows}`).toBe(cols * rows);
+      expect(names.filter((name) => name.startsWith('C/holeBore/')).length).toBe(cols * rows);
+      near(volumeOf(state, 'P'), 60000 - cols * rows * one, 5e-2);
+    }
   });
 });

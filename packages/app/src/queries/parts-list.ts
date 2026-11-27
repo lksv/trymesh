@@ -67,8 +67,8 @@ export const partsListView: QueryView<'partsList'> = {
     const picked = panel.picked === undefined ? undefined : allRows(result)[panel.picked];
     if (!picked) return {};
     if (!('label' in picked)) return { bodies: picked.bodies.map((body) => ({ body, color: COLOR.select })) };
-    // the faces the count was taken from: the bores and heads of the hole features of the row, in
-    // the bodies of the state that are parts
+    // the faces of the holes of the row: the bores and heads the count was taken from and the cones
+    // of their chamfers, in the bodies of the state that are parts
     const features = new Set(picked.holes.map((hole) => hole.feature));
     const { bodies, faceNames, bodyProperties } = panel.state.evaluation;
     return {
@@ -77,7 +77,7 @@ export const partsListView: QueryView<'partsList'> = {
         .flatMap(([body, shape]) =>
           shape.faces
             .map((face) => faceNames[face.id])
-            .filter((name) => features.has(name.feature) && (name.role === 'holeBore' || name.role === 'holeHead'))
+            .filter((name) => features.has(name.feature) && (name.role === 'holeBore' || name.role === 'holeHead' || name.role === 'holeChamfer'))
             .map((face) => ({ body, face, color: COLOR.select, opacity: 0.6 })),
         ),
     };

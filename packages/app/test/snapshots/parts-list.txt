@@ -1,6 +1,6 @@
 
 === 1. a plate with a labelled hole in a row of three, a motor bought, a body kept free
-  engine: execute({"type":"batch","commands":[{"type":"addFeature","feature":{"id":"s","name":"s","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"s","id":"p0","x":0,"y":0},{"type":"addPoint","sketch":"s","id":"p1","x":40,"y":0},{"type":"addPoint","sketch":"s","id":"p2","x":40,"y":30},{"type":"addPoint","sketch":"s","id":"p3","x":0,"y":30},{"type":"addCurve","sketch":"s","id":"l0","curve":{"type":"line","a":"p0","b":"p1"}},{"type":"addCurve","sketch":"s","id":"l1","curve":{"type":"line","a":"p1","b":"p2"}},{"type":"addCurve","sketch":"s","id":"l2","curve":{"type":"line","a":"p2","b":"p3"}},{"type":"addCurve","sketch":"s","id":"l3","curve":{"type":"line","a":"p3","b":"p0"}},{"type":"addFeature","feature":{"id":"plate","name":"plate","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s","regions":[{"outerLoop":["l0","l1","l2","l3"]}]},"extent":{"type":"distance","start":0,"distance":5},"operation":"new"}},{"type":"addFeature","feature":{"id":"hs","name":"hs","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"hs","id":"q","x":10,"y":10},{"type":"addFeature","feature":{"id":"holes","name":"Holes","suppressed":false,"type":"hole","sketch":"hs","points":["q"],"shape":{"type":"plain","diameter":3.4},"extent":{"type":"distance","start":5,"distance":-6},"targets":["plate"],"label":"M3x8 screw"}},{"type":"addFeature","feature":{"id":"row","name":"Row","suppressed":false,"type":"pattern","source":{"type":"body","body":"plate"},"transform":{"type":"linear","direction":{"kind":"base","axis":"X"},"count":3,"span":{"type":"spacing","spacing":50}}}},{"type":"addFeature","feature":{"id":"ms","name":"ms","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"ms","id":"mc","x":20,"y":60},{"type":"addCurve","sketch":"ms","id":"mk","curve":{"type":"circle","center":"mc"},"radius":8},{"type":"addFeature","feature":{"id":"motor","name":"motor","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"ms","regions":[{"outerLoop":["mk"]}]},"extent":{"type":"distance","start":0,"distance":20},"operation":"new"}},{"type":"addFeature","feature":{"id":"keep","name":"keep","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"ms","regions":[{"outerLoop":["mk"]}]},"extent":{"type":"distance","start":30,"distance":10},"operation":"new"}},{"type":"setBodyMaterial","body":"plate","material":"PLA"},{"type":"setBodyProperties","body":"motor","patch":{"name":"Motor","color":"#30343a","use":"reference","mass":60}},{"type":"setBodyProperties","body":"keep","patch":{"use":"auxiliary"}}]}) -> ok
+  engine: execute({"type":"batch","commands":[{"type":"addFeature","feature":{"id":"s","name":"s","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"s","id":"p0","x":0,"y":0},{"type":"addPoint","sketch":"s","id":"p1","x":40,"y":0},{"type":"addPoint","sketch":"s","id":"p2","x":40,"y":30},{"type":"addPoint","sketch":"s","id":"p3","x":0,"y":30},{"type":"addCurve","sketch":"s","id":"l0","curve":{"type":"line","a":"p0","b":"p1"}},{"type":"addCurve","sketch":"s","id":"l1","curve":{"type":"line","a":"p1","b":"p2"}},{"type":"addCurve","sketch":"s","id":"l2","curve":{"type":"line","a":"p2","b":"p3"}},{"type":"addCurve","sketch":"s","id":"l3","curve":{"type":"line","a":"p3","b":"p0"}},{"type":"addFeature","feature":{"id":"plate","name":"plate","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s","regions":[{"outerLoop":["l0","l1","l2","l3"]}]},"extent":{"type":"distance","start":0,"distance":5},"operation":"new"}},{"type":"addFeature","feature":{"id":"hs","name":"hs","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"hs","id":"q","x":10,"y":10},{"type":"addFeature","feature":{"id":"holes","name":"Holes","suppressed":false,"type":"hole","sketch":"hs","points":["q"],"shape":{"type":"plain","diameter":3.4,"chamfer":0.5},"extent":{"type":"distance","start":5,"distance":-6},"targets":["plate"],"label":"M3x8 screw"}},{"type":"addFeature","feature":{"id":"row","name":"Row","suppressed":false,"type":"pattern","source":{"type":"body","body":"plate"},"transform":{"type":"linear","direction":{"kind":"base","axis":"X"},"count":3,"span":{"type":"spacing","spacing":50}}}},{"type":"addFeature","feature":{"id":"ms","name":"ms","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"ms","id":"mc","x":20,"y":60},{"type":"addCurve","sketch":"ms","id":"mk","curve":{"type":"circle","center":"mc"},"radius":8},{"type":"addFeature","feature":{"id":"motor","name":"motor","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"ms","regions":[{"outerLoop":["mk"]}]},"extent":{"type":"distance","start":0,"distance":20},"operation":"new"}},{"type":"addFeature","feature":{"id":"keep","name":"keep","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"ms","regions":[{"outerLoop":["mk"]}]},"extent":{"type":"distance","start":30,"distance":10},"operation":"new"}},{"type":"setBodyMaterial","body":"plate","material":"PLA"},{"type":"setBodyProperties","body":"motor","patch":{"name":"Motor","color":"#30343a","use":"reference","mass":60}},{"type":"setBodyProperties","body":"keep","patch":{"use":"auxiliary"}}]}) -> ok
   features: s, plate, hs, holes, row, ms, motor, keep
   feature s:
       {"id":"s","name":"s","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
@@ -18,7 +18,7 @@
       {"id":"hs","name":"hs","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
       point q: {"x":10,"y":10}
   feature holes:
-      {"id":"holes","name":"Holes","suppressed":false,"type":"hole","sketch":"hs","points":["q"],"shape":{"type":"plain","diameter":3.4},"extent":{"type":"distance","start":5,"distance":-6},"targets":["plate"],"label":"M3x8 screw"}
+      {"id":"holes","name":"Holes","suppressed":false,"type":"hole","sketch":"hs","points":["q"],"shape":{"type":"plain","diameter":3.4,"chamfer":0.5},"extent":{"type":"distance","start":5,"distance":-6},"targets":["plate"],"label":"M3x8 screw"}
   feature row:
       {"id":"row","name":"Row","suppressed":false,"type":"pattern","source":{"type":"body","body":"plate"},"transform":{"type":"linear","direction":{"kind":"base","axis":"X"},"count":3,"span":{"type":"spacing","spacing":50}}}
   feature ms:
@@ -72,7 +72,7 @@
           option value="gap" title="How close bodies are to each other: for every pair within the search distance the smallest distance between their surfaces and where it is. Two bodies ask about one pair. Bodies that touch or collide have the distance zero. Every pair of the bodies asked about is examined, so the time grows with the number of bodies, with their triangles and with the search distance.": "Smallest gap"
           option value="mass" title="Mass, centre of mass and inertia of one body or of several taken as one rigid piece (all bodies of the state without `bodies`). A body counts with the mass or the density of its body properties; `densities` overrides them by body (a what-if in another material), and `density` serves every body that states neither. A fill factor scales the bodies that take `density`. An auxiliary body adds nothing and is listed in `skipped`, and so is a reference part without `bodies` when it states neither a mass nor a density; a body whose mass or density cannot be evaluated fails the query.": "Mass properties"
           option value="print" title="How a body prints in given orientations: its size against the bed, the area that lies on the bed and the area that overhangs, per named face. Several orientations in one call can be compared. An orientation is a direction that is up, or the planar face that lies on the bed. It does not know bridges, wall thickness or supports.": "Print check"
-          option value="hardwareHole" title="The shape of a hole for a screw, a nut or a heat-set insert of a size, from the hardware catalogs: put `shape` and `label` of the answer into a feature of the type hole (and for an insert `depth` into its extent). The heads and the nut are the largest sizes the standards allow and nothing is added to them; room for the printer is the allowance, best a parameter. The catalogs are clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts and heatSetInserts; the query `catalog` shows their rows and sources.": "Hole for a piece of hardware"
+          option value="hardwareHole" title="The shape of a hole for a screw, a nut or a heat-set insert of a size, from the hardware catalogs: put `shape` and `label` of the answer into a feature of the type hole (and for an insert `depth` into its extent). The heads and the nut are the largest sizes the standards allow and nothing is added to them; room for the printer is the allowance, best a parameter. The catalogs are clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts and heatSetInserts; the query `catalog` shows their rows and sources. A chamfer at the mouth is not a catalog size: add `chamfer` to the `shape` of a plain hole or a counterbore yourself.": "Hole for a piece of hardware"
           option value="mechanism" title="The links and joints of the model as resolved for the state asked about: where each link stands in the pose, the numbers and the axis of each joint, and what is in error. With `beyond`, what hangs on that joint. Asked with `after: { type: "setPose", … }` it answers for a pose that is not written.": "Mechanism"
           option value="partsList" title="What to print and what to buy: the bodies of the model as rows of parts, and the hardware of the hole features. A printed part is a body with the use `part`, a bought part one with the use `reference` (body properties); auxiliary bodies are no parts. A body and its copies made by a pattern are one row with a count while they are the same part: a mirror image is another part, and so is a copy with another material, colour, mass or name, and a body that a feature changed after the pattern (so model what every copy should have before the pattern). Hardware is counted from the labels of the hole features: one piece per hole the model has, by where the holes are (a hole through several bodies is one hole, and so are holes that continue one another on one line; a copy of a body at another place has its holes too, also one further along the same line; a hole that missed or was cut away is not counted). So the label of a hole should name the piece that goes into it, with what the catalog does not know ("M3x10 countersunk screw"), and a hole that takes no piece of its own should have none. Every copy counts, also one laid out for printing. The answer is for the model as modelled, whatever the pose.": "Parts list"
           option value="entryCurves" title="The curves of one entry of `external` of a sketch at their places, a page at a time: of an imported outline (get_sketch lists its first curves only), of a projection, or the copies of a mirror or pattern. A spline comes with its control points (`control`: `<id>/<i>` stands at `control[i]`), which constraints and projections may name, and where it runs.": "The curves of an entry of a sketch"
@@ -173,7 +173,7 @@
   view: 2 scene(s) set
   scene:
       bodies: plate, row/1, row/2, motor #30343a, keep opacity 0.35
-      line #26303c width 1.5: 2772 numbers, sum 332378.18
+      line #26303c width 1.5: 3510 numbers, sum 404694.52
       line #8b9bb4 width 1: 24 numbers, sum 1181.126
       line #8b9bb4 width 1: 24 numbers, sum 787.417
       line #8b9bb4 width 1: 24 numbers, sum 393.709
@@ -194,7 +194,7 @@
     + h3: "To print"
     + div.row title="Highlight the bodies: plate, Row / 1, Row / 2"
     +   span.name: "plate × 3"
-    +   small: "PLA · 7.384 g each, 22.15 g"
+    +   small: "PLA · 7.382 g each, 22.15 g"
     + h3: "To buy"
     + div.row title="Highlight the bodies: Motor"
     +   span.swatch title="#30343a"
@@ -222,22 +222,25 @@
     + face plate #4 #f97316 opacity 0.45
     + face plate #5 #f97316 opacity 0.45
     + face plate #8 #f97316 opacity 0.45
-    + face row/1 #9 #f97316 opacity 0.45
+    + face plate #9 #f97316 opacity 0.45
     + face row/1 #10 #f97316 opacity 0.45
     + face row/1 #11 #f97316 opacity 0.45
     + face row/1 #12 #f97316 opacity 0.45
     + face row/1 #13 #f97316 opacity 0.45
     + face row/1 #14 #f97316 opacity 0.45
     + face row/1 #15 #f97316 opacity 0.45
-    + face row/2 #16 #f97316 opacity 0.45
-    + face row/2 #17 #f97316 opacity 0.45
+    + face row/1 #16 #f97316 opacity 0.45
+    + face row/1 #17 #f97316 opacity 0.45
     + face row/2 #18 #f97316 opacity 0.45
     + face row/2 #19 #f97316 opacity 0.45
     + face row/2 #20 #f97316 opacity 0.45
     + face row/2 #21 #f97316 opacity 0.45
     + face row/2 #22 #f97316 opacity 0.45
+    + face row/2 #23 #f97316 opacity 0.45
+    + face row/2 #24 #f97316 opacity 0.45
+    + face row/2 #25 #f97316 opacity 0.45
 
-=== 4. the row of the screws picked: the bores of the hole feature painted in the three plates
+=== 4. the row of the screws picked: the bores of the hole feature and the cones of their chamfers painted in the three plates
   panel:
     + div.row title="Highlight the bodies: plate, Row / 1, Row / 2"
     - div.row.selected title="Highlight the bodies: plate, Row / 1, Row / 2"
@@ -246,8 +249,11 @@
   view: 1 scene(s) set
   scene:
     + face plate #8 #f97316 opacity 0.6
-    + face row/1 #15 #f97316 opacity 0.6
-    + face row/2 #22 #f97316 opacity 0.6
+    + face plate #9 #f97316 opacity 0.6
+    + face row/1 #16 #f97316 opacity 0.6
+    + face row/1 #17 #f97316 opacity 0.6
+    + face row/2 #24 #f97316 opacity 0.6
+    + face row/2 #25 #f97316 opacity 0.6
     - face plate #0 #f97316 opacity 0.45
     - face plate #1 #f97316 opacity 0.45
     - face plate #2 #f97316 opacity 0.45
@@ -255,20 +261,23 @@
     - face plate #4 #f97316 opacity 0.45
     - face plate #5 #f97316 opacity 0.45
     - face plate #8 #f97316 opacity 0.45
-    - face row/1 #9 #f97316 opacity 0.45
+    - face plate #9 #f97316 opacity 0.45
     - face row/1 #10 #f97316 opacity 0.45
     - face row/1 #11 #f97316 opacity 0.45
     - face row/1 #12 #f97316 opacity 0.45
     - face row/1 #13 #f97316 opacity 0.45
     - face row/1 #14 #f97316 opacity 0.45
     - face row/1 #15 #f97316 opacity 0.45
-    - face row/2 #16 #f97316 opacity 0.45
-    - face row/2 #17 #f97316 opacity 0.45
+    - face row/1 #16 #f97316 opacity 0.45
+    - face row/1 #17 #f97316 opacity 0.45
     - face row/2 #18 #f97316 opacity 0.45
     - face row/2 #19 #f97316 opacity 0.45
     - face row/2 #20 #f97316 opacity 0.45
     - face row/2 #21 #f97316 opacity 0.45
     - face row/2 #22 #f97316 opacity 0.45
+    - face row/2 #23 #f97316 opacity 0.45
+    - face row/2 #24 #f97316 opacity 0.45
+    - face row/2 #25 #f97316 opacity 0.45
 
 === 5. a copy painted black and asked again: a row of its own, with a patch of its colour, a copy of the plate
   engine: execute({"type":"setBodyProperties","body":"row/2","patch":{"color":"#000000"}}) -> ok
@@ -277,14 +286,14 @@
   panel:
     + div.row title="Highlight the bodies: plate, Row / 1"
     +   span.name: "plate × 2"
-    +   small: "PLA · 7.384 g each, 14.77 g"
+    +   small: "PLA · 7.382 g each, 14.76 g"
     + div.row title="Highlight the bodies: Row / 2"
     +   span.swatch title="#000000"
     +   span.name: "plate × 1"
-    +   small: "PLA · 7.384 g · copy of plate"
+    +   small: "PLA · 7.382 g · copy of plate"
     - div.row title="Highlight the bodies: plate, Row / 1, Row / 2"
     -   span.name: "plate × 3"
-    -   small: "PLA · 7.384 g each, 22.15 g"
+    -   small: "PLA · 7.382 g each, 22.15 g"
     + div.row title="Paint the holes the count was taken from"
     - div.row.selected title="Paint the holes the count was taken from"
   view: 2 scene(s) set
@@ -292,8 +301,11 @@
     + bodies: plate, row/1, row/2 #000000, motor #30343a, keep opacity 0.35
     - bodies: plate, row/1, row/2, motor #30343a, keep opacity 0.35
     - face plate #8 #f97316 opacity 0.6
-    - face row/1 #15 #f97316 opacity 0.6
-    - face row/2 #22 #f97316 opacity 0.6
+    - face plate #9 #f97316 opacity 0.6
+    - face row/1 #16 #f97316 opacity 0.6
+    - face row/1 #17 #f97316 opacity 0.6
+    - face row/2 #24 #f97316 opacity 0.6
+    - face row/2 #25 #f97316 opacity 0.6
 
 === 6. the export Parts list (CSV) opened: no option, its button alone
   panel:
@@ -304,11 +316,11 @@
     - h3: "To print"
     - div.row title="Highlight the bodies: plate, Row / 1"
     -   span.name: "plate × 2"
-    -   small: "PLA · 7.384 g each, 14.77 g"
+    -   small: "PLA · 7.382 g each, 14.76 g"
     - div.row title="Highlight the bodies: Row / 2"
     -   span.swatch title="#000000"
     -   span.name: "plate × 1"
-    -   small: "PLA · 7.384 g · copy of plate"
+    -   small: "PLA · 7.382 g · copy of plate"
     - h3: "To buy"
     - div.row title="Highlight the bodies: Motor"
     -   span.swatch title="#30343a"

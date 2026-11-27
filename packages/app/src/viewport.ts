@@ -7,22 +7,14 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { BACKGROUND, type Fill, type HalfSpace, type LineSet, type Picture, type PictureCamera, type PictureModel } from '@trymesh/mcp/picture';
 import { currentScale, fittedCamera, keptSide, topDown } from './camera';
 import { stretchInView, toWorld } from './draw';
 
-export interface LineSet {
-  segments: ArrayLike<number>; // lines in world coordinates, 6 numbers per line
-  color: number;
-  width: number; // in pixels
-  dashed?: boolean;
-  onTop?: boolean; // draw over the bodies
-  overFills?: boolean; // drawn after the fills, so that a fill in the plane of the line does not cover it
-}
-// A half-space that is cut away: what lies on the side the normal points to.
-export interface HalfSpace {
-  origin: Vec3;
-  normal: Vec3;
-}
+// The model of a picture and its parts are shared with the picture of the server (D43) and live
+// in `@trymesh/mcp/picture`; the scene of the app is made of the same lines, half-space and fills.
+export type { HalfSpace, LineSet, Picture, PictureCamera, PictureModel } from '@trymesh/mcp/picture';
+
 export interface SceneModel {
   // `color`: the colour of the body's properties (D48), else the colour of every body; `opacity`
   // below 1 draws it see-through (an auxiliary body). `transform`: where the pose of the mechanism
@@ -30,7 +22,7 @@ export interface SceneModel {
   bodies: { id: Id; solid: Solid; color?: number; opacity?: number; transform?: RigidTransform }[];
   lines: LineSet[];
   points: { positions: number[]; color: number; size: number }[]; // always over the bodies
-  fills: { frame: Frame; loops: ArrayLike<number>[]; color: number; opacity: number; onTop?: boolean }[]; // the first loop is the outline, the others holes
+  fills: Fill[]; // the first loop is the outline, the others holes
   faces: { solid: Solid; faceId: number; color: number; opacity: number; transform?: RigidTransform }[]; // highlighted faces; `transform` that of the body
   labels: { at: Vec3; text: string; tone?: 'driving' | 'reference' | 'problem' }[];
   // Lines without ends through the origin of a frame, each along a direction of the frame: the
@@ -42,21 +34,6 @@ export interface SceneModel {
   // and a body is not picked there. Lines and fills are drawn as given: who builds the scene cuts
   // the lines that belong to a body (`keptSegments` of draw.ts).
   clip?: HalfSpace;
-}
-// The model of a picture (D43): bodies each in its colour, lines and fills, and the half-space
-// that is cut away. Nothing of a user's view is in it: no labels, points or highlighted faces.
-export interface PictureModel {
-  bodies: { solid: Solid; color: number; transform?: RigidTransform }[]; // `transform`: the pose of the body (D49)
-  lines: LineSet[];
-  fills: SceneModel['fills'];
-  clip?: HalfSpace;
-}
-// The camera of a picture: a direction it looks from and what is up, fitted to the bodies of
-// the picture; or the camera of the user as it stands.
-export type PictureCamera = { from: Vec3; up: Vec3 } | 'current';
-export interface Picture {
-  base64: string; // PNG
-  scale: number; // mm per pixel
 }
 export interface BodyHit {
   body: Id;
@@ -88,7 +65,6 @@ export interface View {
 // The corners of the view in normalised device coordinates, in order around it.
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
 const DISTANCE = 5000; // the camera stands far away so that no part of the model is behind it
-const BACKGROUND = 0xf2f4f7;
 const MARK = { color: 0xdb2777, edge: 0xffffff, size: 9 } as const; // the mark of the last click: magenta with a white rim
 const BODY_MATERIAL = { roughness: 0.75, metalness: 0.05, flatShading: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
 // The light of a camera: it hangs on the camera, so the model is lit from where it is seen.

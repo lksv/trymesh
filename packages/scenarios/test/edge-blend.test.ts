@@ -331,24 +331,43 @@ describe('the ends of an edge', () => {
     expect(sphere.code).toBe('blendDoesNotFit');
     expect(sphere.message).toMatch(/reaches the axis of the circular edge \(the edge has a radius of 6 mm\): a corner rounded into a sphere is not supported; use a smaller size, one that keeps the fillet more than 0\.03 mm from the axis/);
     expect(apply(r, chamfer('c', 'E', loop, 6)).message).toMatch(/a corner chamfered into a point is not supported/);
-    // nearer than two lifts the tool is built, and a failure of the kernel there is explained
-    for (const size of [5.999, 5.99, 5.975]) {
+    // Nearer than two lifts the tool is built, and what the kernel does wrong there is explained: an
+    // exception (5.999, 5.99, 5.975) or the small arc of the cap dropped at the blend (5.998), which
+    // read "the face in refs would vanish".
+    const advice = (kind: string): RegExp => new RegExp(`the ${kind} comes within 0\\.0\\d+ mm of the axis of the circular edge \\(the edge has a radius of 6 mm\\), and the kernel (failed, most likely on its tool there \\(.+\\)|lost the border of the blend and the face in refs there): a smaller size may help, one that keeps the ${kind} more than 0\\.03 mm from the axis`);
+    for (const size of [5.999, 5.998, 5.99, 5.975]) {
       const near = apply(r, fillet('c', 'E', loop, size));
       expect(near.code, `${size}`).toBe('blendDoesNotFit');
-      expect(near.message).toMatch(/comes within 0\.0\d+ mm of the axis of the circular edge \(the edge has a radius of 6 mm\), and the kernel failed on its tool there: use a smaller size, one that keeps the fillet more than 0\.03 mm from the axis/);
+      expect(near.message, `${size}`).toMatch(advice('fillet'));
+    }
+    expect(apply(r, fillet('c', 'E', loop, 5.998)).message).toMatch(/lost the border of the blend and the face in refs there/);
+    for (const size of [5.999, 5.99]) {
+      const near = apply(r, chamfer('c', 'E', loop, size));
+      expect(near.code, `${size}`).toBe('blendDoesNotFit');
+      expect(near.message, `${size}`).toMatch(advice('chamfer'));
     }
     ok(apply(r, fillet('c', 'E', loop, 5.968)));
   });
 
   it('a fillet 0.01 mm from the axis that the kernel builds is not refused (the compartment cutter of the Gridfinity bin)', () => {
     // The rule of two lifts refused this fillet before the kernel ran (radius rf - 0.01 on corners of
-    // rf = 2.8), though the kernel builds it; the same fillet moved 100 mm away fails in the kernel.
+    // rf = 2.8), though the kernel builds it. The same cutter moved 100 mm in y fails in the kernel,
+    // which is then laid to the axis.
+    const fixture = readFileSync(new URL('./fixtures/gridfinity-cutter.json', import.meta.url), 'utf8');
     const engine = newEngine();
-    const loaded = engine.load(readFileSync(new URL('./fixtures/gridfinity-cutter.json', import.meta.url), 'utf8'));
-    expect(loaded.ok).toBe(true);
+    expect(engine.load(fixture).ok).toBe(true);
     const state = engine.getState();
     expect(state.evaluation.features.cutterFillet.status).toBe('ok');
-    expect(state.evaluation.features.cutterFillet.error).toBeUndefined();
+    const plain = newEngine();
+    expect(plain.load(fixture).ok).toBe(true);
+    const block = run(plain, { type: 'setSuppressed', id: 'cutterFillet', suppressed: true });
+    // what the fillet takes of the block, as measured (the Pappus value of the corners and the
+    // straight parts, less the lift)
+    near(block.evaluation.bodies.cutter.volume - state.evaluation.bodies.cutter.volume, 394.42, 0.05);
+    const moved = run(engine, { type: 'setField', feature: 'sComp', path: 'constraints/k_fix/y', value: 100 });
+    expect(moved.evaluation.features.cutterFillet.status).toBe('error');
+    expect(moved.evaluation.features.cutterFillet.error?.code).toBe('blendDoesNotFit');
+    expect(moved.evaluation.features.cutterFillet.error?.message).toMatch(/the fillet comes within 0\.01 mm of the axis of the circular edge \(the edge has a radius of 2\.8 mm\), and the kernel /);
   });
 
   it('a chain at a chord tolerance near the band of the kernel: the result is right or refused, never wrong', () => {

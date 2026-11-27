@@ -153,7 +153,7 @@ export function blendStep(kind: BlendKind, feature: Id, bodyId: Id, given: EdgeN
   const solid = lookup(state.bodies, bodyId);
   if (!solid) return failed('brokenReference', [bodyId]);
   if (isImported(solid, state.faceInfos)) return failed('importedTarget', [bodyId]);
-  const nearAxis: NearAxis[] = [];
+  const nearAxis = new Map<number, NearAxis>();
   try {
     const result = blend(kind, feature, solid, given, size, context, nearAxis);
     const first = state.faceNames.length;
@@ -170,29 +170,33 @@ export function blendStep(kind: BlendKind, feature: Id, bodyId: Id, given: EdgeN
       ),
     };
   } catch (error) {
-    // a kernel that fails on a tool which comes near the axis of a circular edge failed on its small
-    // rings there: that is said instead (a fillet of 5.99 on a corner of radius 6 failed so, while one
-    // 0.01 mm from the axis of the corners of the Gridfinity bin was built)
-    const kernelFailed = !(error instanceof BlendProblem) || error.code === 'kernelFailure';
-    if (kernelFailed && nearAxis.length) {
-      const near = nearAxis.reduce((a, b) => (b.nearest < a.nearest ? b : a));
-      return failed('blendDoesNotFit', [...new Set(nearAxis.map((entry) => entry.edge))], `the ${kind} comes within ${shown(near.nearest)} mm of the axis of the circular edge (${near.radius}), and the kernel failed on its tool there: use a smaller size, one that keeps the ${kind} more than ${shown(near.clearance)} mm from the axis`);
-    }
     if (error instanceof BlendProblem) return failed(error.code, error.refs, error.detail);
-    return failed('kernelFailure', [bodyId], error instanceof Error ? error.message : String(error));
+    // An exception of the kernel cannot be laid to an edge. While a blend comes near the axis of its
+    // circular edge, its small rings there are the likely cause (a fillet of 5.99 on a corner of
+    // radius 6 failed so): that is said, with what the kernel said, in place of a bare kernelFailure.
+    const said = error instanceof Error ? error.message : String(error);
+    if (nearAxis.size) {
+      const noted = [...nearAxis.values()];
+      const near = noted.reduce((a, b) => (b.nearest < a.nearest ? b : a));
+      return failed('blendDoesNotFit', noted.map((entry) => entry.edge), nearAxisDetail(kind, near, `the kernel failed, most likely on its tool there (${said})`));
+    }
+    return failed('kernelFailure', [bodyId], said);
   }
 }
 
-// An edge whose blend comes nearer to the axis of its circle than two lifts: built, but a failure of
-// the kernel is then explained by it.
+// An edge whose blend comes nearer to the axis of its circle than two lifts, by the index of the
+// edge: built, but what the kernel then does wrong at that edge (an exception, a face lost, a vertex
+// off the blend) is explained by it.
 interface NearAxis {
   edge: EdgeName;
   nearest: number;
   clearance: number;
   radius: string;
 }
+const nearAxisDetail = (kind: BlendKind, near: NearAxis, what: string): string =>
+  `the ${kind} comes within ${shown(near.nearest)} mm of the axis of the circular edge (${near.radius}), and ${what}: a smaller size may help, one that keeps the ${kind} more than ${shown(near.clearance)} mm from the axis`;
 
-function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], size: number, context: StepContext, nearAxis: NearAxis[]): { solid: Solid; infos: FaceInfo[]; facts: Facts } {
+function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], size: number, context: StepContext, nearAxis: Map<number, NearAxis>): { solid: Solid; infos: FaceInfo[]; facts: Facts } {
   const { state, deps } = context;
   const tolerance = state.chordTolerance;
   const kernel = deps.kernel;
@@ -741,7 +745,8 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
   // is refused. One that comes nearer to it than two lifts is built, and noted: its rings there are
   // smaller than the band of the kernel, which failed on them in some cases (a fillet of 5.99 on a
   // corner of radius 6) and not in others (0.01 mm from the axis on the corners of the Gridfinity
-  // bin), so a failure of the kernel is explained by it instead of refusing it beforehand.
+  // bin), so what the kernel does wrong at that edge is explained by it instead of refusing it
+  // beforehand.
   function towardsAxis(edge: Edge, place: CornerPlace): BlendProfile {
     const profile = edge.profile;
     const rho = (q: Vec2): number => placed(place, q)[0];
@@ -750,7 +755,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
     const clearance = 2 * lift;
     const radius = `the edge has a radius of ${shown(place.point[0])} mm`;
     if (nearest <= LENGTH_TOLERANCE) refuse('blendDoesNotFit', [edge.name], `the ${kind} reaches the axis of the circular edge (${radius}): a corner ${kind === 'fillet' ? 'rounded into a sphere' : 'chamfered into a point'} is not supported; use a smaller size, one that keeps the ${kind} more than ${shown(clearance)} mm from the axis`);
-    if (nearest <= clearance && !nearAxis.some((entry) => entry.edge === edge.name && entry.nearest <= nearest)) nearAxis.push({ edge: edge.name, nearest, clearance, radius });
+    if (nearest <= clearance && !((nearAxis.get(edge.index)?.nearest ?? Infinity) <= nearest)) nearAxis.set(edge.index, { edge: edge.name, nearest, clearance, radius });
     let overshoot = profile.overshoot;
     for (const { at, along: direction } of overshootPoints(kind, size, edge.corner.beta)) {
       const slope = direction[0] * place.alongA[0] + direction[1] * place.acrossTowardsB[0];
@@ -960,6 +965,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
   const { areas, pairs } = faceStats(result);
   const has = (x: number, y: number): boolean => pairs.has(x < y ? `${x},${y}` : `${y},${x}`);
   for (const edge of edges) {
+    const near = nearAxis.get(edge.index);
     for (const piece of edge.pieces) {
       const blendFace = sideNumber(piece, 'blend');
       if (!areas.has(blendFace)) {
@@ -967,10 +973,12 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
         const { beta } = edge.corner;
         const depth = kind === 'chamfer' ? edge.profile.setback * Math.cos(beta / 2) : size / Math.sin(beta / 2) - size;
         if (depth <= lift + tolerance) refuse('blendDoesNotFit', [edge.name], `the ${kind} is too small for the chord tolerance of the document: it lies ${shown(depth)} mm from the edge, within the polygons of the faces; use a larger size or a finer chord tolerance`);
+        if (near) refuse('blendDoesNotFit', [edge.name], nearAxisDetail(kind, near, 'the kernel lost the blend there'));
         refuse('blendDoesNotFit', [edge.name], `the ${kind} of the edge would vanish`);
       }
       for (const [face, name] of [[edge.data.a, edge.name.a], [edge.data.b, edge.name.b]] as const) {
-        if (!has(blendFace, face)) refuse('blendDoesNotFit', [edge.name, name], `the face in refs would vanish: the ${kind} is larger than the face is wide`);
+        // near the axis the kernel drops the small arc of the face at the blend, which is not a face too narrow
+        if (!has(blendFace, face)) refuse('blendDoesNotFit', [edge.name, name], near ? nearAxisDetail(kind, near, 'the kernel lost the border of the blend and the face in refs there') : `the face in refs would vanish: the ${kind} is larger than the face is wide`);
       }
       const bound = lift * (size + edge.profile.overshoot);
       piece.ends.forEach((end, k) => {
@@ -994,7 +1002,11 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
     for (let k = 0; k < 3; k++) {
       const i = result.triangles[3 * t + k];
       const off = offSurface(infos[edge.index] as FaceInfo, [result.positions[3 * i], result.positions[3 * i + 1], result.positions[3 * i + 2]]);
-      if (off > allowance) refuse('kernelFailure', [edge.name], `the kernel left a vertex of the ${kind} ${shown(off)} mm off its surface; a coarser chord tolerance may help`);
+      if (off > allowance) {
+        const near = nearAxis.get(edge.index);
+        if (near) refuse('blendDoesNotFit', [edge.name], nearAxisDetail(kind, near, `the kernel left a vertex of it ${shown(off)} mm off its surface`));
+        refuse('kernelFailure', [edge.name], `the kernel left a vertex of the ${kind} ${shown(off)} mm off its surface; a coarser chord tolerance may help`);
+      }
     }
   }
   // what is left of the cap of a run-out lies on the blend's surface, or it is refused: it is

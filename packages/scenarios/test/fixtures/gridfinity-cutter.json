@@ -25,14 +25,6 @@
    "expr": "3"
   },
   {
-   "name": "baseTop",
-   "expr": "41.5"
-  },
-  {
-   "name": "rTop",
-   "expr": "3.75"
-  },
-  {
    "name": "wall",
    "expr": "0.95"
   },
@@ -47,10 +39,6 @@
   {
    "name": "baseH",
    "expr": "7"
-  },
-  {
-   "name": "profH",
-   "expr": "4.75"
   },
   {
    "name": "binH",
@@ -91,58 +79,9 @@
   {
    "name": "compDepth",
    "expr": "fillTop - baseH"
-  },
-  {
-   "name": "holeInset",
-   "expr": "(baseTop - 2 * 2.95) / 2 - 4.8"
-  },
-  {
-   "name": "lipTop",
-   "expr": "binH + 3.55"
-  },
-  {
-   "name": "scoopR",
-   "expr": "scoopW * compDepth / 2"
-  },
-  {
-   "name": "tabD",
-   "expr": "15.85"
-  },
-  {
-   "name": "tabH",
-   "expr": "tan(deg(36)) * tabD + 1.2"
-  },
-  {
-   "name": "magnetD",
-   "expr": "6.5"
-  },
-  {
-   "name": "magnetDepth",
-   "expr": "2.4"
-  },
-  {
-   "name": "screwD",
-   "expr": "3"
-  },
-  {
-   "name": "supportBottom",
-   "expr": "binH - 3.8"
-  },
-  {
-   "name": "plateH",
-   "expr": "5"
-  },
-  {
-   "name": "scoopW",
-   "expr": "1"
   }
  ],
- "checks": [
-  {
-   "name": "tabFits",
-   "expr": "tabH < compDepth"
-  }
- ],
+ "checks": [],
  "features": [
   {
    "id": "sComp",
@@ -574,18 +513,7 @@
    }
   }
  ],
- "bodyProperties": {
-  "bin": {
-   "name": "Gridfinity bin 3x2x6",
-   "material": "PLA",
-   "density": 1.24
-  },
-  "plate": {
-   "name": "Gridfinity baseplate 3x2",
-   "material": "PLA",
-   "density": 1.24
-  }
- },
+ "bodyProperties": {},
  "mechanism": {
   "links": {},
   "joints": {}

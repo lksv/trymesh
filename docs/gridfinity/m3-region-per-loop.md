@@ -1,0 +1,218 @@
+# M3: a region of a sketch survives a fault elsewhere in the sketch
+
+Design of 2026-11-27 for the medium finding M3 of the Gridfinity session (backlog row "A region of a sketch survives a faulty loop elsewhere in the sketch"); revised the same day after the independent review `docs/gridfinity/reviews/fable-A.md`. Decision number: `D7x`. State: designed, not implemented. Lines are cited against `HEAD` `2478272`.
+
+**Straightforward: yes**, in the narrow variant designed here: the recompute, the queries and the drawing read the regions that stand; **the cut tools (`trim`, `split`, `extend`) keep treating a sketch with any fault as invalid as a whole**. Their region following (`packages/engine/src/sketch-cut.ts`) rests on "an invalid profile has no regions" in several places, and changing that is a design of its own with a full review of that module. What the cut tools then do to a feature that is alive again is measured and stated (section 3, "The cut tools").
+
+Nothing here needs the owner's decision. One accepted consequence is named for the decision text: a part of a sketch with no extent inside a region (a circle of radius 0) leaves that region standing without a hole (section 3, "A part with no extent").
+
+## 1. Goal and product view
+
+One sketch often holds several unrelated profiles (the scoop and the label tab of a bin). When one degenerates at some value of a parameter, every feature over the sketch fails today, the unrelated ones included. With validity judged per connected part of the sketch, a failure stays where it is: the user, or an AI stepping a parameter, sees the one feature whose shape is truly broken, and a profile switched off by a size of 0 leaves the rest of the model standing.
+
+## 2. What the code says today
+
+- **`buildProfile`** (`packages/engine/src/sketch.ts:1059-1434`) has three checks, and each makes the whole profile `{ valid: false, regions: [] }`:
+  1. a curve without a usable shape (`:1067-1108`): a circle without a radius or with one within the length tolerance, a line or an arc of no length, an arc of a radius within the tolerance, a spline of no length, **and a spline that touches itself** (`:1099`), which has a shape but is not pushed either;
+  2. a pair of curves that meet away from a joined end; the loop stops at the first such pair (`:1110-1118`);
+  3. after the regions are found, the check of the polygons a body would be built from (`tessellationProblem`, `:967-1014`, called at `:1431`): a loop of fewer than three points (`:984`), or two polygon edges that cross though their curves do not (`:1007`). It returns the first problem, the crossings in the order of the sweep along x.
+- Between 2 and 3 the planar graph is built from the shapes; curves with one face on both sides are dropped as useless (`:1206-1209`), and only then the connected parts of the graph are found by the joined ends (`:1378-1415`); a part nested in a face of another is its hole (`:1418-1429`).
+- **Readers of `Profile.valid`**: the recompute of a profile of regions, `invalidProfile` with the sketch in `refs` before any region is looked up (`packages/engine/src/recompute/profile.ts:19`); the published result of the sketch, `valid` and `regions` (`packages/engine/src/features/sketch.ts:277-278`, `SketchResult` at `packages/engine/src/types.ts:1859-1860`); the query `sketchRegions`, `status: 'invalid'` and no regions (`packages/engine/src/query/sketch-regions.ts:84`); the query `sketchContacts` (`packages/engine/src/query/sketch.ts:91-93`), whose `tight` place is computed only when there is no contact, no lying pair and no degenerate curve (`sketch-cut.ts:3203`); and the cut tools (`sketch-cut.ts:2165`, `:2359`, `:2456-2461`, `:2492`, `:2501`, `:2539`, `:2575`, `:2643`, `:3091`, `:3117`, `:3247`), of which `:2460` reads the regions of the published result and `:2492` reads `Profile.regions` without asking `valid` itself. The cut tools call `profileOf` several times a batch (`:2358`, `:2455`, `:2490`).
+- A wall and a generated profile do not read the validity at all (`recompute/profile.ts:60-73`).
+- **The app** fills regions only when `valid` (`packages/app/src/sketch-mode.ts:312`) and says "The profile is invalid" (`packages/app/src/panels/sketch.ts:52-54`); the cure of `invalidProfile` in `docs/ui/errors.md:17` is "open the sketch and remove the crossings of curves". **MCP** reports `profileValid` and the count of regions in `get_model` (`sketchBrief`, `packages/mcp/src/tools.ts:299`) and in `get_sketch` (`:795`, `:836`). **The Onshape converter** records `regions.length` of every sketch in its summaries (`tools/onshape/sketch.ts:619`, `tools/onshape/probe.ts:154`); its uses of `valid` are strict.
+- The dimensions `radius` and `diameter` refuse 0 (`packages/engine/src/catalog.ts:226-227`): an expression that gives 0 is a field error and the sketch keeps the last radius. A curve reaches no extent by other constraints (points placed by `fixed`, a `distance` of 0), as the scoop does.
+
+**The claim of the backlog row, measured** on the saved bin (`sSide` holds the scoop outline `sc_*` and the tab outline `tb_*`, apart from each other; `scoopW = 0` makes the scoop radius 0):
+
+- `scoop` and `tab` both end in `invalidProfile ["sSide"]`. Confirmed.
+- `sketchContacts` names the cause already: `degenerate: ["sc_arc"]`, "the curve \"sc_arc\" has no length", and the two lines whose ends now lie on one place without being joined (`sc_l1`, `sc_l4`).
+- `profileOf` over the curves of the tab alone, at the same solved positions, is valid and gives the region `tb_l1 … tb_l5` with the very polygon it had before; over the curves of the scoop alone it is invalid. So the parts can be judged apart, and the sound one is unchanged by it.
+
+The row says "the regions are found per connected set of curves". That is the design; what the row does not say and the design adds is the region a faulty part lies **in** (section 3, "Lost regions").
+
+## 3. The design
+
+### Parts and faults
+
+A **part** of a sketch is a set of curves that form regions, connected through joined ends (the vertex keys `joins(point)`, the same keys the graph uses; a circle is a part by itself). Dangling curves belong to the part they are joined to, so a part is wider than a connected part of the graph of today, which is formed after the useless curves are dropped: two loops joined by a dangling line are one part.
+
+A **faulty curve** is one of:
+
+- **a curve with no extent** (check 1 without the last case): it has no shape;
+- **a spline that touches itself**: it is faulty and **keeps its shape** (its polyline), for the pair test and for the samples below;
+- either curve of a pair of check 2. Every pair is tested, the faulty spline with the others; the loop no longer stops at the first;
+- a curve named by a problem of check 3.
+
+A **faulty part** is a part with a faulty curve. Two parts that cross or touch are therefore both faulty.
+
+### Lost regions
+
+A region is lost, and its features end in `invalidProfile`, when a faulty part reaches it:
+
+1. **A region of a faulty part**: its outer loop holds curves of the part. A faulty part makes no regions at all.
+2. **A region a faulty part lies in.** The part would be its hole, and a hole cannot be made of loops that are not valid; the region without the hole would be a silently different body (a plate without its slot). So the smallest sound region that holds the part is lost too.
+
+What stands: every region of a sound part whose holes are sound. In particular a sound part **inside** a face of a faulty part stands (its region does not depend on what surrounds it), and a region that holds a sound part whose own face is lost stands (its hole is the sound outer boundary of that part).
+
+**A part with no extent spoils nothing.** A faulty part whose every curve has no extent (a circle of radius 0, a line of no length on its own) is a point: it is faulty, its own region does not exist, and the region around it stands without a hole. That is the limit of the geometry (a hole of radius 0 is no hole) and the case the backlog row names: an option switched off by a size of 0 keeps the rest.
+
+- When a feature cuts that circle's own region, it fails with `invalidProfile`, so the switch is visible on a feature.
+- When the hole is only a hole of the plate's region (derived, the usual way), **no feature fails**: the plate is built without it. This is accepted and goes into the decision by name. It is not silent in the sketch: `valid` is false and `invalidCurves` names the circle, in the app, in `get_sketch` and in `get_model`. The case is narrow: a radius or diameter dimension cannot be 0 (section 2).
+- A part that has any curve with a shape is not such a part: a slot whose arcs have no length but whose lines remain, and a spline that touches itself, lose the region they lie in.
+
+### The algorithm (`buildProfile`, when the partial result is asked for)
+
+1. Shapes as today. A curve with no extent goes to the set of faulty curves without a shape; a spline that touches itself goes there **with** its shape.
+2. Parts by a union of the joined ends, over every curve that forms regions (those without a shape included, by their ends).
+3. Every pair of the broad phase over the shapes is tested; both curves of a failing pair are faulty.
+4. The graph, the faces, the parts of the graph and the holes are built **from the shapes of the sound parts only**. Those shapes are pairwise compatible, so this is the code of today over fewer curves.
+5. For every faulty part, the middle of each of its curves that has a shape (the middle of the polyline of a spline) is tested against the sound faces with the ray test the holes use (`crossings`, with the box filter); the smallest face that holds it is lost. A curve of a faulty part that has a shape touches no sound curve (the pair would have failed), so its middle lies strictly inside or outside. A part with no shape at all has no sample (above).
+6. **The check of the polygons, one pass that collects every problem** over the regions that stand: every loop of fewer than three points is named and its segments are left out of the sweep; the sweep does not return at the first crossing. The parts of all the named curves are faulty, and every region with a loop (outer or hole) that holds a curve of those parts is lost: the regions of such a part by their outer loops, the region it lies in by its hole. No graph is rebuilt and nothing repeats: the segments of the regions that remain are a subset of those tested, and every crossing among them was found. The result does not depend on the order of the sweep, as step 3 does not depend on the order of the pairs.
+
+**Only on request.** `profileOf` takes an option `{ partial: true }`, which the step of the sketch gives. Without it the function is the one of today to the letter (it returns at the first fault), so the cut tools, which call it several times a batch and never read the partial result, pay nothing. `profileProblem` (D65) runs the collecting path and returns the first tight place in the order of today (the loops of fewer than three points in the order of the regions, then the first crossing of the sweep), so for a sketch whose only fault is a tight place it answers as before.
+
+The result:
+
+```ts
+export interface Profile {
+  valid: boolean;      // as today: false when any curve is faulty
+  regions: Region[];   // as today: every region when valid, none when not (the cut tools read this)
+  // Present when asked for and the profile is not valid: what of it stands.
+  partial?: {
+    regions: Region[]; // the regions no fault reaches, in the order of a valid profile
+    curves: Id[];      // the curves of the faulty parts, sorted
+    lost: RegionRef[]; // regions of sound parts that hold a faulty part: found by a sample (step 5) or by a hole loop (step 6), sorted
+  };
+}
+export const standingRegions = (profile: Profile): Region[] => profile.partial?.regions ?? profile.regions;
+```
+
+`valid` and `regions` keep their meaning to the letter. A valid profile takes the path of today plus the union of step 2.
+
+### Recompute (`recompute/profile.ts`)
+
+For a profile of regions, in place of the test at `:19`: look every selected region up in `standingRegions(sketch.profile)`. For those not found:
+
+- when the profile has `partial` and the region holds one of `partial.curves` in its outer loop, or is one of `partial.lost`: **`invalidProfile`**, `refs` the sketch and then the faulty curves of its outer loop (for a lost region the sketch alone), with the detail "the part of the sketch with these curves makes no valid loops; the query sketchContacts says where";
+- otherwise **`noProfile`** with the regions, as today.
+
+`invalidProfile` wins when both occur. The offset, the side shapes and the outline work on the selected regions only and do not change. A wall and a generated profile are untouched.
+
+### What is published
+
+`SketchResult` (`types.ts:1859-1860`):
+
+- `valid`: unchanged in value; its comment says "false: some curves make no valid loops".
+- `regions`: **the regions that stand** (all of them when valid). A sketch that is partly invalid shows, offers and lists its sound regions.
+- `invalidCurves?: Id[]`: present when `valid` is false: the curves of the faulty parts.
+
+`features/sketch.ts:277-278` publishes `standingRegions(profile)` and `partial.curves`. The status of the sketch feature does not change (an invalid profile is no warning today, and stays none: an open or unfinished outline is a legitimate sketch).
+
+### The cut tools
+
+**Pinned to today's behaviour**: `sketch-cut.ts:2460` becomes `world.result.valid ? world.result.regions.map(...) : []`; everything else there reads `Profile.valid` and `Profile.regions`, which did not change, and calls `profileOf` without the option. A test asserts that the result of a `split` and a `trim` over a partly invalid sketch (the commands and the lists of IDs) is what it is on `master`.
+
+**What that means for a feature that is alive again.** While any part is faulty, the cut tools do not follow regions by geometry (the face rule); they rewrite the regions that name a changed curve by names and list the feature in `pending` (`sketch-cut.ts:2501-2513`). Before M3 every feature over such a sketch was in `invalidProfile`, so this showed nowhere; after M3 a feature over a standing region builds a body. Measured on the bin at `scoopW = 0` (the scoop faulty, the tab sound), with two construction lines across the top side of the tab:
+
+| The tool, in the sound outline | What the tool does today | The feature `tab` after M3 |
+|---|---|---|
+| `split` of `tb_l3` at a construction line (twice) | The region becomes `tb_l1 … tb_l5` plus the new pieces, `pending: ["tab"]` | The region exists with the same polygon: **the body is unchanged**; the side face of each new piece is named by the piece |
+| `trim` of the middle piece (the outline is opened) | The region is rewritten to the curves that remain, `pending: ["tab"]`, not `dropped` | The loop is no region: **`noProfile`** (today `invalidProfile`), where a valid sketch drops the region from the feature |
+| `trim` of a bar between two standing regions (by the code, not measured) | The outer loop without the bar, `pending` | `noProfile`, where a valid sketch follows into the merged region |
+
+So in a partly invalid sketch a `split` keeps the bodies, and a `trim` that opens or merges a standing region leaves its feature in `noProfile` until the regions are picked again; the tool says so in `pending`. This is the limit the decision records, and the reason for the backlog row "The cut tools on a partly invalid sketch".
+
+### Queries, the app, MCP
+
+- **`sketchRegions`**: reads `standingRegions(state.profile)` for the holes (`sketch-regions.ts:85`) and lists the regions of the result; `status: 'invalid'` stays the answer for a profile that is not valid and now comes with the regions that stand and `invalidCurves`. The texts `summary` and `returns` say so ("invalid: some curves make no valid loops; `regions` are those that stand").
+- **`sketchContacts`**: the contacts, the lying pairs and the degenerate curves as today. **`tight` is in the answer whenever the profile has a tight place** (the condition at `sketch-cut.ts:3203` becomes `!valid`): with M3 a polygon fault in one part is found next to a contact in another, `invalidCurves` names its curves, and the error of the feature sends the reader here. The text of `reason` keeps its order (contacts, then lying, then degenerate, then the tight place).
+- **The app** (light): fills the regions whatever `valid` is (`sketch-mode.ts:312`); draws the curves of `invalidCurves` in the error colour; the panel says "Part of the profile is invalid (N curves); closed regions: M" with the hint of the contacts as today (`panels/sketch.ts:52-54`). The profile picker works on the regions of the result and needs nothing.
+- **MCP** (`packages/mcp/src/tools.ts`): `get_model`'s `sketchBrief` (`:299`) adds `invalidCurves: <count>` when the profile is not valid, so `profileValid: false, regions: 3` is not read as a contradiction; `get_sketch` adds the list `invalidCurves` next to `profileValid` (`:836`) and lists the regions that stand; the advice at `:795` becomes "Part of the profile is invalid: the curves in invalidCurves cross, touch away from joined points or have no length. The regions listed can be extruded; a region those curves bound, or one they lie in, cannot." `describe_api` takes the comments of `SketchResult`.
+- **The text for the AI** (`packages/mcp/src/api.ts`), in **`CONVENTIONS`, the sentence on regions (`:55`)**: after "…where `regions` is a list of `{ outerLoop }` taken from get_sketch." add: "A sketch may hold several outlines: when some of its curves make no valid loops (`profileValid: false`, the curves in `invalidCurves`), the regions get_sketch still lists can be extruded, and only a feature over a region those curves bound, or that they lie in, ends in invalidProfile (the query sketchContacts says where)." Nothing of `MODELLING` changes; the sentence of the section on the sketch tools about a profile with crossing curves (`:626`) stays true.
+
+### Schema, commands
+
+None. Nothing of the document changes; `valid`, `regions` and `invalidCurves` are results.
+
+## 4. Edge cases
+
+| Case | Behaviour |
+|---|---|
+| Two outlines apart, one degenerate (the bin at `scoopW = 0`) | `scoop` is `invalidProfile` (sketch, `sc_arc`, `sc_l1` …); `tab` is built as before |
+| No fault | The path of today; `partial` absent |
+| Every part faulty | `valid: false`, no regions, as today |
+| Two outlines that cross or touch each other | Both faulty; the rest stands |
+| A circle tangent to an edge of a rectangle | Both faulty (the strict rule of `docs/architecture/naming.md` holds per pair of parts) |
+| A faulty slot inside a plate outline (arcs of no length, the lines remain) | The plate region is lost (`invalidProfile`), as today; outlines elsewhere stand |
+| A closed spline that touches itself (a figure of eight) inside a plate | The spline keeps its shape: its middle is sampled and the plate region is lost; where it crosses a sound outline, that outline is faulty too |
+| A sound hole inside a faulty outline | The hole's region stands; the outer region does not exist |
+| A circle of radius 0 inside a plate | The plate stands without the hole; a feature over the circle's own region is `invalidProfile`; with no such feature nothing fails, and `invalidCurves` names the circle (accepted, above) |
+| A radius dimension whose expression gives 0 | Not this case: the field refuses 0, the sketch warns and keeps the last radius |
+| A line of no length joined to an outline | It is in that outline's part: the outline is faulty |
+| A stray line of no length apart from everything | Its own faulty part with no extent: nothing is lost, `valid` is false and `invalidCurves` names it |
+| Two loops joined by a dangling line, one of them faulty | One part: both loops are lost (today's graph would count them as two parts; the part is the wider, the conservative, rule) |
+| A faulty construction curve | Not a curve of the profile; ignored, as today |
+| Faults of the polygon check (a region thinner than the chord tolerance; a near miss of an arc), one or many | All found in one pass; the parts of the named curves are faulty. When the polygon of P1 crosses those of P2 and of P3, all three are faulty, whatever the order |
+| A polygon fault in one part and a contact in another | Both in `invalidCurves`; `sketchContacts` gives the contact and the tight place |
+| A region selected that never existed, in a partly invalid sketch | `noProfile`, unless it names a faulty curve |
+| A feature over several regions, one lost | The whole feature is `invalidProfile` (no partial result, the rule of `noProfile`) |
+| An offset of a standing region | Unchanged; the offset works on the selection |
+| Copies of a sketch pattern (D68), projections with `regions` (D69), an imported outline (D72) | Curves like any other: a copy that crosses another part makes both faulty; copies apart from a fault stand |
+| The sketch in `sketchConflict` | The profile is judged on the positions used, as today |
+| A sketch on a face, a revolve, a hole over points | Unaffected (a revolve reads `profile()` like an extrusion; a hole reads points) |
+| A pattern of features over a standing region | Its source has a tool again, so the pattern runs |
+| Suppression by an expression (M4) | The other cure for a profile that degenerates: `suppressed: "scoopW == 0"` on the feature. M3 makes the model right without it for the features that are not concerned |
+| The parameter back to a sound value | The part is sound again; nothing is remembered. (On the bin, `scoopW` 0 → 0.001 left `sSide` in `sketchConflict`: the backlog row "A sketch that does not always come back", not this item) |
+| `split` in a sound outline while another part is faulty | The body is unchanged; the feature is in `pending` (table above) |
+| `trim` that opens or merges a standing region while another part is faulty | The feature is `noProfile` and in `pending` (table above) |
+| `split` without a curve | As on `master`: it repairs what can be cut in the whole sketch |
+| Undo, the memo | Nothing to do: the profile is derived |
+| A large broken import (2000 curves that cross) | In the step of the sketch every pair of the broad phase is tested, which is the cost of a valid sketch of that size, and the polygon check is one pass; the cut tools take the short path of today |
+| The Onshape converter | Its summaries record the regions that stand for an invalid sketch (`regions`, `areas`), so a comparison with a baseline of before shows a difference there once; its checks by `valid` do not change |
+
+## 5. Tests the implementation owes
+
+- `packages/engine/test/profile.test.ts`: each row of section 4 that is about the profile, on small sketches: `valid`, `regions` (unchanged), `partial.regions`, `partial.curves`, `partial.lost` (by a sample and by a hole loop); that a valid profile is identical to the one of `master` (regions, loops, order); the standing region of a partly invalid sketch has the polygon it has alone; the figure-of-eight spline inside a plate and across an outline; the two loops joined by a dangling line; three parts whose polygons cross in two pairs, in both orders along x; many slivers and a sound region beside them; `profileOf` without the option answers as on `master` for each of these.
+- `packages/engine/test/profile-broad.test.ts`: the broad phase with the loop that no longer stops (the same pairs, all of them).
+- `packages/engine/test/contacts.test.ts`: `tight` next to a contact of another part; `profileProblem` on a sketch whose only fault is a tight place answers as on `master`.
+- `packages/engine/test/sketch-cut.test.ts`: the pin: `split` and `trim` over a partly invalid sketch give the commands and the lists of `master`.
+- A new `packages/scenarios/test/partial-profile.test.ts` (real adapters):
+  - two outlines in one sketch, each extruded; a parameter makes one degenerate (an arc of radius 0 between two lines, as the scoop), the other body keeps its volume and face names, the failed feature is `invalidProfile` with the curves; back again both stand;
+  - the plate with a slot that degenerates partly (lost) and with a circle of no extent (stands);
+  - **the cut tools on a live feature**: the sound outline split at a construction line while the other part is faulty, the body before and after equal and the feature in `pending`; the trim that opens it, `noProfile`.
+- `packages/mcp/test/queries.test.ts` and `tools.test.ts`: `sketchRegions`, `get_sketch` and `get_model` on a partly invalid sketch; the sentence of the conventions.
+- `packages/app/test/app.test.ts`: the panel text and the fills of a partly invalid sketch (a snapshot changes only if an existing step has an invalid sketch; the commit says so).
+- `tools/onshape`: no test; the summary of one converted model is compared with its baseline once and the difference in `regions` of invalid sketches noted in `docs/onshape-import.md`.
+
+## 6. Docs to update
+
+- `docs/architecture/naming.md`, "Profiles and regions": the part, the faulty part, the two rules of a lost region, the part with no extent; "The graph" no longer says "the profile of the whole sketch".
+- `docs/architecture/recompute.md` (`sketch.valid`, `regions`, `invalidCurves` in `FeatureResult`), `docs/architecture/extrude.md` (the table of errors: `invalidProfile` per region), `docs/architecture/sketch.md` (the cut tools: any fault is an invalid sketch; what `pending` then means for a live feature), `docs/architecture/api.md` (`sketchRegions`, `sketchContacts` and its `tight`), `docs/architecture/ai.md` (the sentence of the conventions, `get_sketch`, `get_model`).
+- `docs/ui/sketch.md` (the fills, the error colour, the text), `docs/ui/queries.md`, `docs/ui/errors.md:17` (the cure of `invalidProfile`: "open the sketch and repair the curves shown in the error colour; the other regions of the sketch are not concerned").
+- `docs/onshape-import.md` (the counts of regions of invalid sketches).
+- `docs/decisions.md`: `D7x`, with the limit of the cut tools, the rule of a part with no extent and its accepted consequence.
+- `docs/backlog.md`: remove the row; add "The cut tools on a partly invalid sketch (region following over the regions that stand)".
+
+## 7. Risks and what to verify first
+
+- **Probes run** (temporary tests over the saved bin with the real adapters, deleted): the measurements of section 2, and the table of "The cut tools". The batch of that `trim` also added a `coincident` between the two ends of the degenerate scoop that lie on one place (`sc_1`, `sc_5`), though the trim was in the tab; that is today's behaviour, was not looked into, and is not changed here.
+- **The largest risk is `sketch-cut.ts`**, which is why it is pinned: the implementer runs `packages/engine/test/sketch-cut.test.ts`, `packages/app/test/sketch-cut.test.ts` and `packages/scenarios/test/trim*.test.ts` unchanged first after the change of `buildProfile`, before anything reads `partial`.
+- **Rule 2 by a sample point.** The middle of a curve of a faulty part is tested against sound faces. It is sound when the curve has a shape and touches no sound curve; an arc of a sketch that is not solved is read as the circle of its first end, so its middle may be off the drawn curve. That affects only which region is lost in a conflicting sketch. A test with an unsolved arc records what happens.
+- **Performance**: a valid sketch pays one union over the ends more (to measure on the 200 slots of `profile-broad.test.ts`, 9 ms today); an invalid one pays the graph of its sound parts once a step, where today it returns early.
+- **Review depth**: full (geometry and a heuristic).
+
+## 8. Rejected alternatives
+
+- **`regions` of `Profile` become the standing ones** (no `partial`): the cut tools read `regions` unguarded (`sketch-cut.ts:2492`) and build region patches from them; their behaviour on a broken sketch would change without a design.
+- **A faulty part is left out and the region around it keeps no hole**: a plate would be built without the slot that broke, and its feature would say `ok`.
+- **Any fault inside a region loses it, the part with no extent too**: then a hole switched off by a size of 0 breaks the plate, the very case the row wants to work.
+- **A warning of the sketch for a faulty part with no extent**: a switch meant so would warn for ever, and an invalid profile is no warning of a sketch for any other fault; the sketch result, `get_sketch` and `get_model` name the curve instead.
+- **The polygon check in rounds, each taking the first problem**: the result would depend on the order of the sweep, and a limit of rounds would lose every sound region of a sketch with many slivers.
+- **The partial result computed always**: the cut tools call `profileOf` on invalid sketches several times a batch and would build a graph they never read.
+- **Judging each part by its own run of `profileOf`**: simple, but pairs of different parts would need a second pass and the hole nesting a third; one pass with a set of faulty curves is less code.
+- **A warning on the sketch feature for a partly invalid profile**: an unfinished or open sketch is legitimate and would warn all the time; the features over the lost regions carry the error.
+- **Regions made by crossing curves** (two overlapping circles give three regions): a different feature (the limit of the PoC in `naming.md`), repaired today by `split`.
+
+## Review
+
+Every finding of `docs/gridfinity/reviews/fable-A.md` on M3 is taken into the design; none is rejected. Where the review offered a choice: finding 7 (name the vanishing hole as accepted, or warn) is named as accepted, for the reason in section 8; finding 9 (behind an option, or lazily) is the option of `profileOf`.

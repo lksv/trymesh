@@ -335,6 +335,36 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'fillet');
   });
 
+  it('the offset of an outline (D80)', async () => {
+    const h = await start();
+    // a rectangle from the origin, extruded
+    h.press('toolbar', 'Sketch');
+    h.press('panel', 'XY');
+    h.press('toolbar', 'Rectangle');
+    h.click(at(0, 0));
+    h.click(at(40, 30));
+    h.press('toolbar', 'Finish sketch');
+    h.press('toolbar', 'Extrude');
+    h.press('panel', 'OK');
+    doubleClick(h, 'Sketch 1');
+    h.record('a rectangle from the origin and its extrusion; the sketch opened again');
+
+    h.press('toolbar', 'Offset');
+    h.record('the tool Offset: the distance and the side in the panel, 2 mm outside at first');
+    h.type(h.field('Distance'), '0', true);
+    h.record('a distance that is not positive is not taken');
+    h.type(h.field('Distance'), '3', true);
+    h.field('Inside the outline').click();
+    h.record('3 mm inside');
+    h.click(at(20, 15));
+    h.record('a click on no curve says what the tool wants');
+    h.click(at(20, 0));
+    h.record('a click on the bottom line: the copy inside, held by four distances; the extrusion got the region of the copy and keeps its body');
+    h.click(at(20, 0));
+    h.record('the same outline again is refused: the copy would lie on the first one');
+    await matches(h, 'sketch-offset');
+  });
+
   it('features: extrusions, a sketch on a face, a cut through all, a pattern, a plane, a gear; each form there and back', async () => {
     const h = await start();
     // the base sketch: a rectangle, a circle next to it and a point in the middle of the rectangle

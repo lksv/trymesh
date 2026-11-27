@@ -1,6 +1,6 @@
 # M6: the offset of an outline as a sketch tool
 
-Design of 2026-11-27 for the medium finding M6 of the Gridfinity session (backlog row "More sketch tools", the part "The offset of an outline"); revised the same day after two independent reviews (`docs/gridfinity/reviews/fable-C.md`, `docs/gridfinity/reviews/opus-C.md`) and after D75 landed (commit `2478272`). Decision number: `D7x`. State: designed, not implemented. Line numbers are those of `HEAD` at `d9fa76d`.
+Design of 2026-11-27 for the medium finding M6 of the Gridfinity session (backlog row "More sketch tools", the part "The offset of an outline"); revised the same day after two independent reviews (`docs/gridfinity/reviews/fable-C.md`, `docs/gridfinity/reviews/opus-C.md`) and after D75 landed (commit `2478272`). Decision number: D80. State: implemented as D80 (section "Implementation" at the end). Line numbers are those of `HEAD` at `d9fa76d`.
 
 **Straightforward: yes**, in the variant designed here, with three choices made in the design (no question for the owner):
 
@@ -167,7 +167,7 @@ A file `packages/app/src/sketch-tools/offset.ts` and its line in the table after
 
 - `docs/architecture/sketch.md`, "Sketch tools": a paragraph **Offset** with the table of constraints, the count and the measured limits. `docs/architecture/repository.md`: the row of `sketch-offset.ts`, and the chain builder in the row of `recompute/outline.ts`.
 - `docs/ui/sketch.md`: the tool of the bar and its panel.
-- `docs/decisions.md`: `D7x`, with the three choices at the top of this file, the measurements of section 7 and the known limits (cases 10, 21, 22, 25 and 26, the refusals of two tangent arcs, of a nearly tangent joint, of collinear lines and of a branching outline).
+- `docs/decisions.md`: D80, with the three choices at the top of this file, the measurements of section 7 and the known limits (cases 10, 21, 22, 25 and 26, the refusals of two tangent arcs, of a nearly tangent joint, of collinear lines and of a branching outline).
 - `docs/backlog.md`: the offset leaves the row "More sketch tools" (`:40`), and so does the rectangle from the centre, there and in the note at `:323`. New entries: a dimension of the gap between two round curves (the difference of radii) in place of the gauge; an offset of an explicit list of curves (a loop of an outline with dividers, such as the `outerLoop` of a region) and of an open chain; projected curves in the outline; a joint of two tangent arcs. The line "Deferred: … the offset as geometry inside the sketch" under "Profile offset" (`:150`) becomes done.
 - `docs/requirements.md`: the scenario.
 
@@ -249,3 +249,35 @@ The second review (`docs/gridfinity/reviews/opus-C.md`, M6) had 1 major and 9 mi
 - Major 1 (an invalid profile leaves the features unpatched): the tool is refused while a feature reads regions of the sketch, the simpler of the two fixes the review names.
 - Minor 3 (the gauges at 0): the signed gauge, by the measurement of section 7. The lines keep their limit, since `distanceLineLine` is not signed.
 - Minor 7 (a nearly tangent joint): refused under 5°, by the measurement; above it a known limit.
+
+## Implementation
+
+Implemented on 2026-11-27 as D80, on the branch `gridfinity/medium` after D79 (M3). The chain builder was moved first, in a commit of its own (`chainOfCurves` of `recompute/outline.ts`; the tests of the wall unchanged, its texts word for word, the noun a parameter).
+
+**Measured first.** The tool was built and run on the seven shapes of the table of section 7, both sides, with the real solver, before the other tests were written. The counts of entities and constraints of every row are those of the table, to the constraint. For every row and side: the degrees of freedom of the sketch are those of before, `diagnoseSketch` reports nothing redundant and nothing removable, the result of the solver names none of the tool's constraints, every line of the copy is at the distance from the infinite line of its source and every round curve at the difference of radii, and the ring is on the side asked for, for the distance a parameter at 1, then three or four values between 0.05 or 0.2 and 5 (a slot up to 4.5, an arc with its chord up to 3.5, the concave arc up to 4), and back. The shapes of the implementation are its own (`packages/scenarios/test/sketch-offset.test.ts`): a rectangle 60 × 40 fully constrained, the rounded rectangle and the rectangle with two round corners filleted from it at 6, a slot 20 long and 10 wide, an arc of radius 20 over 240° with its chord, a circle of radius 8, and a rectangle 60 × 40 whose right side is a concave arc of radius 28.28 on a centre 20 outside it.
+
+**The measured limits against the design.**
+
+| Case | The design | Measured |
+|---|---|---|
+| 21, a distance that no longer fits | rounded rectangle inside: a conflict at 6, an invalid profile at 7; rectangle inside: a conflict at 20, inside out with a valid profile at 25; a circle lowered to 0.8 under a copy at 1 folds to 0.2 | the same, each recovered by a value that fits (pinned) |
+| 22, a value of 0 | the gauges come back; a line can come back on the other side (the rectangle, the concave shape) | the same: the circle through 0.05, 5, 0, 3, 0, 1 exact on both sides, with no conflict and nothing redundant at 0; the rectangle and the concave shape outside lost a side through 0 (the rectangle inside and the arc with its chord came back) |
+| 22, a large reduction in one step | the rectangle and the rounded rectangle held all (19 to 0.05, 10 to 0.001, 5 to 0.01); the arc with its chord lost its line from 3 to 0.001 | **different:** the rectangle outside lost two lines from 19 to 0.05, from 19 to 1 and from 5 to 0.01, and held from 19 to 5 and from 10 to 0.001; the rounded rectangle held all; the arc with its chord and the concave shape held from 3 to 0.001 (other sizes than the design's) |
+| 23, a dimension of the source | the copy moves with it | **qualified:** it does for steps of the source up to 5 under a copy at 2; a width of the rectangle from 60 to 70 in one step left its right line on the inside (the same unsigned distance); the rounded rectangle held both |
+| 26, an unheld joint | gaps of 1.9 and 1.2 against 2 | 1.901 and 1.169 |
+| 13, 25, the patch and a copy removed | 24 000 mm³ kept (3 840 without the patch); `invalidProfile` under an offset and a taper without the patch; `noProfile` when the copy is removed | the same |
+| A distance with no solution | the inside copy of the arc with its chord at 4, the outside copy of the concave arc at 5 and 8 | not reached on the shapes of the implementation (a larger arc, a larger concave radius): they solve there |
+
+No scheme was changed by a measurement: the differences are all the unsigned `distanceLineLine` of case 22, which no local change of the scheme removes (a signed gauge for a line would need helpers per side, a rejected alternative). They are pinned in the scenario test, written into the summary of the tool, D80 and `architecture/sketch.md`, and the backlog has the row "A signed distance of two lines".
+
+**What was done differently from the design, and why.**
+
+- **M3 landed first (D79).** As the section "Interaction with M3" says, the check of step 6 reads the faults per part: the batch is applied in memory and the profile after it is computed with the partial result; when the outline stands before the batch (the profile is valid, or no curve of the outline is in `invalidCurves`), a curve of the copy or of the outline in a faulty part after it refuses the tool, naming the curves that form regions which the copy touches, or the tight place of `profileProblem`. Where the outline is in a faulty part already, only the test of the copy against its source runs. A result without `invalidCurves` (made before D79) counts as faulty. Step 1 keeps the design's simpler rule, where the clause is silent on how step 7 would find the region the copy lies in among the regions that stand and those lost: the tool is refused while the profile of the sketch is invalid (any faulty part) and a feature reads regions of it; its text names the curves of the faulty parts. Relaxing it would take the profile over the curves of the sound parts (the regions that stand with the lost ones), which the patch could read.
+- **A construction outline** is not refused for an invalid profile under a feature (the design is silent): its copy forms no region, so nothing is patched and nothing can be lost.
+- **The branch and the open outline** are found by the tool while it collects the curves (it knows the vertex and the curves there), so the chain builder's own texts for them ("meet in one point", "not connected") are not reached for an outline; its texts for a curve with no length and an arc or a circle with no radius are the tool's, with "of the outline".
+- **The texts** are those of the design's table in substance; a copy that crosses another curve reads "The offset of 6 mm to the outside makes the copy touch or cross "ci", which forms regions: the profile of the sketch would be invalid there. Give a smaller distance.", and the self-crossing copy "… makes the copy touch or cross itself (the copies of …)" or "its source (…)".
+- **The gauge** stands at +x of the centre, where `horizontalDistance` from the smaller circle to the larger is the difference of the radii; `ids.helpers` are `[P, Q]` per gauge, the point on the source first.
+- **`ids.ring`** keeps the order of the walk (`curves` or `sources`); the validator of a profile sorts an outer loop, so `{ outerLoop: ids.ring }` names the region as it is.
+- **The distance** is evaluated by `sizeOf` of `sketch-tools.ts` and handed to the module, which reads only the types of `sketch-tools.ts`, so the modules import one way.
+- **The order of the catalog**: `offset` follows `fillet` in `SKETCH_TOOLS`, as on the sketch bar.
+- **The app.** The click and the panel are tested by a case of `packages/app/test/app.test.ts` (snapshot `sketch-offset.txt`), which drives the tool as a user does, in place of `sketch-tools.test.ts`; `sketch-tool-table.test.ts` has the entry. The other snapshots change by the button of the bar only.

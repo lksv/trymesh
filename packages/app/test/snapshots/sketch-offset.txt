@@ -1,0 +1,296 @@
+
+=== 1. a rectangle from the origin and its extrusion; the sketch opened again
+  engine: execute({"type":"batch","commands":[{"type":"addFeature","feature":{"id":"s1","name":"Sketch 1","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}},"index":0}]}) -> ok
+  engine: getState("s1")
+  engine: diagnoseSketch("s1")  (x2)
+  engine: getState("s1")
+  engine: diagnoseSketch("s1")  (x5)
+  engine: getState("s1")
+  engine: diagnoseSketch("s1")  (x2)
+  engine: execute({"type":"batch","commands":[{"type":"addPoint","sketch":"s1","id":"p1","x":40,"y":0},{"type":"addPoint","sketch":"s1","id":"p2","x":40,"y":30},{"type":"addPoint","sketch":"s1","id":"p3","x":0,"y":30},{"type":"addCurve","sketch":"s1","id":"c1","curve":{"type":"line","a":"origin","b":"p1"}},{"type":"addConstraint","sketch":"s1","id":"k1","constraint":{"type":"horizontal","line":"c1"}},{"type":"addCurve","sketch":"s1","id":"c2","curve":{"type":"line","a":"p1","b":"p2"}},{"type":"addConstraint","sketch":"s1","id":"k2","constraint":{"type":"vertical","line":"c2"}},{"type":"addCurve","sketch":"s1","id":"c3","curve":{"type":"line","a":"p2","b":"p3"}},{"type":"addConstraint","sketch":"s1","id":"k3","constraint":{"type":"horizontal","line":"c3"}},{"type":"addCurve","sketch":"s1","id":"c4","curve":{"type":"line","a":"p3","b":"origin"}},{"type":"addConstraint","sketch":"s1","id":"k4","constraint":{"type":"vertical","line":"c4"}}]}) -> ok
+  engine: diagnoseSketch("s1")
+  engine: getState("s1")  (x2)
+  engine: preview({"type":"addFeature","feature":{"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"operation":"new"},"index":1}, "e1") -> ok
+  engine: getState("s1")  (x6)
+  engine: execute({"type":"addFeature","feature":{"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"operation":"new"},"index":1}) -> ok
+  engine: getState("s1")
+  engine: diagnoseSketch("s1")  (x2)
+  features: s1, e1
+  feature s1:
+      {"id":"s1","name":"Sketch 1","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
+      point p1: {"x":40,"y":0}
+      point p2: {"x":40,"y":30}
+      point p3: {"x":0,"y":30}
+      curve c1: {"type":"line","a":"origin","b":"p1"}
+      curve c2: {"type":"line","a":"p1","b":"p2"}
+      curve c3: {"type":"line","a":"p2","b":"p3"}
+      curve c4: {"type":"line","a":"p3","b":"origin"}
+      constraint k1: {"type":"horizontal","line":"c1"}
+      constraint k2: {"type":"vertical","line":"c2"}
+      constraint k3: {"type":"horizontal","line":"c3"}
+      constraint k4: {"type":"vertical","line":"c4"}
+  feature e1:
+      {"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}
+  document: {"parameters":[],"checks":[],"settings":{"chordTolerance":0.01},"schemaVersion":10}
+  toolbar:
+      div.group
+        button title="Empty document": "New"
+        button: "Open"
+        button: "Save"
+        button: "Export STL"
+        input type=file hidden
+      div.group
+        button title="Connect to the MCP server (packages/mcp): the AI then reads and changes the document open in the app": "AI"
+      div.group
+        button title="Ctrl+Z": "↶ Undo"
+        button disabled title="Ctrl+Shift+Z": "↷ Redo"
+      div.group
+        button.active title="Click a point or a curve (Shift adds). A point can be dragged.": "Select"
+        button title="Click the place of the point.": "Point"
+        button title="Click the ends of the lines; Esc or joining an existing point ends the chain.": "Line"
+        button title="Click two opposite corners.": "Rectangle"
+        button title="Click the centre and then a vertex; the number of sides is set in the panel.": "Polygon"
+        button title="Click the centre and then a point of the rim.": "Circle"
+        button title="Click the centre, the start and the end (counterclockwise).": "Arc"
+        button title="Click the control points; Enter ends the spline, a click on the first point closes it, Esc drops it. Start at the end of a line and click on its extension to run on smoothly from it.": "Spline"
+        button title="Click the point where two lines meet; the radius is set in the panel.": "Fillet"
+        button title="Click a curve of a closed outline; the distance and the side are set in the panel.": "Offset"
+        button title="Click the piece of a curve to remove.": "Trim"
+        button title="Click a line or an arc near the end to extend.": "Extend"
+        button title="Click a curve to cut it where other curves cross it.": "Split"
+        button title="Select the curves and points to copy, then click the line to mirror them about.": "Mirror"
+        button title="Select the curves and points to copy, then click the line to repeat them along.": "Linear pattern"
+        button title="Select the curves and points to copy, then click the point to turn them about.": "Circular pattern"
+        button title="Click an edge of a body (a line or a circle).": "Project"
+        button title="Click a point or a curve of an earlier sketch (dashed) to project it; the options are in the panel.": "From sketch"
+      div.group
+        button title="The drawing tools create construction (helper) curves": "Construction"
+      div.group
+        button.primary: "Finish sketch"
+      div.group
+        button: "Fit all"
+        button disabled title="Save a picture of the model as PNG: the bodies that are shown, from the camera of the view and cut as the view is; without the selection, sketches, planes and dimensions": "Save picture"
+        button.active title="Show or hide the planes XY, XZ, YZ": "Base planes"
+  timeline:
+      h2: "Timeline"
+      div.row.ok.selected.editing
+        span.dot: "●"
+        span.name: "Sketch 1"
+        button.icon disabled title="Hide or show": "👁"
+        button.icon disabled title="Move earlier": "↑"
+        button.icon disabled title="Move later": "↓"
+        button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+      div.row.ok
+        span.dot: "●"
+        span.name: "Extrude 1"
+        button.icon disabled title="Hide or show": "👁"
+        button.icon disabled title="Move earlier": "↑"
+        button.icon disabled title="Move later": "↓"
+        button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
+  panel:
+      h2: "Sketch: Sketch 1"
+      div#sketch-status
+        p.badge.open: "Degrees of freedom: 2"
+        p.hint: "Closed regions: 1"
+      p.hint: "Free (blue in the view): points p1, p2, p3. Fixing the position of the point p2 fully constrains the sketch: for example by two dimensions from the origin."
+      div.buttons
+        button title="Selects the free points and the circles with a free radius": "Select free"
+      div.buttons
+        button title="Read a DXF or SVG file into this sketch as an outline of fixed curves": "Import an outline…"
+        input#outline-file type=file hidden
+      h2: "Selection (0)"
+      div.buttons
+        button disabled title="Two points lie at the same place.": "Coincident"
+        button disabled title="A point lies on a line (also on its extension), a circle or an arc.": "Point on curve"
+        button disabled title="A line is parallel to the X axis of the sketch.": "Horizontal"
+        button disabled title="A line is parallel to the Y axis of the sketch.": "Vertical"
+        button disabled title="Two points have the same Y coordinate: they lie on one line parallel to the X axis of the sketch.": "Horizontal points"
+        button disabled title="Two points have the same X coordinate: they lie on one line parallel to the Y axis of the sketch.": "Vertical points"
+        button disabled title="Two lines are parallel.": "Parallel"
+        button disabled title="Two lines are perpendicular to each other.": "Perpendicular"
+        button disabled title="Two lines have the same length.": "Equal length"
+        button disabled title="A line touches a circle or an arc, or two circles or arcs touch.": "Tangent"
+        button disabled title="Points a, b are symmetric about the infinite line on which the line `line` lies (the axis of symmetry).": "Symmetric"
+        button disabled title="A point lies exactly halfway along a line.": "Midpoint"
+        button disabled title="A point lies exactly halfway between points a and b, which need no line between them.": "Midpoint of two points"
+        button disabled title="Two circles or arcs have the same radius.": "Equal radius"
+        button disabled title="An own point of the sketch lies at the coordinates x, y of the sketch.": "Fixed point"
+      div.buttons
+        button disabled title="Two points or a line: distance; a point and a line: distance; two lines: angle; a circle: diameter; an arc: radius": "Dimension"
+        button disabled title="Horizontal distance of two points or of the ends of a line": "Dimension ↔"
+        button disabled title="Vertical distance of two points or of the ends of a line": "Dimension ↕"
+      div.buttons
+        button disabled: "Construction"
+        button disabled title="Delete": "Delete"
+      h2: "Constraints and dimensions (4)"
+      div.constraint.clickable title="A click shows whether the constraint follows from others"
+        span.name
+          "Horizontal"
+          small: "c1"
+        button.icon title="Delete the constraint": "✕"
+      div.constraint.clickable title="A click shows whether the constraint follows from others"
+        span.name
+          "Vertical"
+          small: "c2"
+        button.icon title="Delete the constraint": "✕"
+      div.constraint.clickable title="A click shows whether the constraint follows from others"
+        span.name
+          "Horizontal"
+          small: "c3"
+        button.icon title="Delete the constraint": "✕"
+      div.constraint.clickable title="A click shows whether the constraint follows from others"
+        span.name
+          "Vertical"
+          small: "c4"
+        button.icon title="Delete the constraint": "✕"
+  status: Click a point or a curve (Shift adds). A point can be dragged.
+  view: 15 scene(s) set
+  scene:
+      bodies: (none)
+      line #8b9bb4 width 1: 24 numbers, sum 367.5
+      line #8b9bb4 width 1: 24 numbers, sum 245
+      line #8b9bb4 width 1: 24 numbers, sum 122.5
+      line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
+      axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
+      axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
+      points #1d4ed8 size 7: 9 numbers, sum 380
+      points #a21caf size 7: 3 numbers, sum 0
+      fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
+      fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
+      fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5
+      fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
+  view: fit [-20, -20, -20] .. [20, 20, 20]
+  view: lookAt origin [0, 0, 0] normal [0, 0, 1]
+  view: fit [-20, -20, -20] .. [20, 20, 20]
+  view: mark at [0, 0, 0]
+  view: mark at [40, 30, 0]
+  view: lookAt origin [0, 0, 0] normal [0, 0, 1]
+  view: fit [0, 0, 0] .. [40, 30, 0]
+
+=== 2. the tool Offset: the distance and the side in the panel, 2 mm outside at first
+  engine: getState("s1")
+  engine: diagnoseSketch("s1")  (x2)
+  toolbar:
+    +   button title="Click a point or a curve (Shift adds). A point can be dragged.": "Select"
+    -   button.active title="Click a point or a curve (Shift adds). A point can be dragged.": "Select"
+    +   button.active title="Click a curve of a closed outline; the distance and the side are set in the panel.": "Offset"
+    -   button title="Click a curve of a closed outline; the distance and the side are set in the panel.": "Offset"
+  panel:
+    + h2: "Offset"
+    + label
+    +   "Distance"
+    +   input.value value="2" title="mm, or an expression"
+    + label.check
+    +   input type=radio value="on"
+    +   "Outside the outline"
+    + label.check
+    +   input type=radio value="on"
+    +   "Inside the outline"
+    + p.hint: "Click a curve of a closed outline. The whole outline is copied at the distance, held by constraints, so the copy follows the outline and the distance; the ring between them is a region of its own. A parameter as the distance changes every dimension of the copy at once. The features that use the region the copy lies in get the region of the copy, so their bodies stay as they were."
+  status: Click a curve of a closed outline; the distance and the side are set in the panel.
+  view: 1 scene(s) set
+
+=== 3. a distance that is not positive is not taken
+  engine: diagnoseSketch("s1")
+  view: 0 scene(s) set
+
+=== 4. 3 mm inside
+  engine: diagnoseSketch("s1")  (x2)
+  panel:
+    +   input.value value="3" title="mm, or an expression"
+    -   input.value value="2" title="mm, or an expression"
+  view: 0 scene(s) set
+
+=== 5. a click on no curve says what the tool wants
+  engine: diagnoseSketch("s1")
+  status: Click a curve of a closed outline.  [error]
+  view: 1 scene(s) set
+  view: mark at [20, 15, 0]
+
+=== 6. a click on the bottom line: the copy inside, held by four distances; the extrusion got the region of the copy and keeps its body
+  engine: diagnoseSketch("s1")
+  engine: getState("s1")
+  engine: diagnoseSketch("s1")  (x2)
+  engine: execute({"type":"batch","commands":[{"type":"addPoint","sketch":"s1","id":"p4","x":3,"y":3},{"type":"addPoint","sketch":"s1","id":"p5","x":37,"y":3},{"type":"addPoint","sketch":"s1","id":"p6","x":37,"y":27},{"type":"addPoint","sketch":"s1","id":"p7","x":3,"y":27},{"type":"addCurve","sketch":"s1","id":"c5","curve":{"type":"line","a":"p4","b":"p5"}},{"type":"addCurve","sketch":"s1","id":"c6","curve":{"type":"line","a":"p5","b":"p6"}},{"type":"addCurve","sketch":"s1","id":"c7","curve":{"type":"line","a":"p6","b":"p7"}},{"type":"addCurve","sketch":"s1","id":"c8","curve":{"type":"line","a":"p7","b":"p4"}},{"type":"addConstraint","sketch":"s1","id":"k5","constraint":{"type":"distanceLineLine","a":"c5","b":"c1","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k6","constraint":{"type":"distanceLineLine","a":"c6","b":"c2","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k7","constraint":{"type":"distanceLineLine","a":"c7","b":"c3","value":3,"driving":true}},{"type":"addConstraint","sketch":"s1","id":"k8","constraint":{"type":"distanceLineLine","a":"c8","b":"c4","value":3,"driving":true}},{"type":"updateFeature","id":"e1","patch":{"profile":{"regions":[{"outerLoop":["c1","c2","c3","c4"]},{"outerLoop":["c5","c6","c7","c8"]}]}}}]}) -> ok
+  feature s1:
+    + point p4: {"x":3,"y":3}
+    + point p5: {"x":37,"y":3}
+    + point p6: {"x":37,"y":27}
+    + point p7: {"x":3,"y":27}
+    + curve c5: {"type":"line","a":"p4","b":"p5"}
+    + curve c6: {"type":"line","a":"p5","b":"p6"}
+    + curve c7: {"type":"line","a":"p6","b":"p7"}
+    + curve c8: {"type":"line","a":"p7","b":"p4"}
+    + constraint k5: {"type":"distanceLineLine","a":"c5","b":"c1","value":3,"driving":true}
+    + constraint k6: {"type":"distanceLineLine","a":"c6","b":"c2","value":3,"driving":true}
+    + constraint k7: {"type":"distanceLineLine","a":"c7","b":"c3","value":3,"driving":true}
+    + constraint k8: {"type":"distanceLineLine","a":"c8","b":"c4","value":3,"driving":true}
+  feature e1:
+    + {"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]},{"outerLoop":["c5","c6","c7","c8"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}
+    - {"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"extent":{"type":"distance","start":0,"distance":10},"operation":"new"}
+  panel:
+    +   p.hint: "Closed regions: 2"
+    + p.hint: "Free (blue in the view): points p1, p2, p3, p5, p6, p7. Fixing the position of any of the points p2, p6 fully constrains the sketch: for example by two dimensions from the origin."
+    -   p.hint: "Closed regions: 1"
+    - p.hint: "Free (blue in the view): points p1, p2, p3. Fixing the position of the point p2 fully constrains the sketch: for example by two dimensions from the origin."
+    + h2: "Constraints and dimensions (8)"
+    - h2: "Constraints and dimensions (4)"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Line to line distance"
+    +     small: "c5, c1"
+    +   input.value value="3" title="mm, or an expression"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Line to line distance"
+    +     small: "c6, c2"
+    +   input.value value="3" title="mm, or an expression"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Line to line distance"
+    +     small: "c7, c3"
+    +   input.value value="3" title="mm, or an expression"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+    + div.constraint.clickable title="A click shows whether the constraint follows from others"
+    +   span.name
+    +     "Line to line distance"
+    +     small: "c8, c4"
+    +   input.value value="3" title="mm, or an expression"
+    +   label.check title="A driving dimension drives the geometry, a reference one only measures it"
+    +     input type=checkbox checked
+    +     "driving"
+    +   button.icon title="Delete the constraint": "✕"
+  status: Outline copied: 4 curves at the distance inside; the region of the copy was added to Extrude 1.
+  view: 2 scene(s) set
+  scene:
+    + line #1d4ed8 width 2 onTop: 48 numbers, sum 2639
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
+    + points #1c2430 size 7: 3 numbers, sum 9
+    + points #1d4ed8 size 7: 18 numbers, sum 1001
+    - points #1d4ed8 size 7: 9 numbers, sum 380
+    + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530 | 8 numbers, sum 527
+    + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 527
+    + label "3" driving at [20, 1.5, 0]
+    + label "3" driving at [38.5, 15, 0]
+    + label "3" driving at [20, 28.5, 0]
+    + label "3" driving at [1.5, 15, 0]
+    - fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
+  view: mark at [20, 0, 0]
+
+=== 7. the same outline again is refused: the copy would lie on the first one
+  engine: diagnoseSketch("s1")
+  status: Offset: The offset of 3 mm to the inside makes the copy touch or cross "c5", "c6", "c7", "c8", which form regions: the profile of the sketch would be invalid there. Give a smaller distance.  [error]
+  view: 1 scene(s) set
+  scene:
+    + points #16a34a size 12: 3 numbers, sum 20

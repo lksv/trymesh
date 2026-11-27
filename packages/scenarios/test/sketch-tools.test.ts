@@ -37,7 +37,7 @@ const steps = (engine: Engine, made: Made): number[] => {
 
 describe('the catalog of sketch tools', () => {
   it('lists every tool with its inputs and what it returns', () => {
-    expect(Object.keys(SKETCH_TOOLS)).toEqual(['rectangle', 'polygon', 'fillet', 'trim', 'extend', 'split', 'projectSketch']);
+    expect(Object.keys(SKETCH_TOOLS)).toEqual(['rectangle', 'polygon', 'fillet', 'offset', 'trim', 'extend', 'split', 'projectSketch']);
     // D69: a sketch, its entities, a role; the lists, those left out one per reason
     expect(SKETCH_TOOLS.projectSketch.inputs).toEqual({ sketch: { kind: 'sketch' }, entities: { kind: 'entities', of: 'sketch', optional: true }, as: { kind: 'option', options: ['source', 'reference', 'regions', 'own'], optional: true } });
     expect(Object.keys(SKETCH_TOOLS.projectSketch.ids)).toEqual(['entries', 'sources', 'skipped', 'doubled', 'splines', 'taken', 'curves', 'points', 'helpers', 'constraints', 'patched']);

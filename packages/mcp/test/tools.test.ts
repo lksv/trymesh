@@ -225,6 +225,8 @@ describe('sketch tools', () => {
       execute(engine, sketch('s'));
       // the fillet needs a corner: its example names the corner the example of the rectangle leaves
       if (entry.tool === 'fillet') ok(engine, 'sketch_tool', { sketch: 's', tool: 'rectangle', input: catalog[0].example });
+      // the offset (D80) copies the outline of the rectangle of the example, by its first line
+      if (entry.tool === 'offset') ok(engine, 'sketch_tool', { sketch: 's', tool: 'rectangle', input: catalog[0].example });
       // trim, extend and split (D65) need a rectangle and a line across its right side
       if (entry.tool === 'trim' || entry.tool === 'extend' || entry.tool === 'split') {
         ok(engine, 'sketch_tool', { sketch: 's', tool: 'rectangle', input: catalog[0].example });
@@ -249,6 +251,8 @@ describe('sketch tools', () => {
       else expect(made.sketches, entry.tool).toMatchObject([{ id: 's', solved: true }]);
       // the cuts leave a valid profile (trim and extend with `repair: 'on'`): one region, two after the extend
       if (entry.tool === 'trim' || entry.tool === 'extend' || entry.tool === 'split') expect(made.sketches, entry.tool).toMatchObject([{ profileValid: true, regions: entry.tool === 'extend' ? 2 : 1 }]);
+      // the copy of the offset is held with no freedom of its own: the ring and the inside are two regions
+      if (entry.tool === 'offset') expect(made.sketches, entry.tool).toMatchObject([{ profileValid: true, regions: 2, degreesOfFreedom: 0 }]);
       // the IDs the description promises are the IDs the tool returns (a list that only an input makes, only with that input)
       const madeBy: Record<string, Record<string, string>> = { polygon: { size: 'size' }, rectangle: { center: 'center', diagonal: 'center', width: 'width', height: 'height' }, fillet: { corners: 'corners' } };
       const only = (name: string): boolean => !(name in (madeBy[entry.tool] ?? {})) || madeBy[entry.tool][name] in entry.example;
@@ -278,6 +282,11 @@ describe('sketch tools', () => {
       { name: 'repair', description: 'one of "on", "off"', required: false },
     ]);
     expect(text).toContain('A tool may also change what is drawn: the fillet re-points two lines (setCurvePoint)');
+    // D80: the index names the offset, and so do the texts of the profile offset and of the wall
+    expect(apiIndex()).toContain('The tools of sketch_tool that draw (rectangle, polygon, fillet, offset, projectSketch)');
+    expect(text).toContain('the offset draws a copy of a closed outline held at a distance from it and adds the region of the copy to every feature that reads the region the copy lies in');
+    expect(text).toContain('To hold an outline and its offset as two loops of one sketch, with the ring between them as a region of its own (a wall to extrude, a groove to cut, a lip), use the sketch tool `offset` instead of this field');
+    expect(text).toContain('is drawn with the sketch tool `offset` and extruded as the region `{ outerLoop: ids.ring }`');
     const tool = tools().find((candidate) => candidate.name === 'sketch_tool')!;
     expect((tool.inputSchema as any).properties.tool.enum).toEqual(Object.keys(SKETCH_TOOLS));
   });
@@ -402,7 +411,7 @@ describe('sketch tools', () => {
       expect(error({ sketch: 's', tool: 'polygon', input: { center: { at: [x, y] }, vertex: { at: [x * (1 - 1e-9), y * (1 - 1e-9)] }, sides: 6, size: 10 } }), `${x} ${y}`).toMatch(/reaches out of the range/);
     }
     expect(error({ sketch: 's', input: hexagon })).toMatch(/argument "tool"/);
-    expect(error({ sketch: 's', tool: 'star', input: hexagon })).toBe('star: unknown sketch tool "star"; the tools are rectangle, polygon, fillet, trim, extend, split, projectSketch');
+    expect(error({ sketch: 's', tool: 'star', input: hexagon })).toBe('star: unknown sketch tool "star"; the tools are rectangle, polygon, fillet, offset, trim, extend, split, projectSketch');
     expect(error({ sketch: 's', tool: 'toString', input: hexagon })).toMatch(/unknown sketch tool "toString"/);
     expect(error({ sketch: 's', tool: 'polygon' })).toMatch(/argument "input": an object/);
     expect(error({ sketch: 's', tool: 'polygon', input: [hexagon] })).toMatch(/argument "input"/);

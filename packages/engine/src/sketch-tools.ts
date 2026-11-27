@@ -12,6 +12,7 @@ import { namedBySections } from './sections/index';
 import { toolBase } from './references/world';
 import { type SolvedCurves, lineExtent, pointJoins, solvedCurves } from './sketch';
 import { CUT_IDS, type CurveChanges, type ExtendInput, type SplitInput, type TrimInput, copiesByNames, copyAsSnap, copyInTool, copyParts, cutTool, SPLINE_NOT_CUT, entryCommands, entryPatches, namedOutside, profileSourceOf, readersOf } from './sketch-cut';
+import { NEARLY_TANGENT, OFFSET_IDS, type OffsetInput, offsetTool } from './sketch-offset';
 import { PROJECT_SKETCH_IDS, type ProjectSketchInput, projectSketch } from './sketch-project';
 import type { Command, Constraint, Curve, CurvePointName, Document, Expr, FeaturePatch, FeatureResult, Id, ParameterResult, Point2, RegionRef, SketchFeature, SketchPattern, SketchResult, Vec2 } from './types';
 import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, ORIGIN, cross2, dist2, dot2, has, sub2, unreachable } from './util';
@@ -59,6 +60,9 @@ export interface SketchToolInputs {
   // `corner`: the point where two lines meet; `radius`: a number or an expression (D52). `corners`
   // instead of `corner`: several corners with one radius in one batch, each after the one before (D73).
   fillet: { corner?: Id; corners?: Id[]; radius: number | Expr };
+  // D80: a copy of the closed outline `curve` belongs to, held at `distance` from it; `side`
+  // `outside` (the default) or `inside`, of the loop itself.
+  offset: OffsetInput;
   // D65: the piece of `curve` nearest to `at` goes; `with` selects which contacts bound it.
   trim: TrimInput;
   // D65: the end `end` of a line or an arc moves to the first curve its extension meets.
@@ -169,6 +173,17 @@ export const SKETCH_TOOLS: Record<SketchToolName, SketchToolSpec> = {
       shortened: 'features that read a line of the two by itself: extrusions and revolves whose wall runs along one of them, sketches that project an edge of a side face of either or either line itself (empty when there are none)',
       entries: 'the entries of mirrors and patterns of the sketch the arc joined (updateExternal of the input form, expressions kept): an entry that lists both lines, or of two entries with the same transform that list one line each the first in the order of the entries; their copies get the copy of the arc, and every stored region that holds the copies of both lines with one copy number the copy of the arc (empty when there are none)',
     },
+  },
+  offset: {
+    title: 'Offset',
+    summary:
+      'A copy of a closed outline held at a distance from it by constraints (D80). `curve` is any curve of the outline: the tool takes the whole closed outline of own lines, arcs and circles it belongs to (the curves with its construction flag joined to it end to end), and the copy follows every later change of the outline and of the distance. `side`: `outside` (the default) puts the copy around the outline, `inside` within it; it is meant of the loop itself, whether it bounds material or a hole. `distance` above 0, a number or an expression; give an expression over a parameter (`distance: "wall"`) to have one place to change it. What holds the copy, with no freedom of its own and no constraint too many: every vertex is a new point, a line of the copy runs in the direction of its source, an arc and a circle of the copy share the centre point of their source. A run is a stretch of curves joined tangent, from a sharp joint to the next; the first line of every run gets a distanceLineLine with its source (the dimension), the other lines a parallel (in an outline with no sharp joint not the last one), every tangent joint a tangent. So a rounded rectangle or a slot gets one dimension, a rectangle or a polygon one per side, all with the value given (`ids.distances`). A circle and an arc between two sharp joints get a gauge instead: a point on the source and a point on the copy (pointOnCurve; on an arc it may lie on the rest of its circle), both level with the centre (horizontalPoints), and a horizontalDistance from the one on the smaller circle to the other, with the value given (`ids.helpers`, the dimension in `ids.distances`). The region between the outline and its copy is `{ outerLoop: ids.ring }`, a region like any other (a wall to extrude, a groove to cut, a lip). Every feature that reads the region the copy lies in gets the region of the copy added in the same batch (`ids.patched`), so its body stays as it was: an inside copy would otherwise turn a plate into a frame. A copy of a construction outline is construction too, and forms no region. Remove a copy together with its region in the features of `ids.patched` (updateFeature, in one batch), or by undo: otherwise they lose their profile. `ids.unheld`: vertices where the source is tangent as drawn but no tangent constraint names its two curves. The copy is held tangent there; when the source stops being tangent the copy stays tangent and is no longer at the distance, with no message. Add a tangent to the source for each, unless the joint is held tangent otherwise (such a joint is listed too): diagnoseSketch then reports the added tangent redundant, and it should be removed again. Nothing keeps the copy an offset beyond its constraints. A distance that no longer fits (an inside copy wider than the outline, a radius used up) is a conflict of the sketch or an invalid profile, and an inside copy of a plain rectangle can turn inside out with a valid profile and no message: look at the sketch after a large change. A distanceLineLine is not signed, so a value of 0, a large reduction of the distance in one step (19 to 1 on a rectangle), or a line of the source moved past its copy in one step (by 10 under a copy at 2), can put a line of the copy on the other side of its source (an invalid profile); a larger value afterwards does not bring it back, undo does: change the distance, and the outline, in steps not much larger than the distance. An outline whose lines are joined by tangent arcs (a rounded rectangle) has one distance and held every step tried. The gauges are signed and come back. A corner of the source filleted later is not rounded in the copy; a fillet or a trim of the copy leaves its dimensions alone. Refused: an open outline (projected curves and copies are no part of it: draw an own outline over them, projectSketch with `as: "own"`), an outline that branches (dividers: draw the loop in a sketch of its own), a spline in it, an outline that crosses or touches itself, two lines in one straight line joined at a point, two arcs that meet tangent, a sharp joint with an arc at less than ' + String(Math.round((NEARLY_TANGENT * 180) / Math.PI)) + '° (make it tangent, or sharper), a curve with no length or an arc with no radius, a distance the outline cannot take (an arc it uses up, neighbours that no longer meet, a curve with no length left), a copy that would touch or cross itself, its source or another curve that forms regions, a copy beyond ±1e9, a sketch in conflict, and a sketch whose profile is invalid while a feature reads its regions (repair it first; the query sketchContacts says where).',
+    inputs: {
+      curve: { kind: 'curve' },
+      distance: { kind: 'number', spec: { title: 'Distance', unit: 'mm', min: { value: 0, open: true } }, expression: true },
+      side: { kind: 'option', options: ['outside', 'inside'], optional: true },
+    },
+    ids: OFFSET_IDS,
   },
   trim: {
   title: 'Trim',
@@ -838,6 +853,10 @@ export function sketchTool<K extends SketchToolName>(tool: K, context: SketchToo
     rectangle,
     polygon,
     fillet,
+    offset: (call, given, ids) => {
+      const distance = sizeOf(call, 'distance', given.distance, SKETCH_TOOLS.offset.inputs.distance) as number | { problem: string };
+      return typeof distance === 'object' ? failed(distance.problem) : offsetTool(call, given, distance, ids);
+    },
     trim: (call, given, ids) => cutTool(call, { tool: 'trim', ...given }, ids),
     extend: (call, given, ids) => cutTool(call, { tool: 'extend', ...given }, ids),
     split: (call, given, ids) => cutTool(call, { tool: 'split', ...given }, ids),

@@ -51,7 +51,7 @@ export const MESSAGE: Record<IssueCode, string> = {
 // (a hole, a tapered cut, an offset outline), and a face of one leaves the rim at a slope; the
 // crescents between the polygons are below the resolution of the adapter. Joining first and cutting
 // the rim through both afterwards avoids it. The kernel's text stays in front.
-export const FLUSH_RIM_ADVICE = '; if the two meet flush at a round edge that separate features made, join first and cut that edge through both afterwards';
+export const FLUSH_RIM_ADVICE = '; if the bodies meet flush at a round edge that separate features made, join first and cut that edge through both afterwards';
 
 export const issue = (code: IssueCode, refs?: unknown[], detail?: string): Issue => ({ code, message: detail ? `${MESSAGE[code]} (${detail})` : MESSAGE[code], ...(refs ? { refs } : {}) });
 

@@ -188,9 +188,10 @@ export function bodyPieces(solid: Solid): { solid: Solid; volume: number }[] {
 // nothing, with no call of the kernel; else the verified intersection of the kernel (the absolute
 // value of its volume); and only when that throws, the intersection as computed (D50), the volume
 // of its pieces, which may hold more than they share and so may only clear. `undefined` when both
-// calls throw: the caller then reports nothing.
-export function sharesWith(kernel: SolidKernel, a: Solid, b: Solid): number | undefined {
-  if (boxesApart(boxOfTriangles(a), boxOfTriangles(b))) return 0;
+// calls throw: the caller then reports nothing. `boxOfA`: the box of `a` when the caller has it
+// (one body against many pieces).
+export function sharesWith(kernel: SolidKernel, a: Solid, b: Solid, boxOfA: BodyResult['bounds'] = boxOfTriangles(a)): number | undefined {
+  if (boxesApart(boxOfA, boxOfTriangles(b))) return 0;
   try {
     return Math.abs(volumeOf(kernel.boolean('intersection', a, b)));
   } catch {

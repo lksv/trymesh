@@ -41,16 +41,21 @@ function newEngine(chordTolerance: number): Engine {
   return engine;
 }
 // The pins `N` and the post `T` stand in a hole, some of them apart from the body on purpose (a piece
-// of the body of their own in the way of a run-out); each test says which with `expectApart`. Every
-// other feature is `ok`.
+// of the body of their own in the way of a run-out); each test says which with `expectApart`. Here
+// they are `ok` or warn exactly `notJoined` with the body in refs; every other feature is `ok`.
 const APART = ['N', 'T'];
+const NOT_JOINED = JSON.stringify(['warning', [['notJoined', ['E']]]]);
 function run(engine: Engine, ...commands: Command[]): Engine {
   for (const command of commands) {
     const result = engine.execute(command);
     if (!result.ok) throw new Error(result.error.message);
   }
   const state = engine.getState();
-  for (const f of state.document.features) if (!APART.includes(f.id) && state.evaluation.features[f.id].status !== 'ok') throw new Error(`${f.id}: ${state.evaluation.features[f.id].error?.message}`);
+  for (const f of state.document.features) {
+    const result = state.evaluation.features[f.id];
+    const apart = APART.includes(f.id) && JSON.stringify([result.status, result.warnings.map((warning) => [warning.code, warning.refs])]) === NOT_JOINED;
+    if (result.status !== 'ok' && !apart) throw new Error(`${f.id}: ${result.error?.message ?? JSON.stringify(result.warnings.map((warning) => warning.code))}`);
+  }
   return engine;
 }
 // A pin or post apart from the body warns `notJoined` with the body in refs (D78), and that is its

@@ -3,10 +3,11 @@
 // intersection, the intersection as computed only when that threw, the floor of the volume and the
 // faces of the body before. The real adapter is asked in packages/scenarios/test/not-joined.test.ts.
 import { describe, expect, it } from 'vitest';
+import { looseTools } from '../src/features/combine';
 import { sharesWith } from '../src/interference';
 import { LOOSE_KERNEL_CHECKS, loosePieces, notJoined } from '../src/recompute/services';
 import { volumeOf } from '../src/solid';
-import type { Solid, SolidKernel, Vec3 } from '../src/types';
+import type { CombineFeature, Solid, SolidKernel, Vec3 } from '../src/types';
 
 // A box as a closed mesh, outward; its six sides are numbered from `first`.
 function cuboid(min: Vec3, max: Vec3, first: number): Solid {
@@ -116,9 +117,9 @@ describe('the loose pieces of a body (D78)', () => {
 
   it('a crumb of new faces under the floor beside a sound body is not a piece: nothing is asked', () => {
     const { kernel, calls } = stub(EMPTY, EMPTY);
-    const crumb = cuboid([2, 2, 2], [2.001, 2.001, 2.001], 10);
+    const crumb = cuboid([20, 0, 0], [20.001, 0.001, 0.001], 10);
     expect(Math.abs(volumeOf(crumb))).toBeLessThan(1e-6);
-    expect(looseOf(kernel, plate, together(cuboid([0, 0, 0], [10, 10, 10], 0), cuboid([20, 0, 0], [20.001, 0.001, 0.001], 10)), old)).toEqual([]);
+    expect(looseOf(kernel, plate, together(plate, crumb), old)).toEqual([]);
     expect(calls).toEqual({ boolean: 0, asComputed: 0 });
   });
 
@@ -152,7 +153,7 @@ describe('the bound of the calls of the kernel (D78)', () => {
     expect(calls).toEqual({ boolean: 30, asComputed: 0 });
     expect(judged.pieces).toHaveLength(30);
     expect(judged.unmeasured).toBe(10);
-    expect(notJoined(['L'], judged.pieces, judged.unmeasured).message).toMatch(/\(at least 30 pieces of 144 mm³ together, the largest around \(.*\); 10 more pieces were not measured \(the kernel is asked about at most 30 per body\)\)$/);
+    expect(notJoined(['L'], judged.pieces, judged.unmeasured).message).toMatch(/\(at least 30 pieces of 144 mm³ together, the largest around \(.*\); 10 more pieces were not measured \(the kernel is asked about at most 30 per body, or refused\)\)$/);
   });
 
   it('pieces the boxes clear do not count towards the bound', () => {
@@ -164,11 +165,46 @@ describe('the bound of the calls of the kernel (D78)', () => {
     expect(judged.pieces).toHaveLength(70);
   });
 
-  it('a piece whose call was refused twice still counts towards the bound', () => {
+  it('a piece whose calls were both refused counts towards the bound and among those not measured', () => {
     const { kernel, calls } = stub(undefined, undefined);
     const judged = loosePieces(kernel, lShape, together(lShape, ...row), lOld);
     expect(calls).toEqual({ boolean: 30, asComputed: 30 });
-    expect(judged).toEqual({ pieces: [], unmeasured: 10 });
+    expect(judged).toEqual({ pieces: [], unmeasured: 40 });
+  });
+
+  it('one loose piece and others refused: the numbers add up, and one piece is not "together"', () => {
+    // the first call answers that nothing is shared, every later one is refused twice
+    let first = true;
+    const kernel: SolidKernel = {
+      boolean: () => {
+        if (!first) throw new Error('the kernel refused');
+        first = false;
+        return EMPTY;
+      },
+      intersectionAsComputed: () => {
+        throw new Error('the kernel refused again');
+      },
+      triangulate: () => new Uint32Array(),
+    };
+    const judged = loosePieces(kernel, lShape, together(lShape, ...row.slice(0, 5)), lOld);
+    expect([judged.pieces.length, judged.unmeasured]).toEqual([1, 4]);
+    expect(notJoined(['L'], judged.pieces, judged.unmeasured).message).toMatch(/\(at least 1 piece of 4\.8 mm³ around \(20\.05, 24, 5\); 4 more pieces were not measured \(the kernel is asked about at most 30 per body, or refused\)\)$/);
+  });
+});
+
+describe('the tools of a union named for a loose piece (D78)', () => {
+  const feature: CombineFeature = { id: 'C', name: 'C', suppressed: false, type: 'combine', operation: 'union', target: 'T', tools: ['A', 'B', 'D'], keepTools: false };
+  const bodies = { T: plate, A: cuboid([0, 20, 0], [10, 30, 10], 10), B: cuboid([40, 0, 0], [50, 10, 10], 20), D: cuboid([60, 0, 0], [70, 10, 10], 30) };
+
+  it('a piece with a number one tool alone has names that tool', () => {
+    const { kernel } = stub(EMPTY, EMPTY);
+    expect(looseTools(feature, bodies, together(plate, bodies.B), ['D'], kernel)?.refs).toEqual(['B']);
+  });
+
+  it('a piece whose numbers no tool that changed the target has names every such tool, never no tool', () => {
+    // the piece carries numbers of the idle tool D only
+    const { kernel } = stub(EMPTY, EMPTY);
+    expect(looseTools(feature, bodies, together(plate, bodies.D), ['D'], kernel)?.refs).toEqual(['A', 'B']);
   });
 });
 

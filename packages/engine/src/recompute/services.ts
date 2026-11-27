@@ -223,10 +223,11 @@ export const LOOSE_KERNEL_CHECKS = 30;
 // The loose pieces of a body after a step that added material to it: the pieces of `after`
 // (`bodyPieces`: closed shells above the threshold) that have no face only `before` can have given
 // them (`old`, said by the caller) and share nothing with `before` (`sharesWith`, at most the
-// threshold). Nothing is measured while `after` is one piece; a piece whose measurement failed
-// (both calls of the kernel threw) is not reported. A piece whose box overlaps the box of `before`
-// goes to the kernel; after `LOOSE_KERNEL_CHECKS` of them the others are counted in `unmeasured`
-// and not reported.
+// threshold). Nothing is measured while `after` is one piece. A piece whose box overlaps the box of
+// `before` goes to the kernel; after `LOOSE_KERNEL_CHECKS` of them the others are not measured. A
+// piece that was not measured, by the bound or because both calls of the kernel threw, is counted
+// in `unmeasured` and not reported, so the loose pieces and `unmeasured` add up to the candidates
+// that were not cleared.
 export function loosePieces(kernel: SolidKernel, before: Solid, after: Solid, old: (face: number) => boolean): { pieces: LoosePiece[]; unmeasured: number } {
   const pieces = bodyPieces(after);
   if (pieces.length < 2) return { pieces: [], unmeasured: 0 };
@@ -245,7 +246,8 @@ export function loosePieces(kernel: SolidKernel, before: Solid, after: Solid, ol
       }
       asked++;
     }
-    const shared = sharesWith(kernel, before, piece.solid);
+    const shared = sharesWith(kernel, before, piece.solid, box);
+    if (shared === undefined) unmeasured++;
     if (shared === undefined || !(shared <= INTERFERENCE_THRESHOLD)) continue;
     loose.push({ volume: piece.volume, at: [0, 1, 2].map((axis) => (min[axis] + max[axis]) / 2) as Vec3, faces });
   }
@@ -253,15 +255,16 @@ export function loosePieces(kernel: SolidKernel, before: Solid, after: Solid, ol
 }
 
 // The warning `notJoined` with its refs and the detail of its pieces: how many, their volume and
-// where the largest is, to four significant digits; with pieces left unmeasured by the bound, how
-// many were not measured.
+// where the largest is, to four significant digits; with pieces left unmeasured (the bound, or the
+// kernel refused them), how many were not measured.
 export function notJoined(refs: unknown[], pieces: readonly LoosePiece[], unmeasured = 0): Issue {
   const four = (value: number): string => String(Number(value.toPrecision(4)) + 0);
   const largest = pieces.reduce((a, b) => (b.volume > a.volume ? b : a));
   const where = `(${largest.at.map(four).join(', ')})`;
   const total = pieces.reduce((sum, piece) => sum + piece.volume, 0);
-  const counted = pieces.length === 1 && !unmeasured ? `1 piece of ${four(total)} mm³ around ${where}` : `${unmeasured ? 'at least ' : ''}${pieces.length} ${pieces.length === 1 ? 'piece' : 'pieces'} of ${four(total)} mm³ together, the largest around ${where}`;
-  const rest = unmeasured ? `; ${unmeasured} more ${unmeasured === 1 ? 'piece was' : 'pieces were'} not measured (the kernel is asked about at most ${LOOSE_KERNEL_CHECKS} per body)` : '';
+  const least = unmeasured ? 'at least ' : '';
+  const counted = pieces.length === 1 ? `${least}1 piece of ${four(total)} mm³ around ${where}` : `${least}${pieces.length} pieces of ${four(total)} mm³ together, the largest around ${where}`;
+  const rest = unmeasured ? `; ${unmeasured} more ${unmeasured === 1 ? 'piece was' : 'pieces were'} not measured (the kernel is asked about at most ${LOOSE_KERNEL_CHECKS} per body, or refused)` : '';
   return issue('notJoined', refs, counted + rest);
 }
 

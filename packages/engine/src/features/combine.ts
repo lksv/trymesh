@@ -99,9 +99,11 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
 // tool has) are old; a union makes no face number, so every face of a loose piece has the number of
 // some tool. A tool that changed the target is named when a piece holds a number that this tool alone
 // has among those tools; where a piece holds no such number, every such tool with one of its numbers
-// is named (the limit: two tools that share all their numbers, the two halves of a split, are both
-// named). `refs` come in the order of `tools`.
-function looseTools(feature: CombineFeature, bodies: Readonly<Record<Id, Solid>>, after: Solid, idle: readonly Id[], kernel: SolidKernel): Issue | undefined {
+// is named (the limit: two tools that share all the numbers of a piece are both named, such as a tool
+// that took a copy of the other by a union with `keepTools`). Where no tool is named that way, every
+// tool that changed the target is, so `refs` is never empty. `refs` come in the order of `tools`.
+// Exported for its test.
+export function looseTools(feature: CombineFeature, bodies: Readonly<Record<Id, Solid>>, after: Solid, idle: readonly Id[], kernel: SolidKernel): Issue | undefined {
   const used = feature.tools.filter((id) => !idle.includes(id));
   const numbers = new Map(feature.tools.map((id) => [id, new Set(bodies[id].faceIds)]));
   const onlyTarget = new Set([...new Set(bodies[feature.target].faceIds)].filter((face) => !feature.tools.some((id) => (numbers.get(id) as Set<number>).has(face))));
@@ -113,7 +115,7 @@ function looseTools(feature: CombineFeature, bodies: Readonly<Record<Id, Solid>>
     const own = piece.faces.map(holders).filter((ids) => ids.length === 1).map(([id]) => id);
     for (const id of own.length ? own : piece.faces.flatMap(holders)) named.add(id);
   }
-  return notJoined(feature.tools.filter((id) => named.has(id)), pieces, unmeasured);
+  return notJoined(feature.tools.filter((id) => (named.size ? named.has(id) : used.includes(id))), pieces, unmeasured);
 }
 
 export const combine: FeatureModule<CombineFeature> = {

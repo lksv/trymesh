@@ -4,8 +4,8 @@
 // docs/gridfinity/m5-disconnected-add.md, and the regression of the Gridfinity bin.
 import type { Command, Engine, EngineState, Id, Issue } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
-import { batch, box, combine, plane, split } from './combine-kit';
-import { addSketch, newEngine, run, status } from './kit';
+import { batch, box, combine, plane, prism, split } from './combine-kit';
+import { XY, addSketch, circle, newEngine, run, status } from './kit';
 
 const XZ = { kind: 'base', plane: 'XZ' } as const;
 const warnings = (state: EngineState, id: Id): Issue[] => state.evaluation.features[id].warnings;
@@ -232,5 +232,95 @@ describe('the Gridfinity regression (D78): three stacked feet under a bin', () =
     expect(Object.values(status(fromTop)).every((s) => s === 'ok')).toBe(true);
     expect(volumeOf(fromTop, 'bin')).toBeCloseTo(volumeOf(fromBottom, 'bin'), 6);
     expect(pieces(down, 'bin')).toBe(1);
+  });
+});
+
+// The cases of the independent review of D78, pinned: those most likely to become false alarms.
+describe('the probes of the review (D78)', () => {
+  const grid = (id: Id, features: Id[], count: number, spacing: number): Command => ({
+    type: 'addFeature',
+    feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'features', features }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count, span: { type: 'spacing', spacing }, second: { direction: { kind: 'base', axis: 'Y' }, count, span: { type: 'spacing', spacing } } } },
+  });
+
+  it('a pattern [a, b] whose copy 1 of a is joined only by copy 2 of b: refs exactly copy 2 of a', () => {
+    // a floats 2 mm above a plate 60 long, b is a step under it 20 mm back; each copy of b lifts
+    // the copy of a before it onto the plate, and copy 2 of a is left
+    const { state } = withPlate(batch(...box('Q', 40, 0, 60, 30, 0, 10, 'add', ['P'])), added(2, 2, 8, 8, 12, 15, 'a'), added(-18, 2, -12, 8, 10, 12, 'b'), linear('row', ['a', 'b'], 3, 20));
+    expect(notJoinedOf(state, 'row')?.refs).toEqual([{ copy: 2, feature: 'a', targets: ['P'] }]);
+  });
+
+  it('a chain of copies of which only the source touches the body: ok', () => {
+    const { engine, state } = withPlate(added(38, 10, 44, 16, 2, 8, 'K'), linear('chain', ['K'], 4, 5));
+    expect(status(state)).toMatchObject({ K: 'ok', chain: 'ok' });
+    expect(pieces(engine, 'P')).toBe(1);
+  });
+
+  it('a mirror pattern whose copy lands off the body: { copy: 1 }', () => {
+    const { state } = withPlate(added(2, 2, 8, 8, 10, 15, 'K'), { type: 'addFeature', feature: { id: 'M', name: 'M', suppressed: false, type: 'pattern', source: { type: 'features', features: ['K'] }, transform: { type: 'mirror', plane: { kind: 'base', plane: 'YZ' } } } });
+    expect(notJoinedOf(state, 'M')?.refs).toEqual([{ copy: 1, feature: 'K', targets: ['P'] }]);
+  });
+
+  it.each([
+    [0.09, 'ok'],
+    [0.11, 'warning:notJoined'],
+  ])('the floor of the volume against the adapter: a block 0.1 × 0.1 × %s apart', (height, expected) => {
+    const { state } = withPlate(added(-1, 1, -0.9, 1.1, 1, 1 + height));
+    expect(status(state).B).toBe(expected);
+  });
+
+  it('bosses of a circular pattern flush on the faces of a 7-sided prism: ok, one piece', () => {
+    const corner = (k: number): [number, number] => [20 * Math.cos((2 * Math.PI * k) / 7), 20 * Math.sin((2 * Math.PI * k) / 7)];
+    const [p0, p1] = [corner(0), corner(1)];
+    const along = (t: number): [number, number] => [p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])];
+    // the outward normal of the side from corner 0 to corner 1 (the prism runs counter-clockwise)
+    const length = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const out: [number, number] = [(p1[1] - p0[1]) / length, -(p1[0] - p0[0]) / length];
+    const [a, b] = [along(0.3), along(0.7)];
+    const lifted = (p: [number, number]): [number, number] => [p[0] + 3 * out[0], p[1] + 3 * out[1]];
+    const engine = newEngine();
+    const state = run(
+      engine,
+      batch(...prism('H', [0, 1, 2, 3, 4, 5, 6].map(corner), 0, 10)),
+      batch(...prism('K', [a, lifted(a), lifted(b), b], 2, 8, 'add', ['H'])),
+      { type: 'addFeature', feature: { id: 'R', name: 'R', suppressed: false, type: 'pattern', source: { type: 'features', features: ['K'] }, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 7, span: { type: 'full' } } } },
+    );
+    expect(status(state)).toMatchObject({ K: 'ok', R: 'ok' });
+    expect(pieces(engine, 'H')).toBe(1);
+  });
+
+  it('an add extruded up to a tilted face of its target: ok, one piece', () => {
+    const engine = newEngine();
+    const state = run(
+      engine,
+      addSketch('X', { kind: 'base', plane: 'XZ' }),
+      batch(
+        ...[[0, 20], [40, 24], [40, 30], [0, 30]].map(([x, y], i): Command => ({ type: 'addPoint', sketch: 'X', id: `w${i}`, x, y })),
+        ...[0, 1, 2, 3].map((i): Command => ({ type: 'addCurve', sketch: 'X', id: `wl${i}`, curve: { type: 'line', a: `w${i}`, b: `w${(i + 1) % 4}` } })),
+      ),
+      // the plane XZ has its normal along −y: a distance of −30 runs over y 0 to 30
+      { type: 'addFeature', feature: { id: 'W', name: 'W', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 'X', regions: [{ outerLoop: ['wl0', 'wl1', 'wl2', 'wl3'] }] }, extent: { type: 'distance', start: 0, distance: -30 }, operation: 'new' } },
+      addSketch('T', XY),
+      circle('T', 'p', 10, 15, 3),
+      { type: 'addFeature', feature: { id: 'post', name: 'post', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 'T', regions: [{ outerLoop: ['p'] }] }, extent: { type: 'upTo', plane: { kind: 'face', body: 'W', face: { feature: 'W', role: 'side', curve: 'wl0' } }, start: 0 }, operation: 'add', targets: ['W'] } },
+    );
+    expect(status(state).post).toBe('ok');
+    expect(pieces(engine, 'W')).toBe(1);
+  });
+
+  it.each([
+    ['a tool sunk 0.0005 mm into the plate', [], added(10, 10, 20, 20, 9.9995, 15)],
+    ['a tool that holds the plate whole, flush nowhere', [], added(-5, -5, 45, 35, -5, 15)],
+    ['a tool standing on the floor of a closed cavity', [batch(...box('C', 10, 10, 30, 20, 3, 7, 'cut', ['P']))], added(12, 12, 18, 18, 3, 5)],
+  ] as const)('%s: ok', (_what, before, tool) => {
+    const { engine, state } = withPlate(...before, tool);
+    expect(status(state).B).toBe('ok');
+    expect(pieces(engine, 'P')).toBe(1);
+  });
+
+  it('the bound in a real pattern: 35 loose copies in a pocket give 30 refs and 5 not measured', () => {
+    const { state } = withPlate(batch(...box('C', 2, 2, 38, 28, 4, 10, 'cut', ['P'])), added(3, 3, 3.5, 3.5, 6, 8, 'K'), grid('G', ['K'], 6, 4));
+    const warning = notJoinedOf(state, 'G') as Issue;
+    expect(warning.refs).toHaveLength(30);
+    expect(warning.message).toMatch(/\(at least 30 pieces of .* mm³ together, the largest around \(.*\); 5 more pieces were not measured /);
   });
 });

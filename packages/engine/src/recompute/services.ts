@@ -46,6 +46,13 @@ export const MESSAGE: Record<IssueCode, string> = {
   brokenCopies: 'A mirror or pattern of the sketch cannot make all its copies.',
   insertedIssues: 'The inserted document did not recompute cleanly with the values of this insertion: a feature of it is in error or a check of it fails.',
 };
+// Appended to the detail of a kernelFailure of a union (a combine) and of an add (D76). Its usual
+// cause: the two bodies meet flush at a round rim that two features divided into different polygons
+// (a hole, a tapered cut, an offset outline), and a face of one leaves the rim at a slope; the
+// crescents between the polygons are below the resolution of the adapter. Joining first and cutting
+// the rim through both afterwards avoids it. The kernel's text stays in front.
+export const FLUSH_RIM_ADVICE = '; if the two meet flush at a round edge that separate features made, join first and cut that edge through both afterwards';
+
 export const issue = (code: IssueCode, refs?: unknown[], detail?: string): Issue => ({ code, message: detail ? `${MESSAGE[code]} (${detail})` : MESSAGE[code], ...(refs ? { refs } : {}) });
 
 // The largest coordinate of a solid: the scale its float32 positions are precise to.
@@ -125,12 +132,15 @@ export function applyTool(recipe: ToolRecipe, model: Model, kernel: SolidKernel,
   const bodies = { ...model.bodies };
   const unchanged: Id[] = [];
   let tool: BuiltTool;
+  let joining = false; // the boolean of an add is running: its failure gets the advice of D76
   try {
     tool = recipe.build(recipe.targets.map((target) => model.bodies[target]), first, placement);
     if (placement && mirrors(placement.transform)) tool = { ...tool, solid: turnedOver(tool.solid) };
     for (const target of recipe.targets) {
       const before = model.bodies[target];
+      joining = recipe.operation === 'add';
       const result = kernel.boolean(recipe.operation === 'add' ? 'union' : 'difference', before, tool.solid);
+      joining = false;
       // a tool that must not change a target and removed one whole is the error of its mark, not emptyResult
       if (result.triangles.length === 0) return tool.refuseChange ? { ok: false, code: tool.refuseChange.code, refs: [target], detail: tool.refuseChange.detail } : { ok: false, code: 'emptyResult', refs: [target] };
       // No effect: the volume did not change. For a cut, moreover, no face of the tool may be in the
@@ -152,7 +162,7 @@ export function applyTool(recipe: ToolRecipe, model: Model, kernel: SolidKernel,
     }
   } catch (error) {
     if (error instanceof ToolProblem) return { ok: false, code: error.code, ...(error.refs ? { refs: error.refs } : {}), ...(error.detail ? { detail: error.detail } : {}) };
-    return { ok: false, code: 'kernelFailure', detail: error instanceof Error ? error.message : String(error) };
+    return { ok: false, code: 'kernelFailure', detail: (error instanceof Error ? error.message : String(error)) + (joining ? FLUSH_RIM_ADVICE : '') };
   }
   if (unchanged.length === recipe.targets.length) return { ok: true, model, unchanged };
   if (tool.refuseChange) return { ok: false, code: tool.refuseChange.code, refs: recipe.targets.filter((target) => !unchanged.includes(target)), detail: tool.refuseChange.detail };

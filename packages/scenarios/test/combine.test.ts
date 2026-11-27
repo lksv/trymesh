@@ -1,11 +1,13 @@
 // The boolean of bodies, the subtraction with a clearance and the split (D56) against the real
 // adapters (docs/d36/3d-body-boolean/design.md, "Tests the implementation owes").
-import { type CommandResult, type Engine, type Id, type EngineState, type FaceName, storedMesh } from '@trymesh/engine';
+import { type Command, type CommandResult, type Engine, type Id, type EngineState, type FaceName, emptySketch, storedMesh } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
 import { booleanOfBodies } from '../../engine/src/recompute/body-boolean';
 import { isMoveProblem, movedOutwards } from '../../engine/src/recompute/moved-body';
+import { FLUSH_RIM_ADVICE } from '../../engine/src/recompute/services';
+import { pieceSolids } from '../../engine/src/solid';
 import { batch, box, codeOf, combine, cylinder, faceNumber, hasFace, infosOf, onFace, plane, prism, sketchOn, solidOf, split, surfaceOf, volumeOf } from './combine-kit';
-import { newEngine, run } from './kit';
+import { newEngine, run, status } from './kit';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 
 const port = await createManifoldKernel();
@@ -330,5 +332,81 @@ describe('an imported body as the target, a tool or the body of a split (D55)', 
       expect(state.evaluation.bodies.M.solid).toBe(before.evaluation.bodies.M.solid);
       expect(state.evaluation.bodies.K).toBeUndefined();
     }
+  });
+});
+
+// D76 (docs/gridfinity/m8-flush-union-repro.md): a plate W × 30 × 2 (z 8 to 10) with a round hole of
+// the radius r, and under it, flush, a block 20 × 20 × 2 with a conical hole of 45° that ends in the
+// same circle at the contact. The engine divides the circle into 24 sides in the prism of the hole
+// and 40 in the tapered cut, whose largest ring has the radius r + 2: two polygons of one rim, and
+// the union is refused by the adapter (packages/kernel-manifold/test/flush-rim.test.ts). Joined
+// first, with the hole cut through both afterwards, it is one body.
+describe('a known limit: a union at a round rim that two features divide differently (D76)', () => {
+  type Form = 'P joins B' | 'B joins P' | 'add';
+  const FORMS: Form[] = ['P joins B', 'B joins P', 'add'];
+  // the block as one extrusion that adds to P: the square with the circle as its hole, from z 8
+  // down 2 with a taper of −45° (the hole widens, the outer sides slope inwards)
+  const ring = (W: number, r: number): Command[] => {
+    const [s, cx] = ['JSketch', W / 2];
+    const corners: [number, number][] = [[cx - 10, 5], [cx + 10, 5], [cx + 10, 25], [cx - 10, 25]];
+    const fixed = (id: Id, x: number, y: number): Command[] => [
+      { type: 'addPoint', sketch: s, id, x, y },
+      { type: 'addConstraint', sketch: s, id: `${id}Fix`, constraint: { type: 'fixed', point: id, x, y } },
+    ];
+    return [
+      { type: 'addFeature', feature: emptySketch(s, s, { kind: 'base', plane: 'XY' }) },
+      ...corners.flatMap(([x, y], i) => fixed(`JP${i}`, x, y)),
+      ...corners.map((_, i): Command => ({ type: 'addCurve', sketch: s, id: `JL${i}`, curve: { type: 'line', a: `JP${i}`, b: `JP${(i + 1) % 4}` } })),
+      ...fixed('JCentre', cx, 15),
+      { type: 'addCurve', sketch: s, id: 'JCircle', curve: { type: 'circle', center: 'JCentre' }, radius: r },
+      { type: 'addConstraint', sketch: s, id: 'JRadius', constraint: { type: 'radius', curve: 'JCircle', value: r, driving: true } },
+      {
+        type: 'addFeature',
+        feature: { id: 'J', name: 'J', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: s, regions: [{ outerLoop: ['JL0', 'JL1', 'JL2', 'JL3'] }] }, extent: { type: 'distance', start: 8, distance: -2, taper: 'deg(-45)' }, operation: 'add', targets: ['P'] },
+      },
+    ];
+  };
+  // the model in one form; the hole H first (cut from P) or last (cut from the joined body)
+  const model = (W: number, r: number, form: Form, holeFirst: boolean): Command[] => {
+    const cx = W / 2;
+    const joined = form === 'B joins P' ? 'B' : 'P';
+    const hole = cylinder('H', cx, 15, r, 7, 11, 'cut', [holeFirst ? 'P' : joined]);
+    const join =
+      form === 'add'
+        ? ring(W, r)
+        : [...box('B', cx - 10, 5, cx + 10, 25, 6, 8), ...cylinder('K', cx, 15, r, 8, 6, 'cut', ['B'], 'deg(45)'), combine('J', { operation: 'union', target: joined, tools: [form === 'B joins P' ? 'P' : 'B'], keepTools: false })];
+    return [...box('P', 0, 0, W, 30, 8, 10), ...(holeFirst ? [...hole, ...join] : [...join, ...hole])];
+  };
+  const built = (W: number, r: number, form: Form, holeFirst: boolean): EngineState => run(newEngine(), batch(...model(W, r, form, holeFirst)));
+  const refused = (state: EngineState): void => {
+    expect(codeOf(state, 'J')).toBe('kernelFailure');
+    const message = state.evaluation.features.J.error?.message ?? '';
+    expect(message).toMatch(/folded triangle|back to back|not a closed surface/);
+    expect(message.endsWith(`${FLUSH_RIM_ADVICE})`)).toBe(true);
+  };
+  const oneBody = (state: EngineState, body: Id, volume: number): void => {
+    expect(Object.values(status(state)).every((s) => s === 'ok')).toBe(true);
+    expect(Object.keys(state.evaluation.bodies)).toEqual([body]);
+    expect(volumeOf(state, body)).toBeCloseTo(volume, 2);
+    expect(pieceSolids(solidOf(state, body))).toHaveLength(1);
+  };
+
+  it.each(FORMS)('W 80, r 1.15, %s with the hole first: kernelFailure with the advice, the model as before J', (form) => {
+    const state = built(80, 1.15, form, true);
+    refused(state);
+    expect(volumeOf(state, 'P')).toBeCloseTo(4791.785, 2);
+    if (form !== 'add') expect(volumeOf(state, 'B')).toBeCloseTo(768.989, 2);
+  });
+
+  it.each(FORMS)('W 80, r 1.15, %s with the join first and the hole through both afterwards: one body', (form) => {
+    oneBody(built(80, 1.15, form, false), form === 'B joins P' ? 'B' : 'P', form === 'add' ? 5411.441 : 5560.775);
+  });
+
+  it('W 40, r 1.15: the role decides with the hole first; the join first is one body in both roles', () => {
+    refused(built(40, 1.15, 'B joins P', true));
+    oneBody(built(40, 1.15, 'B joins P', false), 'B', 3160.775);
+    // Joins only because the model lies in the identity frame: at the kernel this role (the sloped
+    // face in the tool) joins in 1 of 21 positions for these counts (24 / 40).
+    oneBody(built(40, 1.15, 'P joins B', true), 'P', 3160.775);
   });
 });

@@ -1,6 +1,6 @@
 # M8: the near-flush union of the kernel adapter: a reproduction and a diagnosis
 
-Design of 2026-11-27 for the medium finding M8 of the Gridfinity session (backlog row "A repair of the near-flush union of the kernel adapter", its note "medium, next: a minimal repro first"). Decision number: `D7x`. State: reproduced and diagnosed by probes; the tests and texts below are not written yet. Revised 2026-11-27 after the independent review (`docs/gridfinity/reviews/fable-B.md`, section "Review" at the end), which repeated every table and found the first diagnosis one-sided. Line numbers are of `master` at `2478272`.
+Design of 2026-11-27 for the medium finding M8 of the Gridfinity session (backlog row "A repair of the near-flush union of the kernel adapter", its note "medium, next: a minimal repro first"). Decision number: D76. State: reproduced and diagnosed by probes; implemented 2026-11-27 (tables b and c measured again by the implementer, section "Implementation" at the end). Revised 2026-11-27 after the independent review (`docs/gridfinity/reviews/fable-B.md`, section "Review" at the end), which repeated every table and found the first diagnosis one-sided. Line numbers are of `master` at `2478272`.
 
 **Straightforward: yes, as what the item asks for** (a minimal reproduction pinned as a test, and a diagnosis). **No repair is part of it, and none is in sight that the measurements support.** Three things the owner should know, none of them a question for this point:
 
@@ -94,11 +94,12 @@ A crumb is a closed shell of 4 to 6 triangles with a volume of 3e-9 mm³ or less
 | W, r | P joins B, the hole first | B joins P, the hole first | add, the hole first | the join first, then the hole (all three) |
 |---|---|---|---|---|
 | 40, 1.15 | ok | **`kernelFailure` (folded)** | ok | ok |
-| 40, 3 | `kernelFailure` (0.0032 mm² back to back) | not run | not run | ok (P joins B) |
+| 40, 3 | `kernelFailure` (0.0032 mm² back to back) | `kernelFailure` (folded) | **ok** | ok (all three) |
 | 40, 5 | `kernelFailure` (folded) | `kernelFailure` (folded) | `kernelFailure` (folded) | ok |
 | 80, 1.15 | **`kernelFailure` (folded)** | **`kernelFailure` (folded)** | **`kernelFailure` (folded)** | ok |
 | 80, 5 | `kernelFailure` (folded) | `kernelFailure` (folded) | `kernelFailure` (folded) | ok |
-| 80, 3; 160, 1.15, 3, 5 | `kernelFailure` (folded) | not run | not run | ok (P joins B) |
+| 80, 3; 160, 1.15 | `kernelFailure` (folded) | `kernelFailure` (folded) | `kernelFailure` (folded) | ok (all three) |
+| 160, 3 and 5 | `kernelFailure` (folded) | not run | not run | ok (P joins B) |
 
 After a failure the model is as before `J`: for W = 80, r = 1.15 `P` stays 4791.785 mm³ and `B` a body (768.989 mm³). With the join first the body is 5560.775 mm³ in both roles of the combine (W = 40: 3160.775) and one shell; for the add 5411.441 mm³ (W = 40: 3011.441; its outer sides slope too).
 
@@ -149,7 +150,7 @@ The remnant of a flush face, the crumbs and the lost crescents (up to 0.08 mm³)
 | The join made before the rim is cut | Joins in 6 of 6 variants of the bin, in 17 of 17 through the engine (9 sizes of P joins B, 4 of B joins P, 4 of the add) and in the kernel case at W = 80 and 160; of the lip by primitives in 5 of 6 (the ring flush on the outer faces at 3 × 2 is folded in either order) |
 | The tool passing through the flush face by 0.5 mm | Helped in 2 of 3 variants of the bin; in the third the engine found faces back to back. Not a cure to promise |
 | A difference at a shared rim | A countersink cut at the rim of a hole: 210 of 210 passed. Only the union is pinned |
-| An `add` of an extrusion instead of a combine | Run: refused in 3 of 4 sizes with the hole first, joined in 4 of 4 with the add first (table c) |
+| An `add` of an extrusion instead of a combine | Run: refused in 5 of 7 sizes with the hole first (joined at W = 40 with r = 1.15 and r = 3), joined in 7 of 7 with the add first (table c) |
 | A refusal by the engine's checks instead of the adapter's | Seen at W = 40 (r = 3) and on the bin at 1 × 1: the remnant, as faces back to back. The engine test accepts either text for the rows that are not pinned to one |
 | A refusal as "not a closed surface" | 4 of 21 for 50 / 59 with the block the target. The pins of test 1 match either refusal |
 | A silent wrong body | None in any probe at the engine. At the kernel alone a joined result may hold crumbs, keep a strip of the flush face or miss up to 0.08 mm³; the engine's checks are there for the last two (D56), and a crumb is under every threshold of the engine |
@@ -181,11 +182,11 @@ The positions: `IDENTITY` and 20 others, drawn from `randomFrame(rng(11))` until
 4. **Multiples are no cure**, pinned as what they are: `(80, 1.15, 24, 48)` and `(80, 5, 50, 100)` with the plate the target are closed and sound in all 21, the volume within 0.1 mm³ (measured up to 0.025 and 0.070; the crescents and crumbs are why the bound is not the 0.005 of case 2), components not pinned; with the block the target every position either throws or is closed and sound, and at least one throws.
 5. **Never a wrong mesh**: for `(80, 1.15, 24, 44)`, `(80, 3, 32, 44)` and `(160, 3, 32, 64)`, both ways, every position either throws `/folded triangle|not a closed surface/` or is closed, sound and within 0.1 mm³. No count is pinned (they depend on the last bit).
 6. **The fold is the restore's**: `rim(IDENTITY, 80, 1.15, 24, 44)`, the plate the target, with `{ restore: false }` is closed, sound and one component.
-7. **The cure by order**: the plate joined with the block first and the hole of 24 sides cut through both after: 5560.752 mm³ at W = 80 (r = 1.15, the cone of 44 sides), measured with the plate the target. The other way was measured through the engine only (table c); the implementer runs it here too and pins what it finds.
+7. **The cure by order**: the plate joined with the block first and the hole of 24 sides cut through both after: 5560.752 mm³ at W = 80 (r = 1.15, the cone of 44 sides), measured with the plate the target. The other way was measured through the engine only (table c); the implementer ran it here too: both ways join in all 21 positions, closed, sound, one component, within 0.005 mm³ of 5560.752 (pinned within 0.01; also at W = 40 and 160 and with the cone of 40 sides).
 
 A row whose outcome a later build changes without a change of the adapter or of the polygons is replaced by a neighbour from table b, as the note above `SLIVERS` says.
 
-**`packages/scenarios/test/combine.test.ts`**, a `describe` "a known limit: a union at a round rim that two features divide differently (D7x)": the features of level c.
+**`packages/scenarios/test/combine.test.ts`**, a `describe` "a known limit: a union at a round rim that two features divide differently (D76)": the features of level c.
 
 - W = 80, r = 1.15, the hole first, in the three forms (P joins B, B joins P, the add): `J` is `error: kernelFailure`, its message matches `/folded triangle|back to back|not a closed surface/` and ends with the clause of section 3; the model is as before `J` (`P` 4791.785 mm³, and `B` still a body in the two combines).
 - The same three with the join first: every feature `ok`, the body 5560.775 mm³ (the add: 5411.441) within 0.01, one piece.
@@ -198,8 +199,8 @@ No numbered scenario in `docs/requirements.md`. The app snapshots change only if
 - `docs/architecture/ports.md`, "Limits": under "Resolution", the ordinary case of it (two polygons of one circle at a flush rim, a sloped face of either operand), that it has no safe size, the roles, the crumbs a joined result may hold, the cure by order, and the pointer to the test. The sentence "From 0.05 mm up all tried positions passed" stays true and gets its counterpart: the chord tolerance puts the engine's own polygons below it.
 - `docs/architecture/combine.md`, known limits: the same in two lines, from the author's side, and the clause of the issue.
 - `docs/architecture/extrude.md`, "The tool: a stack of rings": that the count of a tapered ring differs from the count of a prism of the same circle, and what follows; the clause on an `add`.
-- `docs/decisions.md`: `D7x` in the table and in full: the diagnosis, the tables with both roles, that no repair was made and what the measurements say about each.
-- `docs/backlog.md`: the row "A repair of the near-flush union of the kernel adapter" rewritten: not "a few per cent" but "every union at a shared round rim that two features divide differently, where a face of either leaves the rim at a slope; no safe size"; the note "medium, next: a minimal repro first" replaced by the pointer to the tests and to `D7x`; the crumbs beside the remnant and the band left as material; the repair rows of section 3 with their evidence as it is (equal counts partial, nested counts not a cure, the skirt without evidence, the restore as the open direction).
+- `docs/decisions.md`: D76 in the table and in full: the diagnosis, the tables with both roles, that no repair was made and what the measurements say about each.
+- `docs/backlog.md`: the row "A repair of the near-flush union of the kernel adapter" rewritten: not "a few per cent" but "every union at a shared round rim that two features divide differently, where a face of either leaves the rim at a slope; no safe size"; the note "medium, next: a minimal repro first" replaced by the pointer to the tests and to D76; the crumbs beside the remnant and the band left as material; the repair rows of section 3 with their evidence as it is (equal counts partial, nested counts not a cure, the skirt without evidence, the restore as the open direction).
 - `packages/mcp/src/api.ts`, `MODELLING` `:111`: the two sentences of section 3. `packages/engine/src/recompute/services.ts` and `features/combine.ts`: the clause.
 
 ## 7. Risks and what was verified first
@@ -227,3 +228,12 @@ All of sections 2 and 3 are probes that were run against the real adapters on `m
 The independent review (`docs/gridfinity/reviews/fable-B.md`) repeated every table and found two major and five minor points. All are in the text above: the swapped roles in table b, in the engine table, in the tests and in the diagnosis, with the size claim dropped and the repair rows rewritten (major 1); the crumbs and the volumes of the multiples, the pin of one component for the clean rows, and nested counts no longer a cure (major 2); the 20 positions that are not `IDENTITY` (minor 3; the tables were measured again with them, so some counts differ from the first form: 24 / 44 at W = 80 is 13 / 8, not 10 / 11); `MODELLING` named and the clause in the issue taken, as the one text change of the engine (minor 4); the `add` run and pinned (minor 5); the engine test at W = 40 pinned per role (minor 6); the light review that reruns the tables (minor 7). None was rejected.
 
 Beyond the review, the rerun found that equal polygons are not safe either with the slope in the target (96 / 96 and 24 / 24 at W = 160), that the engine's own counts at W = 40 join in the identity frame only, and refusals as "not a closed surface"; they are in tables b and "Repairs".
+
+## Implementation
+
+Implemented 2026-11-27 as the design says, with the number D76. The implementer ran table b again (all 20 rows, both ways, the same 21 positions) and table c (seven sizes, three forms, both orders) before pinning. Every number of table b and every cell of table c that the design had measured came out the same. New: the cells "not run" of table c for W = 40, r = 3, for W = 80, r = 3 and for W = 160, r = 1.15 (filled in above; the add at W = 40, r = 3 joins with the hole first), and test 7 the other way (it joins in every position).
+
+Two things differ from the text above:
+
+- **The builder is part of the pin.** With the hole of the plate cut from z 5 instead of 7 (the same plate, another mesh of it, because the tolerances of that difference come from the size of both operands), 24 / 48 joins with the block the target in all 21 positions, and 24 / 44 at W = 40 with the plate the target is refused in 2. The test keeps the builder of section 5 exactly and says so in its header; test 7 cuts its hole from z 7 too.
+- **The clause of an add** is appended only to a failure of the boolean of the add in `applyTool`, not to every `kernelFailure` of a recipe that adds (a failure of the build of the tool, such as a triangulation, is not about a shared rim).

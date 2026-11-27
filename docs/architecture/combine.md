@@ -51,6 +51,8 @@ A problem is the error `invalidClearance` of the combine with the tool and the f
 
 Each check that fails throws `ResultCheckFailed`, which the feature reports as `kernelFailure`. The checks are not given to `applyTool` (an extrusion that adds or cuts keeps its behaviour).
 
+**A known limit: a union at a round rim (D76).** Two bodies that meet flush at a round edge both have, made by different features (a hole in one, a tapered cut or an offset outline in the other), with a face of one leaving that edge at a slope, are refused as a union at any size: the two features divide the circle into different polygons, and the adapter cannot resolve the crescents between them next to flush faces ([ports.md](ports.md), "Limits"). The author joins first and makes that edge afterwards with one cut through both. The detail of the `kernelFailure` of a union, by the port or by a check, has the advice appended to the kernel's text (`FLUSH_RIM_ADVICE` of `recompute/services.ts`): "; if the two meet flush at a round edge that separate features made, join first and cut that edge through both afterwards". An extrusion that adds gets the same clause from `applyTool`.
+
 ## Split (D56)
 
 ```ts

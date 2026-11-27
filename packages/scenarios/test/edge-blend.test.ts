@@ -1,6 +1,7 @@
 // The chamfer and the fillet of edges (D63, package 4b of D36) against the real adapters: the cases
 // the design measured ("Measured", A, B, D, E, F and H) as assertions, the ends of an edge, the
 // faces and edges of the result, and every refusal the two codes name.
+import { readFileSync } from 'node:fs';
 import { type Command, type EdgeName, type EngineState, type FaceName, type Id, type SketchFeature, type Surface, faceKey, freshIds, sketchTool } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
 import { BOX_BOTTOM, BOX_TOP, BOX_TOP_FRONT, BOX_VERTICAL, BRACKET, STEPPED, TILTED, box, boxWithBoss, boxWithHole, cap, chamfer, edge, fillet, polygonLoop, polygonSketch, profileXZ, side } from './blend-kit';
@@ -42,9 +43,9 @@ const facesOf = (state: EngineState, body = 'E'): string[] => state.evaluation.b
 const edgesWith = (state: EngineState, name: FaceName, body = 'E') => state.evaluation.bodies[body].edges.filter((e) => [e.name.a, e.name.b].some((face) => faceKey(face) === faceKey(name)));
 
 // The box with its four vertical corners rounded by the fillet of the sketch.
-function rounded(radius: number): EngineState {
+function rounded(radius: number, size: [number, number, number] = [60, 40, 20]): EngineState {
   const engine = newEngine();
-  box(engine);
+  box(engine, ...size);
   for (const corner of ['r1', 'r2', 'r3', 'r4']) {
     const state = engine.getState();
     const context = { sketch: state.document.features.find((f) => f.id === 's') as SketchFeature, result: state.evaluation.features.s.sketch!, parameters: state.evaluation.parameters, document: state.document, features: state.evaluation.features };
@@ -321,7 +322,7 @@ describe('the ends of an edge', () => {
     expect(faceKey((half.refs[1] as EdgeName).b)).toMatch(/^E\/side\/fr\d_c1$/);
   });
 
-  it('a box rounded evenly: a fillet as large as the corner is a sphere, refused with the radius; one nearer the axis than two lifts is refused before the kernel', () => {
+  it('a box rounded evenly: a fillet as large as the corner is a sphere, refused with the radius; a failure of the kernel nearer the axis than two lifts says why', () => {
     // From the Gridfinity session (2026-11-26): the radius of the corner was refused with a bare
     // "reaches the axis", and a size a hair smaller ended in a face that vanished or a kernelFailure.
     const r = rounded(6);
@@ -330,12 +331,24 @@ describe('the ends of an edge', () => {
     expect(sphere.code).toBe('blendDoesNotFit');
     expect(sphere.message).toMatch(/reaches the axis of the circular edge \(the edge has a radius of 6 mm\): a corner rounded into a sphere is not supported; use a smaller size, one that keeps the fillet more than 0\.03 mm from the axis/);
     expect(apply(r, chamfer('c', 'E', loop, 6)).message).toMatch(/a corner chamfered into a point is not supported/);
+    // nearer than two lifts the tool is built, and a failure of the kernel there is explained
     for (const size of [5.999, 5.99, 5.975]) {
       const near = apply(r, fillet('c', 'E', loop, size));
       expect(near.code, `${size}`).toBe('blendDoesNotFit');
-      expect(near.message).toMatch(/comes within 0\.0\d+ mm of the axis of the circular edge \(the edge has a radius of 6 mm\), nearer than the 0\.03 mm its tool needs/);
+      expect(near.message).toMatch(/comes within 0\.0\d+ mm of the axis of the circular edge \(the edge has a radius of 6 mm\), and the kernel failed on its tool there: use a smaller size, one that keeps the fillet more than 0\.03 mm from the axis/);
     }
     ok(apply(r, fillet('c', 'E', loop, 5.968)));
+  });
+
+  it('a fillet 0.01 mm from the axis that the kernel builds is not refused (the compartment cutter of the Gridfinity bin)', () => {
+    // The rule of two lifts refused this fillet before the kernel ran (radius rf - 0.01 on corners of
+    // rf = 2.8), though the kernel builds it; the same fillet moved 100 mm away fails in the kernel.
+    const engine = newEngine();
+    const loaded = engine.load(readFileSync(new URL('./fixtures/gridfinity-cutter.json', import.meta.url), 'utf8'));
+    expect(loaded.ok).toBe(true);
+    const state = engine.getState();
+    expect(state.evaluation.features.cutterFillet.status).toBe('ok');
+    expect(state.evaluation.features.cutterFillet.error).toBeUndefined();
   });
 
   it('a chain at a chord tolerance near the band of the kernel: the result is right or refused, never wrong', () => {

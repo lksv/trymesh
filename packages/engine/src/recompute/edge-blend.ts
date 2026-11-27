@@ -153,8 +153,9 @@ export function blendStep(kind: BlendKind, feature: Id, bodyId: Id, given: EdgeN
   const solid = lookup(state.bodies, bodyId);
   if (!solid) return failed('brokenReference', [bodyId]);
   if (isImported(solid, state.faceInfos)) return failed('importedTarget', [bodyId]);
+  const nearAxis: NearAxis[] = [];
   try {
-    const result = blend(kind, feature, solid, given, size, context);
+    const result = blend(kind, feature, solid, given, size, context, nearAxis);
     const first = state.faceNames.length;
     const names: FaceName[] = given.map((_, i) => ({ feature, role: kind, edge: i }) as FaceName);
     return {
@@ -169,12 +170,29 @@ export function blendStep(kind: BlendKind, feature: Id, bodyId: Id, given: EdgeN
       ),
     };
   } catch (error) {
+    // a kernel that fails on a tool which comes near the axis of a circular edge failed on its small
+    // rings there: that is said instead (a fillet of 5.99 on a corner of radius 6 failed so, while one
+    // 0.01 mm from the axis of the corners of the Gridfinity bin was built)
+    const kernelFailed = !(error instanceof BlendProblem) || error.code === 'kernelFailure';
+    if (kernelFailed && nearAxis.length) {
+      const near = nearAxis.reduce((a, b) => (b.nearest < a.nearest ? b : a));
+      return failed('blendDoesNotFit', [...new Set(nearAxis.map((entry) => entry.edge))], `the ${kind} comes within ${shown(near.nearest)} mm of the axis of the circular edge (${near.radius}), and the kernel failed on its tool there: use a smaller size, one that keeps the ${kind} more than ${shown(near.clearance)} mm from the axis`);
+    }
     if (error instanceof BlendProblem) return failed(error.code, error.refs, error.detail);
     return failed('kernelFailure', [bodyId], error instanceof Error ? error.message : String(error));
   }
 }
 
-function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], size: number, context: StepContext): { solid: Solid; infos: FaceInfo[]; facts: Facts } {
+// An edge whose blend comes nearer to the axis of its circle than two lifts: built, but a failure of
+// the kernel is then explained by it.
+interface NearAxis {
+  edge: EdgeName;
+  nearest: number;
+  clearance: number;
+  radius: string;
+}
+
+function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], size: number, context: StepContext, nearAxis: NearAxis[]): { solid: Solid; infos: FaceInfo[]; facts: Facts } {
   const { state, deps } = context;
   const tolerance = state.chordTolerance;
   const kernel = deps.kernel;
@@ -720,8 +738,10 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
 
   // The profile of a circular edge, its overshoot shortened towards the axis so that no point of it
   // comes nearer to the axis than half the nearest point of the blend. A blend that reaches the axis
-  // is refused, and so is one that comes nearer to it than two lifts: its rings there are smaller
-  // than the band of the kernel, which failed on them (a fillet of 5.99 on a corner of radius 6).
+  // is refused. One that comes nearer to it than two lifts is built, and noted: its rings there are
+  // smaller than the band of the kernel, which failed on them in some cases (a fillet of 5.99 on a
+  // corner of radius 6) and not in others (0.01 mm from the axis on the corners of the Gridfinity
+  // bin), so a failure of the kernel is explained by it instead of refusing it beforehand.
   function towardsAxis(edge: Edge, place: CornerPlace): BlendProfile {
     const profile = edge.profile;
     const rho = (q: Vec2): number => placed(place, q)[0];
@@ -730,7 +750,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
     const clearance = 2 * lift;
     const radius = `the edge has a radius of ${shown(place.point[0])} mm`;
     if (nearest <= LENGTH_TOLERANCE) refuse('blendDoesNotFit', [edge.name], `the ${kind} reaches the axis of the circular edge (${radius}): a corner ${kind === 'fillet' ? 'rounded into a sphere' : 'chamfered into a point'} is not supported; use a smaller size, one that keeps the ${kind} more than ${shown(clearance)} mm from the axis`);
-    if (nearest <= clearance) refuse('blendDoesNotFit', [edge.name], `the ${kind} comes within ${shown(nearest)} mm of the axis of the circular edge (${radius}), nearer than the ${shown(clearance)} mm its tool needs at the chord tolerance of the document; use a smaller size`);
+    if (nearest <= clearance && !nearAxis.some((entry) => entry.edge === edge.name && entry.nearest <= nearest)) nearAxis.push({ edge: edge.name, nearest, clearance, radius });
     let overshoot = profile.overshoot;
     for (const { at, along: direction } of overshootPoints(kind, size, edge.corner.beta)) {
       const slope = direction[0] * place.alongA[0] + direction[1] * place.acrossTowardsB[0];

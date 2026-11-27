@@ -1,0 +1,595 @@
+{
+ "schemaVersion": 10,
+ "settings": {
+  "chordTolerance": 0.01
+ },
+ "parameters": [
+  {
+   "name": "pitch",
+   "expr": "42"
+  },
+  {
+   "name": "gx",
+   "expr": "3"
+  },
+  {
+   "name": "gy",
+   "expr": "2"
+  },
+  {
+   "name": "gz",
+   "expr": "6"
+  },
+  {
+   "name": "divx",
+   "expr": "3"
+  },
+  {
+   "name": "baseTop",
+   "expr": "41.5"
+  },
+  {
+   "name": "rTop",
+   "expr": "3.75"
+  },
+  {
+   "name": "wall",
+   "expr": "0.95"
+  },
+  {
+   "name": "div",
+   "expr": "1.2"
+  },
+  {
+   "name": "rf",
+   "expr": "2.8"
+  },
+  {
+   "name": "baseH",
+   "expr": "7"
+  },
+  {
+   "name": "profH",
+   "expr": "4.75"
+  },
+  {
+   "name": "binH",
+   "expr": "gz * 7"
+  },
+  {
+   "name": "lipSupport",
+   "expr": "1.2"
+  },
+  {
+   "name": "fillTop",
+   "expr": "binH - lipSupport"
+  },
+  {
+   "name": "outerX",
+   "expr": "gx * pitch - 0.5"
+  },
+  {
+   "name": "outerY",
+   "expr": "gy * pitch - 0.5"
+  },
+  {
+   "name": "innerX",
+   "expr": "outerX - 2 * wall"
+  },
+  {
+   "name": "innerY",
+   "expr": "outerY - 2 * wall"
+  },
+  {
+   "name": "compX",
+   "expr": "innerX / divx - div / 2"
+  },
+  {
+   "name": "compY",
+   "expr": "innerY - div / 2"
+  },
+  {
+   "name": "compDepth",
+   "expr": "fillTop - baseH"
+  },
+  {
+   "name": "holeInset",
+   "expr": "(baseTop - 2 * 2.95) / 2 - 4.8"
+  },
+  {
+   "name": "lipTop",
+   "expr": "binH + 3.55"
+  },
+  {
+   "name": "scoopR",
+   "expr": "scoopW * compDepth / 2"
+  },
+  {
+   "name": "tabD",
+   "expr": "15.85"
+  },
+  {
+   "name": "tabH",
+   "expr": "tan(deg(36)) * tabD + 1.2"
+  },
+  {
+   "name": "magnetD",
+   "expr": "6.5"
+  },
+  {
+   "name": "magnetDepth",
+   "expr": "2.4"
+  },
+  {
+   "name": "screwD",
+   "expr": "3"
+  },
+  {
+   "name": "supportBottom",
+   "expr": "binH - 3.8"
+  },
+  {
+   "name": "plateH",
+   "expr": "5"
+  },
+  {
+   "name": "scoopW",
+   "expr": "1"
+  }
+ ],
+ "checks": [
+  {
+   "name": "tabFits",
+   "expr": "tabH < compDepth"
+  }
+ ],
+ "features": [
+  {
+   "id": "sComp",
+   "name": "sComp",
+   "suppressed": false,
+   "type": "sketch",
+   "plane": {
+    "kind": "base",
+    "plane": "XY"
+   },
+   "points": {
+    "k_p1": {
+     "x": -61.5,
+     "y": -40.5
+    },
+    "k_p2": {
+     "x": -20.90000000000001,
+     "y": -40.5
+    },
+    "k_p3": {
+     "x": -20.90000000000001,
+     "y": 40.49999999999999
+    },
+    "k_p4": {
+     "x": -61.5,
+     "y": 40.49999999999999
+    },
+    "k_p5": {
+     "x": -41.2,
+     "y": 0
+    },
+    "k_p6": {
+     "x": -58.69999999999989,
+     "y": -40.499999999999986
+    },
+    "k_p7": {
+     "x": -61.5,
+     "y": -37.69999999999999
+    },
+    "k_p8": {
+     "x": -58.69999999999964,
+     "y": -37.69999999999995
+    },
+    "k_p9": {
+     "x": -23.700000000001033,
+     "y": -40.499999999999986
+    },
+    "k_p10": {
+     "x": -20.900000000000006,
+     "y": -37.69999999999983
+    },
+    "k_p11": {
+     "x": -23.70000000000044,
+     "y": -37.699999999999804
+    },
+    "k_p12": {
+     "x": -20.900000000000006,
+     "y": 37.69999999999984
+    },
+    "k_p13": {
+     "x": -23.700000000000355,
+     "y": 40.49999999999999
+    },
+    "k_p14": {
+     "x": -23.700000000000166,
+     "y": 37.699999999999825
+    },
+    "k_p15": {
+     "x": -58.69999999999996,
+     "y": 40.49999999999999
+    },
+    "k_p16": {
+     "x": -61.5,
+     "y": 37.69999999999997
+    },
+    "k_p17": {
+     "x": -58.699999999999875,
+     "y": 37.69999999999995
+    }
+   },
+   "radii": {},
+   "curves": {
+    "k_c1": {
+     "type": "line",
+     "a": "k_p6",
+     "b": "k_p9"
+    },
+    "k_c2": {
+     "type": "line",
+     "a": "k_p10",
+     "b": "k_p12"
+    },
+    "k_c3": {
+     "type": "line",
+     "a": "k_p13",
+     "b": "k_p15"
+    },
+    "k_c4": {
+     "type": "line",
+     "a": "k_p16",
+     "b": "k_p7"
+    },
+    "k_c5": {
+     "construction": true,
+     "type": "line",
+     "a": "k_p1",
+     "b": "k_p3"
+    },
+    "k_c6": {
+     "type": "arc",
+     "center": "k_p8",
+     "start": "k_p7",
+     "end": "k_p6"
+    },
+    "k_c7": {
+     "type": "arc",
+     "center": "k_p11",
+     "start": "k_p9",
+     "end": "k_p10"
+    },
+    "k_c8": {
+     "type": "arc",
+     "center": "k_p14",
+     "start": "k_p12",
+     "end": "k_p13"
+    },
+    "k_c9": {
+     "type": "arc",
+     "center": "k_p17",
+     "start": "k_p15",
+     "end": "k_p16"
+    }
+   },
+   "constraints": {
+    "k_k1": {
+     "type": "horizontal",
+     "line": "k_c1"
+    },
+    "k_k2": {
+     "type": "vertical",
+     "line": "k_c2"
+    },
+    "k_k3": {
+     "type": "horizontal",
+     "line": "k_c3"
+    },
+    "k_k4": {
+     "type": "vertical",
+     "line": "k_c4"
+    },
+    "k_k5": {
+     "type": "midpoint",
+     "point": "k_p5",
+     "line": "k_c5"
+    },
+    "k_k6": {
+     "type": "distance",
+     "a": "k_p1",
+     "b": "k_p2",
+     "value": 40.599999999999994,
+     "driving": true
+    },
+    "k_k7": {
+     "type": "distance",
+     "a": "k_p2",
+     "b": "k_p3",
+     "value": 81,
+     "driving": true
+    },
+    "k_fix": {
+     "type": "fixed",
+     "point": "k_p5",
+     "x": -41.2,
+     "y": 0
+    },
+    "k_k8": {
+     "type": "tangent",
+     "a": "k_c1",
+     "b": "k_c6"
+    },
+    "k_k9": {
+     "type": "tangent",
+     "a": "k_c4",
+     "b": "k_c6"
+    },
+    "k_k10": {
+     "type": "pointOnCurve",
+     "point": "k_p1",
+     "curve": "k_c1"
+    },
+    "k_k11": {
+     "type": "pointOnCurve",
+     "point": "k_p1",
+     "curve": "k_c4"
+    },
+    "k_k12": {
+     "type": "radius",
+     "curve": "k_c6",
+     "value": 2.8,
+     "driving": true
+    },
+    "k_k13": {
+     "type": "tangent",
+     "a": "k_c1",
+     "b": "k_c7"
+    },
+    "k_k14": {
+     "type": "tangent",
+     "a": "k_c2",
+     "b": "k_c7"
+    },
+    "k_k15": {
+     "type": "pointOnCurve",
+     "point": "k_p2",
+     "curve": "k_c1"
+    },
+    "k_k16": {
+     "type": "pointOnCurve",
+     "point": "k_p2",
+     "curve": "k_c2"
+    },
+    "k_k17": {
+     "type": "radius",
+     "curve": "k_c7",
+     "value": 2.8,
+     "driving": true
+    },
+    "k_k18": {
+     "type": "tangent",
+     "a": "k_c2",
+     "b": "k_c8"
+    },
+    "k_k19": {
+     "type": "tangent",
+     "a": "k_c3",
+     "b": "k_c8"
+    },
+    "k_k20": {
+     "type": "pointOnCurve",
+     "point": "k_p3",
+     "curve": "k_c2"
+    },
+    "k_k21": {
+     "type": "pointOnCurve",
+     "point": "k_p3",
+     "curve": "k_c3"
+    },
+    "k_k22": {
+     "type": "radius",
+     "curve": "k_c8",
+     "value": 2.8,
+     "driving": true
+    },
+    "k_k23": {
+     "type": "tangent",
+     "a": "k_c3",
+     "b": "k_c9"
+    },
+    "k_k24": {
+     "type": "tangent",
+     "a": "k_c4",
+     "b": "k_c9"
+    },
+    "k_k25": {
+     "type": "pointOnCurve",
+     "point": "k_p4",
+     "curve": "k_c3"
+    },
+    "k_k26": {
+     "type": "pointOnCurve",
+     "point": "k_p4",
+     "curve": "k_c4"
+    },
+    "k_k27": {
+     "type": "radius",
+     "curve": "k_c9",
+     "value": 2.8,
+     "driving": true
+    }
+   },
+   "external": {},
+   "solved": {
+    "inputs": "0cabcd70f6addaf6",
+    "external": {}
+   },
+   "expressions": {
+    "constraints/k_fix/x": "-innerX / 2 + innerX / divx / 2",
+    "constraints/k_k12/value": "rf",
+    "constraints/k_k17/value": "rf",
+    "constraints/k_k22/value": "rf",
+    "constraints/k_k27/value": "rf",
+    "constraints/k_k6/value": "compX",
+    "constraints/k_k7/value": "compY"
+   }
+  },
+  {
+   "id": "cutter",
+   "name": "cutter",
+   "suppressed": false,
+   "type": "extrude",
+   "profile": {
+    "type": "regions",
+    "sketch": "sComp",
+    "regions": [
+     {
+      "outerLoop": [
+       "k_c1",
+       "k_c2",
+       "k_c3",
+       "k_c4",
+       "k_c6",
+       "k_c7",
+       "k_c8",
+       "k_c9"
+      ]
+     }
+    ]
+   },
+   "extent": {
+    "type": "distance",
+    "start": 40.8,
+    "distance": -33.8
+   },
+   "operation": "new",
+   "expressions": {
+    "extent/distance": "-compDepth",
+    "extent/start": "fillTop"
+   }
+  },
+  {
+   "id": "cutterFillet",
+   "name": "cutterFillet",
+   "suppressed": false,
+   "type": "fillet",
+   "body": "cutter",
+   "edges": [
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c1"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c2"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c3"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c4"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c6"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c7"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c8"
+     }
+    },
+    {
+     "a": {
+      "feature": "cutter",
+      "role": "endCap"
+     },
+     "b": {
+      "feature": "cutter",
+      "role": "side",
+      "curve": "k_c9"
+     }
+    }
+   ],
+   "radius": 2.79,
+   "expressions": {
+    "radius": "rf - 0.01"
+   }
+  }
+ ],
+ "bodyProperties": {
+  "bin": {
+   "name": "Gridfinity bin 3x2x6",
+   "material": "PLA",
+   "density": 1.24
+  },
+  "plate": {
+   "name": "Gridfinity baseplate 3x2",
+   "material": "PLA",
+   "density": 1.24
+  }
+ },
+ "mechanism": {
+  "links": {},
+  "joints": {}
+ },
+ "meshes": {},
+ "documents": {}
+}

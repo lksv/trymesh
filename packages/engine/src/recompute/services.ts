@@ -1,6 +1,7 @@
 // What the steps of the feature types share: reading the state (a frame of a plane reference, an
 // axis), applying a tool to its targets, the texts of issues. Functions over the state, imported by
 // the modules of the feature types; they are not handed over in a context that would grow with them.
+import { INTERFERENCE_THRESHOLD, bodyPieces, boxOfTriangles, boxesApart, sharesWith } from '../interference';
 import { type FaceInfo, analyzeBody, faceFrame, mirrors, onSurface, toWorld, turnedOver, volumeOf } from '../solid';
 import type { AxisRef, Frame, Id, Issue, IssueCode, PlaneRef, Solid, SolidKernel, Vec3 } from '../types';
 import { LENGTH_TOLERANCE, dot3, faceKey, faceNumber, has, mul3, sub3, unit3 } from '../util';
@@ -45,6 +46,8 @@ export const MESSAGE: Record<IssueCode, string> = {
   jointOutOfLimits: 'The value of the joint is outside its limits.',
   brokenCopies: 'A mirror or pattern of the sketch cannot make all its copies.',
   insertedIssues: 'The inserted document did not recompute cleanly with the values of this insertion: a feature of it is in error or a check of it fails.',
+  notJoined:
+    'The added material is not joined to the body: a piece of it touches the body nowhere (or only along an edge or at a point), so the body is in separate pieces after this feature. If a later feature joins them, `pieces` of the query body is 1 at the end; put that feature first to clear this warning.',
 };
 // Appended to the detail of a kernelFailure of a union (a combine) and of an add (D76). Its usual
 // cause: the two bodies meet flush at a round rim that two features divided into different polygons
@@ -184,15 +187,82 @@ export function isImported(solid: Solid, faceInfos: readonly FaceInfo[]): boolea
 
 // The result of a feature that applied its tool to its targets (an extrusion that adds or cuts,
 // a hole), from what `applyTool` answered. The recipe is stored even when nothing changed: a copy
-// in a pattern can hit what the original missed.
-export function toolResult(id: Id, recipe: ToolRecipe, applied: Applied, state: State, done: Done, failed: Failed): Step {
+// in a pattern can hit what the original missed. An add that changed its target is judged for
+// loose pieces (`notJoined`, D78); an add has one target, so it is never both warnings.
+export function toolResult(id: Id, recipe: ToolRecipe, applied: Applied, state: State, done: Done, failed: Failed, kernel: SolidKernel): Step {
   if (!applied.ok) return failed(applied.code, applied.refs, applied.detail);
   const tools = { ...state.tools, [id]: recipe };
   const { unchanged } = applied;
   if (unchanged.length === recipe.targets.length) return { state: done({ status: 'warning', warnings: [issue('noEffect', unchanged)] }, { tools }) };
   // Only some targets were missed: the general text would read as if nothing had happened.
   const warnings = unchanged.length ? [issue('noEffect', unchanged, 'only the targets in refs; the others were changed')] : [];
+  if (recipe.operation === 'add') {
+    const old = (face: number): boolean => face < state.faceNames.length;
+    // an add has one target
+    const target = recipe.targets[0];
+    const found = loosePieces(kernel, state.bodies[target], applied.model.bodies[target], old);
+    if (found.pieces.length) warnings.push(notJoined([target], found.pieces, found.unmeasured));
+  }
   return { state: done({ status: warnings.length ? 'warning' : 'ok', warnings }, { ...applied.model, tools }) };
+}
+
+// A loose piece of a body after a step that added material to it (D78): its volume, the middle of
+// its box and its face numbers.
+export interface LoosePiece {
+  volume: number;
+  at: Vec3;
+  faces: number[];
+}
+
+// The most pieces of one body that `loosePieces` asks the kernel about in one step (D78). A piece
+// the boxes do not clear costs one intersection with the body, about 30 ms on a body of 23 000
+// triangles; a grid of 99 loose copies in a pocket took 2.9 s at every recompute of its pattern.
+// The pieces beyond the bound are not measured and the detail says so; the warning stays.
+export const LOOSE_KERNEL_CHECKS = 30;
+
+// The loose pieces of a body after a step that added material to it: the pieces of `after`
+// (`bodyPieces`: closed shells above the threshold) that have no face only `before` can have given
+// them (`old`, said by the caller) and share nothing with `before` (`sharesWith`, at most the
+// threshold). Nothing is measured while `after` is one piece; a piece whose measurement failed
+// (both calls of the kernel threw) is not reported. A piece whose box overlaps the box of `before`
+// goes to the kernel; after `LOOSE_KERNEL_CHECKS` of them the others are counted in `unmeasured`
+// and not reported.
+export function loosePieces(kernel: SolidKernel, before: Solid, after: Solid, old: (face: number) => boolean): { pieces: LoosePiece[]; unmeasured: number } {
+  const pieces = bodyPieces(after);
+  if (pieces.length < 2) return { pieces: [], unmeasured: 0 };
+  const loose: LoosePiece[] = [];
+  const box = boxOfTriangles(before);
+  let asked = 0;
+  let unmeasured = 0;
+  for (const piece of pieces) {
+    const faces = [...new Set(piece.solid.faceIds)].sort((a, b) => a - b);
+    if (faces.some(old)) continue;
+    const { min, max } = boxOfTriangles(piece.solid);
+    if (!boxesApart(box, { min, max })) {
+      if (asked === LOOSE_KERNEL_CHECKS) {
+        unmeasured++;
+        continue;
+      }
+      asked++;
+    }
+    const shared = sharesWith(kernel, before, piece.solid);
+    if (shared === undefined || !(shared <= INTERFERENCE_THRESHOLD)) continue;
+    loose.push({ volume: piece.volume, at: [0, 1, 2].map((axis) => (min[axis] + max[axis]) / 2) as Vec3, faces });
+  }
+  return { pieces: loose, unmeasured };
+}
+
+// The warning `notJoined` with its refs and the detail of its pieces: how many, their volume and
+// where the largest is, to four significant digits; with pieces left unmeasured by the bound, how
+// many were not measured.
+export function notJoined(refs: unknown[], pieces: readonly LoosePiece[], unmeasured = 0): Issue {
+  const four = (value: number): string => String(Number(value.toPrecision(4)) + 0);
+  const largest = pieces.reduce((a, b) => (b.volume > a.volume ? b : a));
+  const where = `(${largest.at.map(four).join(', ')})`;
+  const total = pieces.reduce((sum, piece) => sum + piece.volume, 0);
+  const counted = pieces.length === 1 && !unmeasured ? `1 piece of ${four(total)} mm³ around ${where}` : `${unmeasured ? 'at least ' : ''}${pieces.length} ${pieces.length === 1 ? 'piece' : 'pieces'} of ${four(total)} mm³ together, the largest around ${where}`;
+  const rest = unmeasured ? `; ${unmeasured} more ${unmeasured === 1 ? 'piece was' : 'pieces were'} not measured (the kernel is asked about at most ${LOOSE_KERNEL_CHECKS} per body)` : '';
+  return issue('notJoined', refs, counted + rest);
 }
 
 // The face tables of a model with the faces of a new tool appended.

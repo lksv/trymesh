@@ -297,7 +297,7 @@ function step(feature: HoleFeature, { state, settings, deps, done: finish, faile
   const depth = extent.type === 'distance' ? Math.abs(extent.distance) : throughAll(extent.side, sketch.frame, bodies, mouth).reach;
   const facts: Facts = { ...(head > 0 ? { headDepth: head } : {}), depth, ...(from ? { startLevel: mouth } : {}) };
   const done: Done = (result, change) => finish({ ...result, facts }, change);
-  return toolResult(feature.id, recipe, applyTool(recipe, state, deps.kernel), state, done, failed);
+  return toolResult(feature.id, recipe, applyTool(recipe, state, deps.kernel), state, done, failed, deps.kernel);
 }
 
 export const hole: FeatureModule<HoleFeature> = {

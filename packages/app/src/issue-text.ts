@@ -92,7 +92,8 @@ export const edgeLabel = (name: EdgeName, nameOf: NameOf, typeOf?: TypeOf): stri
 // Issues whose string refs are bodies and features (the targets a cut missed or would remove,
 // a missing target or source). Other issues keep their refs to themselves (constraints, field paths).
 // A combine names its tool in an invalidClearance (then the faces) and in a kernelFailure (D56).
-const NAMED: readonly IssueCode[] = ['noEffect', 'emptyResult', 'brokenReference', 'invalidClearance', 'kernelFailure'];
+// A loose piece names the target of an add or the tools of a union (notJoined, D78).
+const NAMED: readonly IssueCode[] = ['noEffect', 'emptyResult', 'brokenReference', 'invalidClearance', 'kernelFailure', 'notJoined'];
 
 // The message of the engine with what the issue is about appended. A pattern names the copy that
 // failed or had no effect as `{ copy, feature }` in refs, whatever the issue is.

@@ -1,7 +1,7 @@
 // Interference of bodies: the volume two bodies share, pair by pair (D35, point 5).
 import { coordinatePrecision } from './mesh-distance';
-import { type Reach, penetration, thickestPiece, volumeOf, volumeOfPieces } from './solid';
-import type { BodyResult, Id, InterferenceReport, Solid, SolidKernel } from './types';
+import { type Reach, penetration, pieceSolids, thickestPiece, volumeOf, volumeOfPieces } from './solid';
+import type { BodyResult, Id, InterferenceReport, Solid, SolidKernel, Vec3 } from './types';
 import { has } from './util';
 
 // Volumes up to this are noise, not a collision. In the spike flush faces, a pin in the hole cut
@@ -157,6 +157,50 @@ export function checkInterferenceOptions(bodies: Record<Id, BodyResult>, chosen:
 
 // Boxes that do not overlap (touching counts as apart): the two bodies share no volume.
 export const boxesApart = (a: BodyResult['bounds'], b: BodyResult['bounds']): boolean => [0, 1, 2].some((axis) => a.max[axis] <= b.min[axis] || b.max[axis] <= a.min[axis]);
+
+// The box of the triangles of a mesh: a shell of a result lies over the positions of the whole
+// result, so its box is taken from the vertices its triangles use, not from all the positions.
+export function boxOfTriangles(s: Solid): BodyResult['bounds'] {
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const vertex of s.triangles) {
+    for (let axis = 0; axis < 3; axis++) {
+      const value = s.positions[3 * vertex + axis];
+      if (value < min[axis]) min[axis] = value;
+      if (value > max[axis]) max[axis] = value;
+    }
+  }
+  return { min, max };
+}
+
+// The pieces of a body (D78): its closed shells (`pieceSolids`) of more than the threshold, each
+// with its volume. The wall of a closed cavity has a negative volume and a crumb the kernel left in
+// a sound result next to none; neither is a piece. `pieces` of the query `body` counts them, and
+// the warning `notJoined` judges them.
+export function bodyPieces(solid: Solid): { solid: Solid; volume: number }[] {
+  return pieceSolids(solid)
+    .map((piece) => ({ solid: piece, volume: volumeOf(piece) }))
+    .filter((piece) => piece.volume > INTERFERENCE_THRESHOLD);
+}
+
+// The volume two solids share, for the check of a loose piece of the warning `notJoined` (D78),
+// measured as the collisions measure a pair: boxes of their triangles that do not overlap share
+// nothing, with no call of the kernel; else the verified intersection of the kernel (the absolute
+// value of its volume); and only when that throws, the intersection as computed (D50), the volume
+// of its pieces, which may hold more than they share and so may only clear. `undefined` when both
+// calls throw: the caller then reports nothing.
+export function sharesWith(kernel: SolidKernel, a: Solid, b: Solid): number | undefined {
+  if (boxesApart(boxOfTriangles(a), boxOfTriangles(b))) return 0;
+  try {
+    return Math.abs(volumeOf(kernel.boolean('intersection', a, b)));
+  } catch {
+    try {
+      return volumeOfPieces(kernel.intersectionAsComputed(a, b).unverified);
+    } catch {
+      return undefined;
+    }
+  }
+}
 
 // The report over the bodies of one state. `chosen`: the bodies to check, all without a list.
 // `pair` hands out the two bodies a pair is computed from: with a mechanism (D49) the first one as

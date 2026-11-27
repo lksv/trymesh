@@ -2,7 +2,7 @@
 // a planar face, its lengths and its end cap, the gap, the refusals, and patterns.
 import { describe, expect, it } from 'vitest';
 import type { Command, Engine, EngineState, ExtrudeFeature, FaceName, Id, Input, PlaneRef, Surface } from '@trymesh/engine';
-import { XY, addSketch, batch, cap, circle, expectAllOk, faceNames, newEngine, onFace, rectLoop, rectangle, run, side, volume } from './kit';
+import { XY, addSketch, batch, cap, circle, expectAllOk, faceNames, newEngine, onFace, rectLoop, rectangle, run, side, status, volume } from './kit';
 
 type Profile = Input<ExtrudeFeature>['profile'];
 type Extent = Input<ExtrudeFeature>['extent'];
@@ -147,7 +147,10 @@ describe('an extent up to a plane', () => {
       type: 'addFeature',
       feature: { id: 'P', name: 'P', suppressed: false, type: 'pattern', source: { type: 'features', features: ['post'] }, transform: { type: 'circular', axis: { kind: 'sketchPoint', sketch: 'T', point: 'origin' }, count: 2, span: { type: 'full' } } },
     });
-    expectAllOk(state);
+    // the copy turned half a turn about (0, 0) stands beside A, apart from it, and warns notJoined
+    // (D78); it stays there, since its length is what the test pins (the plane is lower there)
+    expect(status(state)).toEqual({ ...Object.fromEntries(state.document.features.map((f) => [f.id, 'ok'])), P: 'warning:notJoined' });
+    expect(state.evaluation.features.P.warnings[0].refs).toEqual([{ copy: 1, feature: 'post', targets: ['A'] }]);
     // the copy turned half a turn about (0, 0): its centre at x = −10, where the underside is at z = 19
     near(volumeOf(state, 'A') - one, disc(3) * 9, 2e-3);
     const copyCap = surface(state, { ...cap('post'), copy: [{ pattern: 'P', index: 1 }] }) as Extract<Surface, { kind: 'plane' }>;
@@ -176,9 +179,10 @@ describe('an extent up to a plane', () => {
     expect(state.evaluation.features.cover.status).toBe('ok');
     // the top of the boss is inside the cover and no face of the body any more
     expect(faceNames(state, 'A')).not.toContain('boss/endCap');
+    // the copy 20 along X stands on the top of A (a turn about Z would put it beside A, apart)
     const pattern = run(engine, {
       type: 'addFeature',
-      feature: { id: 'P', name: 'P', suppressed: false, type: 'pattern', source: { type: 'features', features: ['cover'] }, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 2, span: { type: 'full' } } },
+      feature: { id: 'P', name: 'P', suppressed: false, type: 'pattern', source: { type: 'features', features: ['cover'] }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 2, span: { type: 'spacing', spacing: 20 } } },
     });
     // the copy measures to the plane the feature saw, not to the face, which is gone
     expect(pattern.evaluation.features.P.status).toBe('ok');

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { type Command, type Engine, type EngineState, type Id, type InterferenceOptions, type InterferenceReport, type SolidKernel, bodyFileName, createEngine, INTERFERENCE_THRESHOLD } from '@trymesh/engine';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
-import { XY, addSketch, circle, expectAllOk, extrude, newEngine as plainEngine, rectLoop, rectangle, run } from './kit';
+import { XY, addSketch, circle, expectAllOk, extrude, newEngine as plainEngine, rectLoop, rectangle, run, status } from './kit';
 
 const span = (id: Id, sketch: Id, curves: Id[][], start: number, distance: number, operation: 'new' | 'add' | 'cut' = 'new', targets?: Id[]): Command => ({
   type: 'addFeature',
@@ -390,7 +390,11 @@ describe('interference of bodies', () => {
     run(engine, span('PLATE', 'S1', [rectLoop('r'), ['h1'], ['h2']], 0, 100), span('holes', 'S1', [['h1'], ['h2']], 0, 100, 'cut', ['PLATE']));
     run(engine, addSketch('S3', XY), rectangle('S3', 'q', -0.5, 30, 1, 1, null), span('CUBE', 'S3', [rectLoop('q')], 0, 1, 'add', ['PLATE']));
     run(engine, addSketch('S2', XY), rectangle('S2', 'w', -0.5, -31, 1, 1, null), circle('S2', 'p', 10, 0, 4));
-    expectAllOk(run(engine, span('PIN', 'S2', [['p']], 0, 100), span('PCUBE', 'S2', [rectLoop('w')], 0, 1, 'add', ['PIN']), turned('PP', 'PIN', 2)));
+    const cubes = run(engine, span('PIN', 'S2', [['p']], 0, 100), span('PCUBE', 'S2', [rectLoop('w')], 0, 1, 'add', ['PIN']), turned('PP', 'PIN', 2));
+    // the two cubes stand apart from the plate and the pin on purpose (the pin turned by the pattern
+    // brings its cube onto the cube of the plate), so each add warns notJoined (D78)
+    expect(status(cubes)).toEqual({ ...Object.fromEntries(cubes.document.features.map((f) => [f.id, 'ok'])), CUBE: 'warning:notJoined', PCUBE: 'warning:notJoined' });
+    expect([cubes.evaluation.features.CUBE.warnings[0].refs, cubes.evaluation.features.PCUBE.warnings[0].refs]).toEqual([['PLATE'], ['PIN']]);
     report = engine.interference({ bodies: ['PLATE', 'PP/1'] });
     expect(report.fits).toEqual([]);
     expect(report.pairs).toEqual([{ a: 'PLATE', b: 'PP/1', volume: expect.any(Number), depth: expect.closeTo(1 / 3, 2) }]); // a cube of 1 mm: twice its volume over its surface

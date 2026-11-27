@@ -132,4 +132,18 @@ describe('the query body', () => {
     expect(teeth).not.toHaveProperty('meshNormal');
     expect(edgeOf(description, cap('G'), side('G', 'teeth'))).toMatchObject({ kind: 'other' });
   });
+  it('pieces (D78): 1 for a block, 2 after an add apart, 1 with a closed cavity; the same with the filters', () => {
+    const engine = plate();
+    expect(describeBody(engine, 'E1').pieces).toBe(1);
+    // a closed cavity: its wall is a shell with a negative volume, not a piece
+    run(engine, addSketch('S3', XY), rectangle('S3', 'c', 20, 2, 6, 6, null), { type: 'addFeature', feature: { id: 'CAV', name: 'CAV', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 'S3', regions: [{ outerLoop: rectLoop('c') }] }, extent: { type: 'distance', start: 3, distance: 4 }, operation: 'cut', targets: ['E1'] } });
+    expect(describeBody(engine, 'E1').pieces).toBe(1);
+    run(engine, addSketch('S4', XY), rectangle('S4', 'f', 60, 0, 5, 5, null), addExtrude('FAR', 'S4', [rectLoop('f')], 5, 'add', 'E1'));
+    expect(describeBody(engine, 'E1').pieces).toBe(2);
+    expect(describeBody(engine, 'E1', 'CAV').pieces).toBe(1);
+    for (const filter of [{ feature: 'PIN' }, { only: 'faces' }, { only: 'edges' }, { feature: 'FAR', only: 'edges' }] as const) {
+      const answer = engine.query('body', { body: 'E1', ...filter });
+      expect(answer.ok && answer.result.pieces, JSON.stringify(filter)).toBe(2);
+    }
+  });
 });

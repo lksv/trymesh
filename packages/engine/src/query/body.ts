@@ -1,5 +1,6 @@
 // The query `body`: a body described for a reader that does not hold its mesh. Every face with its
 // name, its surface and its area, every edge with its name and its shape.
+import { bodyPieces } from '../interference';
 import { type Circle3, circleBetween } from '../surfaces';
 import type { BodyDescription, BodyEdge, BodyFace, BodyResult, EdgeKind, FaceName, Id, Surface, Vec3 } from '../types';
 import { add3, cross3, dot3, len3, mul3, sub3 } from '../util';
@@ -118,9 +119,9 @@ export const body: QuerySpec<typeof BODY_ARGS, BodyDescription> = {
   title: 'Description of a body',
   summary: 'A body in detail: its faces with their names, surfaces and areas, and its edges with their names and shapes. The names are what references use: the plane of a sketch on a face, the projection of an edge, an entity in the arguments of another query.',
   returns:
-    '`volume` (mm³), `bounds` (`min`, `max`), `faces`: each `{ name, surface, area, meshNormal?, convex? }` (`surface` is a plane, a cylinder, a cone, a sphere, a torus, a swept or a general surface; `meshNormal` of a planar face is its unit normal out of the body; `convex` of a cylinder, a cone, a sphere or a torus is true for a pin, a ball or a ring and false for a hole, a socket or a groove), ' +
+    '`volume` (mm³), `pieces` (the number of separate pieces the body is in; 1 for a sound part), `bounds` (`min`, `max`), `faces`: each `{ name, surface, area, meshNormal?, convex? }` (`surface` is a plane, a cylinder, a cone, a sphere, a torus, a swept or a general surface; `meshNormal` of a planar face is its unit normal out of the body; `convex` of a cylinder, a cone, a sphere or a torus is true for a pin, a ball or a ring and false for a hole, a socket or a groove), ' +
     '`edges`: each `{ name, kind, length, segments }` and for a `line` its ends `from`, `to` and `gaps` (a cut interrupts it), for a `circle` its `circle: { center, axis, radius }`, exact: the circle of the two surfaces, whole even when the edge is an arc of it. ' +
-    'With `feature` or `only` the lists hold what passes, and `total` the counts of the whole body (`faces`, `edges`); `volume` and `bounds` are always of the whole body. A large body lists hundreds of edges, so ask for the edges of the feature you want to chamfer or fillet.',
+    'With `feature` or `only` the lists hold what passes, and `total` the counts of the whole body (`faces`, `edges`); `volume`, `pieces` and `bounds` are always of the whole body. A large body lists hundreds of edges, so ask for the edges of the feature you want to chamfer or fillet.',
   args: BODY_ARGS,
   units: { volume: 'mm3', area: 'mm2', length: 'mm', radius: 'mm' },
   // The description is kept by the mesh: a body that did not change is not walked again.
@@ -150,13 +151,13 @@ export const body: QuerySpec<typeof BODY_ARGS, BodyDescription> = {
         const [a, b] = [surfaceOf(edge.name.a), surfaceOf(edge.name.b)];
         return { name: edge.name, ...edgeShape(edge.kind, edge.segments, edge.kind === 'circle' && a && b ? circleBetween(a, b, edge.segments, tolerance) : undefined) };
       });
-      return { volume: result.volume, bounds: result.bounds, faces, edges };
+      return { volume: result.volume, pieces: bodyPieces(result.solid).length, bounds: result.bounds, faces, edges };
     });
     if (feature === undefined && only === undefined) return { body: id, ...described };
     const total = { faces: described.faces.length, edges: described.edges.length };
     const passes = (name: FaceName): boolean => feature === undefined || ofFeature(name, feature);
     const faces = only === 'edges' ? [] : described.faces.filter((face) => passes(face.name));
     const edges = only === 'faces' ? [] : described.edges.filter((edge) => passes(edge.name.a) || passes(edge.name.b));
-    return { body: id, volume: described.volume, bounds: described.bounds, faces, edges, total };
+    return { body: id, volume: described.volume, pieces: described.pieces, bounds: described.bounds, faces, edges, total };
   },
 };

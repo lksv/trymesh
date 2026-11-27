@@ -120,10 +120,12 @@ describe('step 0: the start of the extent of an extrusion', () => {
     for (const [start, distance] of [[5, 10], [5, -8], [-5, -3], [0, -4]]) {
       for (const role of ['startCap', 'endCap'] as const) {
         const engine = plate(start, distance);
-        run(engine, addSketch('S2', onFace('E1', cap('E1', role))), rectangle('S2', 'q', 2, 2, 6, 6, null), addExtrude('E2', 'S2', [rectLoop('q')], 3, 'add', 'E1'));
+        const outward = (role === 'endCap') === distance > 0 ? 1 : -1;
+        // a sketch on a cap that looks down has its X along −X of the model: the boss is drawn at
+        // x −8 to −2 there, so that it stands on the plate (D78 warns of a boss beside it)
+        run(engine, addSketch('S2', onFace('E1', cap('E1', role))), rectangle('S2', 'q', outward > 0 ? 2 : -8, 2, 6, 6, null), addExtrude('E2', 'S2', [rectLoop('q')], 3, 'add', 'E1'));
         expectAllOk(engine.getState());
         const at = role === 'startCap' ? start : start + distance;
-        const outward = (role === 'endCap') === distance > 0 ? 1 : -1;
         expect(z(engine, 'E1', 'endCap', 'E2'), `${start}/${distance}/${role}`).toEqual([at + 3 * outward, at + 3 * outward]);
         expect(volume(engine.getState().evaluation.bodies.E1.solid)).toBeCloseTo(1200 * Math.abs(distance) + 108, 6);
       }
@@ -153,7 +155,11 @@ describe('step 0: the start of the extent of an extrusion', () => {
   it('a sketch on a cap of a shifted body lies on the cap even when the cap points against the normal of the sketch', () => {
     const engine = plate(5, 10);
     run(engine, addSketch('S2', onFace('E1', cap('E1', 'startCap'))), rectangle('S2', 'q', 2, 2, 6, 6, null), addExtrude('E2', 'S2', [rectLoop('q')], 3, 'add', 'E1'));
-    expectAllOk(engine.getState());
+    // The X of a sketch on the bottom cap runs along −X of the model, so the boss stands beside the
+    // plate (x −8 to −2) and warns notJoined (D78). It stays there: its start cap is then a face of
+    // the body, which the test reads; on the plate it would be inside the plate's bottom.
+    expect(status(engine.getState())).toEqual({ S1: 'ok', E1: 'ok', S2: 'ok', E2: 'warning:notJoined' });
+    expect(engine.getState().evaluation.features.E2.warnings[0].refs).toEqual(['E1']);
     // a boss from the bottom cap grows out of the body, so down
     expect(z(engine, 'E1', 'startCap', 'E2')).toEqual([5, 5]);
     expect(z(engine, 'E1', 'endCap', 'E2')).toEqual([2, 2]);

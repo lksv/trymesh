@@ -40,13 +40,24 @@ function newEngine(chordTolerance: number): Engine {
   if (!loaded.ok) throw new Error(loaded.error.message);
   return engine;
 }
+// The pins `N` and the post `T` stand in a hole, some of them apart from the body on purpose (a piece
+// of the body of their own in the way of a run-out); each test says which with `expectApart`. Every
+// other feature is `ok`.
+const APART = ['N', 'T'];
 function run(engine: Engine, ...commands: Command[]): Engine {
   for (const command of commands) {
     const result = engine.execute(command);
     if (!result.ok) throw new Error(result.error.message);
   }
   const state = engine.getState();
-  for (const f of state.document.features) if (state.evaluation.features[f.id].status !== 'ok') throw new Error(`${f.id}: ${state.evaluation.features[f.id].error?.message}`);
+  for (const f of state.document.features) if (!APART.includes(f.id) && state.evaluation.features[f.id].status !== 'ok') throw new Error(`${f.id}: ${state.evaluation.features[f.id].error?.message}`);
+  return engine;
+}
+// A pin or post apart from the body warns `notJoined` with the body in refs (D78), and that is its
+// one issue; one that reaches into the wall of the hole is `ok`.
+function expectApart(engine: Engine, id: Id, apart: boolean): Engine {
+  const result = engine.getState().evaluation.features[id];
+  expect([result.status, result.warnings.map((warning) => [warning.code, warning.refs])]).toEqual(apart ? ['warning', [['notJoined', ['E']]]] : ['ok', []]);
   return engine;
 }
 interface Outcome {
@@ -318,22 +329,23 @@ describe('R7: the void check and what is refused', () => {
   it('pins and a post standing in the hole where the tool runs on are refused; a pin out of its way is not', () => {
     const yc = -2;
     const xEnd = 30 - Math.sqrt(16 - yc * yc);
-    // a pin at the end of each piece (the second mirrored), each a piece of the body of its own
+    // a pin at the end of each piece (the second mirrored); the first two reach into the wall of the
+    // hole by about 0.08 and 0.12 mm, the third stands apart from it, a piece of the body of its own
     const pins = (x: number, y: number, r: number): Command[] => [sketch('q', XY), circle('q', 'n0', x, y, r), circle('q', 'n1', 60 - x, y, r), extrude('N', 'q', [['n0'], ['n1']], 20, 'add')];
-    for (const [kind, dx, y] of [
-      ['chamfer', 0.5, 0.5],
-      ['fillet', 0.25, 0.25],
-      ['chamfer', 1, 0.75],
-    ] as [Kind, number, number][]) {
-      expectRefused(apply(holedBox(0.01, 4, yc, [], pins(xEnd + dx, y, 0.2)), kind, TOP_FRONT, 1), 'blendDoesNotFit', side('H', 'c'), /beyond the end face in refs/);
+    for (const [kind, dx, y, apart] of [
+      ['chamfer', 0.5, 0.5, false],
+      ['fillet', 0.25, 0.25, false],
+      ['chamfer', 1, 0.75, true],
+    ] as [Kind, number, number, boolean][]) {
+      expectRefused(apply(expectApart(holedBox(0.01, 4, yc, [], pins(xEnd + dx, y, 0.2)), 'N', apart), kind, TOP_FRONT, 1), 'blendDoesNotFit', side('H', 'c'), /beyond the end face in refs/);
     }
-    // a pin deep in the hole, out of the tool's way: accepted, equal to the reference
+    // a pin deep in the hole, out of the tool's way, apart from the body: accepted, equal to the reference
     const away = [sketch('q', XY), circle('q', 'n0', 30, -1, 0.3), extrude('N', 'q', [['n0']], 20, 'add')];
-    expectReference(apply(holedBox(0.01, 4, yc, [], away), 'chamfer', TOP_FRONT, 1), reference((before) => holedBox(0.01, 4, yc, before, away), 'chamfer', TOP_FRONT, 1), 0, 2e-3);
-    // a separate post 1 × 1 in a hole r 6 within the run-out of a chamfer of 5
+    expectReference(apply(expectApart(holedBox(0.01, 4, yc, [], away), 'N', true), 'chamfer', TOP_FRONT, 1), reference((before) => holedBox(0.01, 4, yc, before, away), 'chamfer', TOP_FRONT, 1), 0, 2e-3);
+    // a separate post 1 × 1 in a hole r 6 within the run-out of a chamfer of 5, apart from the body
     const x = 30 - Math.sqrt(36 - 4) + 0.3;
     const post = [sketch('t', XY), polygon('t', [[x, 0.5], [x + 1, 0.5], [x + 1, 1.5], [x, 1.5]], 't'), extrude('T', 't', [loop(4, 't')], 20, 'add')];
-    expectRefused(apply(holedBox(0.01, 6, 2, [], post), 'chamfer', TOP_FRONT, 5), 'blendDoesNotFit', side('H', 'c'));
+    expectRefused(apply(expectApart(holedBox(0.01, 6, 2, [], post), 'T', true), 'chamfer', TOP_FRONT, 5), 'blendDoesNotFit', side('H', 'c'));
   });
 
   it('a concave run-out into a boss lower than the fillet: refused, the fillet would add material where the boss has none', () => {
@@ -364,7 +376,8 @@ describe('R10: acute corners, where the profile reaches C long before the end ve
       [60 - xs - 0.4, yp],
     ];
     expect(30 - HOLE * Math.sin(Math.PI / 4) - pins[0][0]).toBeGreaterThan(4.5);
-    expectRefused(apply(wedge(0.01, [], pins), 'fillet', ACUTE, 1), 'blendDoesNotFit', side('H', 'c'));
+    // the pins stand in the hole apart from the wedge
+    expectRefused(apply(expectApart(wedge(0.01, [], pins), 'N', true), 'fillet', ACUTE, 1), 'blendDoesNotFit', side('H', 'c'));
   });
 });
 

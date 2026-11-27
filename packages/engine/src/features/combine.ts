@@ -4,10 +4,10 @@
 import type { NumberSpec } from '../catalog';
 import { type BodyBoolean, booleanOfBodies } from '../recompute/body-boolean';
 import { isMoveProblem, movedOutwards } from '../recompute/moved-body';
-import { FLUSH_RIM_ADVICE, isImported, issue, lookup } from '../recompute/services';
+import { FLUSH_RIM_ADVICE, isImported, issue, lookup, loosePieces, notJoined } from '../recompute/services';
 import type { Step, StepContext } from '../recompute/state';
 import type { FaceInfo } from '../solid';
-import type { CombineFeature, FaceName, Id, Solid } from '../types';
+import type { CombineFeature, FaceName, Id, Issue, Solid, SolidKernel } from '../types';
 import { faceKey, has } from '../util';
 import { type Dict, type FeatureRef, type ValidationContext, base, boolean, fail, oneOf, string } from '../validation';
 import type { FeatureModule } from './module';
@@ -87,7 +87,33 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
   const bodies = { ...state.bodies, [feature.target]: current };
   if (!feature.keepTools) for (const id of feature.tools) delete bodies[id];
   const warnings = idle.length ? [issue('noEffect', idle, idle.length < feature.tools.length ? 'only the tools in refs; the others changed the target' : undefined)] : [];
+  if (feature.operation === 'union' && current !== state.bodies[feature.target]) {
+    const loose = looseTools(feature, state.bodies, current, idle, deps.kernel);
+    if (loose) warnings.push(loose);
+  }
   return { state: done({ status: warnings.length ? 'warning' : 'ok', warnings }, { bodies, faceNames, faceInfos, faceIds }) };
+}
+
+// The warning `notJoined` of a union (D78), judged once after all tools: the loose pieces of the
+// result against the target before the step. The faces only the target had before (the numbers no
+// tool has) are old; a union makes no face number, so every face of a loose piece has the number of
+// some tool. A tool that changed the target is named when a piece holds a number that this tool alone
+// has among those tools; where a piece holds no such number, every such tool with one of its numbers
+// is named (the limit: two tools that share all their numbers, the two halves of a split, are both
+// named). `refs` come in the order of `tools`.
+function looseTools(feature: CombineFeature, bodies: Readonly<Record<Id, Solid>>, after: Solid, idle: readonly Id[], kernel: SolidKernel): Issue | undefined {
+  const used = feature.tools.filter((id) => !idle.includes(id));
+  const numbers = new Map(feature.tools.map((id) => [id, new Set(bodies[id].faceIds)]));
+  const onlyTarget = new Set([...new Set(bodies[feature.target].faceIds)].filter((face) => !feature.tools.some((id) => (numbers.get(id) as Set<number>).has(face))));
+  const { pieces, unmeasured } = loosePieces(kernel, bodies[feature.target], after, (face) => onlyTarget.has(face));
+  if (!pieces.length) return undefined;
+  const named = new Set<Id>();
+  for (const piece of pieces) {
+    const holders = (face: number): Id[] => used.filter((id) => (numbers.get(id) as Set<number>).has(face));
+    const own = piece.faces.map(holders).filter((ids) => ids.length === 1).map(([id]) => id);
+    for (const id of own.length ? own : piece.faces.flatMap(holders)) named.add(id);
+  }
+  return notJoined(feature.tools.filter((id) => named.has(id)), pieces, unmeasured);
 }
 
 export const combine: FeatureModule<CombineFeature> = {

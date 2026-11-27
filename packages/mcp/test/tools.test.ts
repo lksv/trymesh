@@ -831,6 +831,22 @@ describe('the model, bodies and commands', () => {
     expect(model.features.find((f: { id: string }) => f.id === 'cycloidalDisc').facts).toMatchObject({ lobes: 11, outerDiameter: expect.closeTo(47, 9) });
   });
 
+  it('an add apart from its target (D78): the warning notJoined with the target in refs, and pieces in get_body', () => {
+    const engine = newEngine();
+    rectangle(engine, true);
+    const block = (id: string, start: number, operation: 'new' | 'add'): Command => ({
+      type: 'addFeature',
+      feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['ab', 'bc', 'cd', 'da'] }] }, extent: { type: 'distance', start, distance: 5 }, operation, ...(operation === 'add' ? { targets: ['plate'] } : {}) } as never,
+    });
+    execute(engine, block('plate', 0, 'new'));
+    expect(ok(engine, 'get_body', { body: 'plate' }).pieces).toBe(1);
+    const result = execute(engine, block('floating', 10, 'add'));
+    expect(result.problems).toEqual([{ id: 'floating', name: 'floating', status: 'warning', warnings: [{ code: 'notJoined', message: expect.stringMatching(/\(1 piece of 6000 mm³ around \(20, 15, 12\.5\)\)$/), refs: ['plate'] }] }]);
+    expect(ok(engine, 'get_model').features.find((f: { id: string }) => f.id === 'floating')).toMatchObject({ status: 'warning', warnings: [{ code: 'notJoined', refs: ['plate'] }] });
+    expect(ok(engine, 'get_body', { body: 'plate' }).pieces).toBe(2);
+    expect(ok(engine, 'get_body', { body: 'plate', at: 'plate' }).pieces).toBe(1);
+  });
+
   it('a cut through all with two targets: the result names the target the tool missed', () => {
     const engine = newEngine();
     rectangle(engine, true);

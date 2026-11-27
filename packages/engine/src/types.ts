@@ -1398,9 +1398,9 @@ export interface SolidKernel {
   boolean(op: BooleanOp, a: Solid, b: Solid): Solid;
   // A 2D polygon with holes; returns triples of indices into the vertices of all loops in sequence
   triangulate(loops: Float64Array[]): Uint32Array;
-  // What two solids share as the kernel computes it, for measuring only (D50): the collisions ask
-  // it when `boolean('intersection', a, b)` threw, and it may only clear a pair. What an
-  // implementation guarantees:
+  // What two solids share as the kernel computes it, for measuring only (D50): the collisions, and
+  // the check of a loose piece of the warning `notJoined`, ask it when `boolean('intersection', a, b)`
+  // threw, and it may only clear. What an implementation guarantees:
   // 1. The common part of the two solids as computed, with nothing done to it: no faces moved
   //    before, nothing welded, dropped, split or repaired after.
   // 2. What the two solids share is in the mesh: every part of their common volume thicker than
@@ -1841,7 +1841,20 @@ export type WarningCode =
   // (`external/<entry>/transform/count`, `…/second/count`, …) of a grid of more than 200 places or
   // whose copies would stand in one place (no copies at all). The rest of the sketch is solved and
   // its profile found with the copies that could be made.
-  | 'brokenCopies';
+  | 'brokenCopies'
+  // The material a feature added is not joined to the body (D78): after the feature a piece of the
+  // body (above 0.001 mm³) holds nothing of the body as it was before it. It touches it nowhere, or
+  // only along an edge or at a point, so the body is in separate pieces.
+  // - An extrusion and a revolve with the operation `add`: `refs` is the target.
+  // - A pattern of them: `{ copy, feature, targets }` for every application whose material is in
+  //   such a piece, judged once after all copies.
+  // - A combine `union`: the tools whose material is in such a piece, judged once after all tools.
+  // The message says how many pieces, their volume and where the largest is. It is judged when the
+  // feature is done and not again: a piece that a later feature joins is still reported here, so
+  // add pieces in an order in which each touches what is there. `pieces` of the query `body` says
+  // how many pieces a body is in at the end (or at a feature, with `at`). Not reported: a new body
+  // of several regions, a cut that takes a body apart, a tool that holds the body whole.
+  | 'notJoined';
 
 export type IssueCode = ErrorCode | WarningCode;
 
@@ -2239,6 +2252,7 @@ export interface Truncated {
 export interface BodyDescription {
   body: Id;
   volume: number; // mm³
+  pieces: number; // separate pieces of the body: its closed shells of more than 0.001 mm³ (not the wall of a cavity, not a crumb); 1 for a sound part
   bounds: { min: Vec3; max: Vec3 };
   faces: BodyFace[];
   edges: BodyEdge[];

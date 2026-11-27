@@ -65,6 +65,13 @@ describe('the text of an issue', () => {
     expect(faceLabel({ feature: 'S', role: 'splitFace' }, (id) => (id === 'S' ? 'Split' : undefined))).toBe('Split – cut face of a split');
   });
 
+  it('added material apart from the body (notJoined, D78): the target, the tools of a union, the copies of a pattern', () => {
+    const message = 'The added material is not joined to the body. (1 piece of 125 mm³ around (12.5, 12.5, 13.5))';
+    expect(text({ code: 'notJoined', message, refs: ['plate'] })).toBe(`${message} (Plate)`);
+    expect(text({ code: 'notJoined', message, refs: ['P/2', 'hole'] })).toBe(`${message} (Pattern 5 / 2, Hole)`);
+    expect(text({ code: 'notJoined', message, refs: [{ copy: 4, feature: 'hole', targets: ['plate'] }, { copy: 1001, feature: 'hole', targets: ['plate'] }] })).toBe(`${message} (copy 4 of Hole, copy 1001 of Hole)`);
+  });
+
   it('a pattern names the copy once, by the name of its feature, whatever the issue is', () => {
     expect(text({ code: 'emptyResult', message: 'The operation would remove the whole body.', refs: [{ copy: 1, feature: 'hole' }, 'plate'] })).toBe('The operation would remove the whole body. (copy 1 of Hole, Plate)');
     expect(text({ code: 'kernelFailure', message: 'The kernel failed. (not closed)', refs: [{ copy: 4, feature: 'hole' }] })).toBe('The kernel failed. (not closed) (copy 4 of Hole)');

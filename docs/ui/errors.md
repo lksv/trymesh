@@ -16,6 +16,7 @@ Part of [ui.md](../ui.md); how to read the tables is said there. Errors of featu
 | `degenerateProjection`, `unsupportedProjection` (warnings; for a projection from a sketch the message says why: a source curve with no extent, or the angle of a plane that is not parallel) | pick another edge, or another entity of a sketch on a parallel plane (↻ and *From sketch*), of the same kind; or remove the projection and make a new one | `updateExternal`, `removeExternal` |
 | `invalidProfile` | open the sketch and remove the crossings of curves | sketch commands |
 | `noEffect` (a warning) | change the distance, the regions or the target | `updateFeature` |
+| `notJoined` (a warning, D78) | move or lengthen the tool so that it reaches the body, or put the feature that joins it first | `updateFeature`, `moveFeature` |
 | `emptyResult` | change the distance or the regions | `updateFeature` |
 | `sketchConflict` (a warning, the model stays) | open the sketch, delete the conflicting constraint | `removeConstraint` |
 | `invalidExpression` (an error; a warning for a sketch, which keeps the last valid value) | fix the expression or the parameter, or enter a number | `setParameter`, `updateFeature`, `setConstraintValue` |

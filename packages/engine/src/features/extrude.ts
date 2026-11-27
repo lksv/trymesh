@@ -107,7 +107,7 @@ function step(feature: ExtrudeFeature, { state, settings, deps, done: finish, fa
   };
   if (feature.operation !== 'new') {
     const recipe: ToolRecipe = { operation: feature.operation, targets: feature.targets ?? [], build };
-    return toolResult(feature.id, recipe, applyTool(recipe, state, deps.kernel), state, done, failed);
+    return toolResult(feature.id, recipe, applyTool(recipe, state, deps.kernel), state, done, failed, deps.kernel);
   }
   const first = state.faceNames.length;
   let tool: BuiltTool;

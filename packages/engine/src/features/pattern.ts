@@ -1,10 +1,10 @@
 // The pattern feature: repeats the tools of earlier features, or a finished body, in the transforms
 // of its copies: turned around an axis, shifted along a direction, or mirrored in a plane (D53).
 import { GRID_STRIDE, MAX_PATTERN_PLACES, PATTERN_ANGLE, PATTERN_COUNT, PATTERN_LENGTH, PATTERN_SPACING } from '../pattern-numbers';
-import { applyTool, axis, frame, issue, lookup } from '../recompute/services';
+import { type LoosePiece, applyTool, axis, frame, issue, lookup, loosePieces, notJoined } from '../recompute/services';
 import type { Model, Placement, State, Step, StepContext } from '../recompute/state';
 import { type RigidTransform, compose, reflection, rotation, shift, transformFace, transformSolid } from '../solid';
-import type { AxisRef, FaceName, Id, IssueCode, LinearSpan, PatternFeature, PatternTransform, Vec3 } from '../types';
+import type { AxisRef, FaceName, Id, Issue, IssueCode, LinearSpan, PatternFeature, PatternTransform, SolidKernel, Vec3 } from '../types';
 import { LENGTH_TOLERANCE, faceKey, len3, sub3 } from '../util';
 import { type Dict, type FeatureRef, type ValidationContext, axisRef, axisRefs, base, fail, object, oneOf, onlyFields, planeRef, planeRefs, string } from '../validation';
 import type { FeatureModule } from './module';
@@ -121,18 +121,82 @@ function step(feature: PatternFeature, { state, deps, done, failed }: StepContex
   if (missing.length) return failed('brokenReference', missing);
   let model: Model = state;
   const idle: { copy: number; feature: Id; targets: Id[] }[] = [];
+  // the applications whose recipe adds, by the target they changed, for the check of loose pieces
+  const adding = new Map<Id, Application[]>();
   for (const placement of placements) {
     for (const id of source.features) {
-      const applied = applyTool(state.tools[id], model, deps.kernel, placement);
+      const recipe = state.tools[id];
+      const applied = applyTool(recipe, model, deps.kernel, placement);
       // The pattern is atomic: one failed copy and the model stays as it was before the pattern.
       // The copy is named by the first of `refs`, not in the text: a client names it its own way.
       if (!applied.ok) return failed(applied.code, [{ copy: placement.copy.index, feature: id }, ...(applied.refs ?? [])], applied.detail);
       if (applied.unchanged.length) idle.push({ copy: placement.copy.index, feature: id, targets: applied.unchanged });
+      if (recipe.operation === 'add') {
+        for (const target of recipe.targets) {
+          if (applied.unchanged.includes(target)) continue;
+          if (!adding.has(target)) adding.set(target, []);
+          (adding.get(target) as Application[]).push({ copy: placement.copy.index, feature: id });
+        }
+      }
       model = applied.model;
     }
   }
   const warnings = idle.length ? [issue('noEffect', idle, 'some copies changed none or only some of their targets')] : [];
+  const loose = looseApplications(feature.id, state, model, adding, placements, source.features, deps.kernel);
+  if (loose) warnings.push(loose);
   return { state: done({ status: warnings.length ? 'warning' : 'ok', warnings }, model) };
+}
+
+// An application of a pattern of features: a source in a copy.
+interface Application {
+  copy: number;
+  feature: Id;
+}
+
+// The warning `notJoined` of a pattern of features (D78), judged once after all copies: for every
+// target an adding application changed, the loose pieces of the body against the body before the
+// pattern (every face a copy made has a number from `state.faceNames.length` on). A piece names the
+// applications by its faces (the source in `feature`, the copy in the tag of this pattern), only
+// those whose recipe adds and that changed the target: a cut of the same pattern that trimmed the
+// piece added nothing. Where its faces name no such application (every face was cut again), the
+// adding applications of the copies its faces name are named, and where they name none either, every
+// adding application of the target. `refs` come in the order of the copies, then of the sources.
+function looseApplications(pattern: Id, state: State, model: Model, adding: ReadonlyMap<Id, Application[]>, placements: readonly Placement[], sources: readonly Id[], kernel: SolidKernel): Issue | undefined {
+  const old = (face: number): boolean => face < state.faceNames.length;
+  const key = (copy: number, feature: Id): string => `${copy}:${feature}`;
+  const named = new Map<string, Id[]>(); // the application → the targets it left a loose piece in
+  const pieces: LoosePiece[] = [];
+  let unmeasured = 0;
+  for (const [target, applications] of adding) {
+    const judged = loosePieces(kernel, state.bodies[target], model.bodies[target], old);
+    unmeasured += judged.unmeasured;
+    const found = judged.pieces;
+    if (!found.length) continue;
+    pieces.push(...found);
+    const adds = new Set(applications.map((a) => key(a.copy, a.feature)));
+    for (const piece of found) {
+      const tags = piece.faces.map((face) => ({ feature: model.faceNames[face].feature, copy: model.faceNames[face].copy?.find((tag) => tag.pattern === pattern)?.index }));
+      let hit = tags.filter((tag) => tag.copy !== undefined && adds.has(key(tag.copy, tag.feature))).map((tag) => key(tag.copy as number, tag.feature));
+      if (!hit.length) {
+        const copies = new Set(tags.map((tag) => tag.copy));
+        hit = applications.filter((a) => copies.has(a.copy)).map((a) => key(a.copy, a.feature));
+      }
+      if (!hit.length) hit = [...adds];
+      for (const application of hit) {
+        const targets = named.get(application) ?? [];
+        if (!targets.includes(target)) targets.push(target);
+        named.set(application, targets);
+      }
+    }
+  }
+  if (!pieces.length) return undefined;
+  const refs = placements.flatMap(({ copy }) =>
+    sources.flatMap((feature) => {
+      const targets = named.get(key(copy.index, feature));
+      return targets ? [{ copy: copy.index, feature, targets: state.tools[feature].targets.filter((t) => targets.includes(t)) }] : [];
+    }),
+  );
+  return notJoined(refs, pieces, unmeasured);
 }
 
 // A copy of a pattern: its transform and its number (`<pattern>/<index>`, the tag of its faces,

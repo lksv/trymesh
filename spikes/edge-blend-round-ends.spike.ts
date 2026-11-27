@@ -94,7 +94,13 @@ function run(engine: Engine, ...commands: Command[]): EngineState {
     if (!result.ok) throw new Error(result.error.message);
   }
   const state = engine.getState();
-  for (const f of state.document.features) if (state.evaluation.features[f.id].status !== 'ok') throw new Error(`${f.id}: ${state.evaluation.features[f.id].error?.message}`);
+  for (const f of state.document.features) {
+    const result = state.evaluation.features[f.id];
+    // The pins `N` and the post `T` stand in a hole, joined to its wall or apart from the body by
+    // their place; apart they warn `notJoined` with the body in refs (D78), and that is their one issue.
+    const apart = ['N', 'T'].includes(f.id) && JSON.stringify([result.status, result.warnings.map((w) => [w.code, w.refs])]) === JSON.stringify(['warning', [['notJoined', ['E']]]]);
+    if (result.status !== 'ok' && !apart) throw new Error(`${f.id}: ${result.error?.message ?? JSON.stringify(result.warnings.map((w) => w.code))}`);
+  }
   return state;
 }
 // The volume of the body after the same blend made by the engine at another place of the timeline

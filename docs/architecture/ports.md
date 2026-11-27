@@ -96,7 +96,7 @@ When the adapter cannot guarantee the result, it throws an exception and the eng
 
 #### The intersection as computed (D50)
 
-`intersectionAsComputed(a, b)` is what the two solids share as the kernel computes it, **for measuring only**. The collisions (`sharedBy` in `interference.ts`, the only caller; `packages/engine/test/modules.test.ts` holds it) ask it about a pair whose `boolean('intersection')` threw, and may only clear such a pair by it ([api.md](api.md), "Interference"). The result is wrapped (`ComputedMesh`, the field `unverified`), so it cannot be handed to `boolean`, put into a body or exported without writing `.unverified`.
+`intersectionAsComputed(a, b)` is what the two solids share as the kernel computes it, **for measuring only**. It is asked in one module, `interference.ts` (`packages/engine/test/modules.test.ts` holds it), by two functions: the collisions (`sharedBy`) ask it about a pair whose `boolean('intersection')` threw, and may only clear such a pair by it ([api.md](api.md), "Interference"); the check of a loose piece of the warning `notJoined` (`sharesWith`, D78) asks the verified intersection first and this one only when that threw, and by it may only find that the piece shares nothing. The result is wrapped (`ComputedMesh`, the field `unverified`), so it cannot be handed to `boolean`, put into a body or exported without writing `.unverified`.
 
 What an implementation guarantees:
 1. The common part of the two solids as the kernel computed it, with nothing done to it: no faces moved before, nothing welded, dropped, split or repaired after.

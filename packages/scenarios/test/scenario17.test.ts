@@ -33,8 +33,14 @@ const near = (value: number | undefined, expected: number, tolerance: number): v
 };
 const nameKey = (name: FaceName): string => JSON.stringify(Object.entries(name).sort(([a], [b]) => (a < b ? -1 : 1)));
 const sameName = (a: FaceName, b: FaceName): boolean => nameKey(a) === nameKey(b);
+// The feature `pin` of f stands in the void of a hole apart from its box on purpose, so it warns
+// `notJoined` with the box in refs (D78), and that is its one issue; every other feature is `ok`.
 const expectAllOk = (state: EngineState): void => {
-  for (const feature of state.document.features) expect(`${feature.id}: ${state.evaluation.features[feature.id].status} ${state.evaluation.features[feature.id].error?.message ?? ''}`).toBe(`${feature.id}: ok `);
+  for (const feature of state.document.features) {
+    const result = state.evaluation.features[feature.id];
+    if (feature.id === 'pin') expect([result.status, result.warnings.map((warning) => [warning.code, warning.refs])]).toEqual(['warning', [['notJoined', ['pinBox']]]]);
+    else expect(`${feature.id}: ${result.status} ${result.error?.message ?? ''}`).toBe(`${feature.id}: ok `);
+  }
 };
 function surfaceOf(state: EngineState, body: Id, name: FaceName): Surface | undefined {
   const face = state.evaluation.bodies[body]?.faces.find((f) => sameName(state.evaluation.faceNames[f.id], name));

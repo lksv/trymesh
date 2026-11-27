@@ -2519,6 +2519,7 @@
     -     span.unit: "mm³"
     + p.answer: "body: Deska"
     + p.answer: "volume: 12000 mm³"
+    + p.answer: "pieces: 1"
     + div.tree
     +   p.answer: "bounds"
     +   p.answer: "min: [0, 0, 0]"
@@ -2766,6 +2767,7 @@
     -   button: "Close"
     - p.answer: "body: Deska"
     - p.answer: "volume: 12000 mm³"
+    - p.answer: "pieces: 1"
     - div.tree
     -   p.answer: "bounds"
     -   p.answer: "min: [0, 0, 0]"

@@ -1,12 +1,14 @@
 // Runs the MCP server over standard input and output.
 //   node dist/server.js [--file model.json] [--port 4517] [--no-bridge]
 import { readFile } from 'node:fs/promises';
+import { deflateRawSync } from 'node:zlib';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createPakoDeflater } from '@trymesh/deflate-pako';
-import { createEngine } from '@trymesh/engine';
+import { type Deflater, createEngine } from '@trymesh/engine';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
 import { type BridgeFailure, DEFAULT_BRIDGE_PORT, bridgeHolder } from './bridge';
+import { serverView } from './picture/server-view';
 import { createTrymeshServer } from './server';
 
 // Standard output belongs to the protocol; messages for a person go to standard error.
@@ -36,7 +38,15 @@ const portText = options.port ?? process.env.TRYMESH_BRIDGE_PORT ?? String(DEFAU
 const port = /^\d+$/.test(portText) ? Number(portText) : NaN;
 if (!(port >= 0 && port <= 65535)) fail(`port "${portText}" is not a number from 0 to 65535`);
 
-const engine = createEngine({ solver: await createPlanegcsSolver(), kernel: await createManifoldKernel(), deflater: createPakoDeflater() });
+// The compressor of the engine (D54: the 3MF), which keeps the same stream wherever it runs.
+const deflater = createPakoDeflater();
+const engine = createEngine({ solver: await createPlanegcsSolver(), kernel: await createManifoldKernel(), deflater });
+// The compressor of the PNG of a picture the server draws without the app (D81): Node's own zlib,
+// for the picture only. Its stream may differ between versions of Node, so it is never given to
+// the engine, whose 3MF stays byte for byte the same. (Whether the picture takes `deflater`
+// instead is the owner's question of D81, open: the change is this argument of `serverView`.)
+const pictureDeflater: Deflater = { deflate: (bytes) => deflateRawSync(bytes, { level: 6 }) };
+
 if (options.file !== undefined) {
   let json: string;
   try {
@@ -61,7 +71,7 @@ if (options.bridge) {
   }
 }
 
-const server = createTrymeshServer({ engine, bridge: holder.current(), file: options.file, ...(options.bridge ? { bridgeFailure: failure, reopenBridge: () => holder.open() } : {}) });
+const server = createTrymeshServer({ engine, view: serverView({ deflater: pictureDeflater }), bridge: holder.current(), file: options.file, ...(options.bridge ? { bridgeFailure: failure, reopenBridge: () => holder.open() } : {}) });
 await server.connect(new StdioServerTransport());
 log('ready');
 

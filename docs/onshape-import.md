@@ -175,7 +175,7 @@ After 6h (2026-11-25, about seven minutes):
 
 - `report.md` lists the volume of every part against `massproperties` of Onshape. On this model all parts agree within 1.7 % (most within 0.2 %); what is left is the chamfers and fillets that were not converted (a concave chamfer adds material, a convex one removes it: the motor shell checked to 10 mm³ of 22 889 once they are counted).
 - `section-xz.svg` is the export `svg` of the engine through all bodies; on macOS `qlmanage -t -s 1400 -o . section-xz.svg` makes a PNG of it.
-- The MCP tool `view_image` needs the app connected to the bridge on port 4517; when another session's server holds that port, the app connects there, and a document must not be opened in it.
+- The MCP tool `view_image` draws through the app when one is connected to the bridge on port 4517, and otherwise in the server itself (D81). A session whose server does not hold the port gets its pictures from its own server and its own document; the app connected to another session's server is not used, and no document is opened in it.
 
 ## Gaps this conversion found
 

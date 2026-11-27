@@ -1,7 +1,11 @@
-// The operation `view_image` (D43): a picture of the model for the AI, drawn by the app that is
-// connected. An operation of the app, not a query: the engine has no renderer.
-// - What the app gives to it is one capability of its view (`AppHost.view`): a picture of a given
-//   model from a given camera at a given size, drawn off the screen.
+// The operation `view_image` (D43): a picture of the model for the AI, drawn by the view of the
+// host it runs in. An operation, not a query: the engine has no renderer, and drawing is
+// asynchronous.
+// - What the host gives to it is one capability of a view (`AppHost.view`): a picture of a given
+//   model from a given camera at a given size. The app's view draws it off the screen through
+//   three.js; with no app connected the server's own view draws it (`serverView` of
+//   `picture/server-view.ts`, D81), with the same legend, edges and cut and without the camera of
+//   a user.
 // - The operation turns its arguments into a request for that capability: the state, the bodies,
 //   the camera, and the cut of the model, which it takes from the query `section`. So a picture
 //   of a cut model and the section view of the app are drawn from one answer.
@@ -82,9 +86,15 @@ export interface RenderedImage {
   // `sharedWith`: the other drawn bodies of the same colour by name, which the picture does not tell apart.
   bodies: { body: Id; color: string; colorName: string; cutColor?: string; colorFrom?: 'model' | 'palette'; sharedWith?: Id[] }[];
   cutAway: Id[];
+  // `server`: drawn by the server's own view because no app is connected (D81); the answer says
+  // so. A picture of the app says nothing.
+  drawnBy?: 'server';
 }
 export interface ViewCapability {
   image(request: ImageRequest): Promise<RenderedImage>;
+  // A view without a user (the server's, D81): it has no camera `current`, and the operation
+  // refuses that view before anything is drawn.
+  noUserCamera?: true;
 }
 
 declare module './host' {
@@ -241,14 +251,16 @@ export const viewImage: HostOperation<typeof VIEW_IMAGE_ARGS> = {
   returns:
     'a PNG image, and next to it as text: `width` and `height` in pixels, `scale` in millimetres per pixel, and `bodies`: the bodies of which something is drawn, each with its colour (`color` as #rrggbb and `colorName`, a name by its hue, saturation and lightness, such as `dark blue`, `teal` or `grey`; with `colors: "model"` also `colorFrom`: `model` for the colour of its body properties, `palette` for a body without one, which takes a colour of the palette no body has of its own) and, when the section goes through it, the colour its cut is filled with (`cutColor`, a darker shade of its colour); `sharedWith` lists the other drawn bodies of the same colour by name (the same `colorName`), which the picture does not tell apart. The edges of the bodies are drawn. With a section also `section.cut`, the bodies the plane goes through, and `section.cutAway`, the bodies it removes whole: a picture with nothing in it usually has the offset or the flip the wrong way round. A body of the palette has the colour of its place among the bodies of the state drawn, so a legend belongs to its own picture. In a pose also `pose`, the joints that move the model with their values, and `blocked`: each joint without a motion with the drawn bodies beyond it, which are drawn with the joint at zero (with a section such a body is refused).',
   args: VIEW_IMAGE_ARGS,
+  withoutApp: 'Without a connected app the server draws the picture itself from the same arguments: flat shaded, with the edges, the cut and the legend, and `drawnBy: "server"` in the answer; only `view: "current"` needs the app.',
   async run(host, args, state, path) {
     if (!host.view) return refused('notAvailable', 'the app that is connected has no view to draw a picture with. The queries section and body describe the shape in numbers without it.');
+    if (args.view === 'current' && host.view.noUserCamera) return refused('notAvailable', `view: current is the camera of the user of the app, and no app is connected (the server draws the picture itself); name a view: ${Object.keys(VIEWS).join(', ')}`, ['view']);
     const request = imageRequest(host, args, state, SECTION_POINTS, path.after);
     if ('ok' in request) return request;
     const image = await host.view.image(request);
     if (image.base64.length > MAX_IMAGE_BASE64) return refused('failed', `the picture is too large to send (${image.base64.length} characters of ${MAX_IMAGE_BASE64}); ask for a smaller width and height`, ['width']);
     const round = (value: number): number => Number(value.toPrecision(6));
-    const about: { [key: string]: Json } = { width: image.width, height: image.height, scale: round(image.scale), bodies: image.bodies.map((entry) => ({ ...entry })) };
+    const about: { [key: string]: Json } = { width: image.width, height: image.height, scale: round(image.scale), bodies: image.bodies.map((entry) => ({ ...entry })), ...(image.drawnBy ? { drawnBy: image.drawnBy } : {}) };
     // which bodies the plane goes through is in the answer of the section; which it removes whole, the view knows
     if (request.cut) about.section = { cut: [...new Set(request.cut.regions.map((region) => region.body))], cutAway: image.cutAway };
     Object.assign(about, poseAbout(state, image.bodies.map((entry) => entry.body)));

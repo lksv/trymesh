@@ -8,7 +8,8 @@ import { type Bridge, startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
 import { HOST_OPERATIONS, type Host, callHostOperation } from '../src/host';
 import type { ToolAnswer } from '../src/tools';
-import { type ImageRequest, MAX_IMAGE_BASE64, type RenderedImage, VIEWS, cutOf, imageRequest } from '../src/view-image';
+import { pictureModel, serverView } from '../src/picture';
+import { type ImageRequest, MAX_IMAGE_BASE64, type RenderedImage, VIEWS, type ViewCapability, cutOf, imageRequest } from '../src/view-image';
 import { connect, newEngine } from './kit';
 
 // A disc of radius 5 and height 10 at the origin (`disc`), a pin of radius 3 and height 20 at
@@ -322,7 +323,7 @@ describe('a picture on its way to a client', () => {
     if (!condition()) throw new Error(`waited in vain for ${what}`);
   };
 
-  it('the server lists the tool; the app draws; the client gets image content and the text about it', async () => {
+  it('a server without a view lists the tool and answers notAvailable without an app; the app draws; the client gets image content and the text about it', async () => {
     const session = await connect({ bridge });
     const tool = (await session.client.listTools()).tools.find((entry) => entry.name === 'view_image');
     expect(tool?.description).toMatch(/^A picture of the model, to check its shape by eye/);
@@ -364,6 +365,50 @@ describe('a picture on its way to a client', () => {
     expect(app.save()).toBe(before);
     expect((tool?.inputSchema as { properties: Record<string, { type?: string }> }).properties.after.type).toBe('object');
     expect(app.getState().canUndo).toBe(true);
+    connection.stop();
+    await until(() => !bridge.connected(), 'the app to disconnect');
+    await session.close();
+  });
+
+  // the twin of the case above (D81): the server draws when no app is connected
+  it('a server with a view draws without an app: the same legend, `drawnBy: "server"`, no `current`; with an app connected the app draws', async () => {
+    const own = serverView({});
+    const drawn: ImageRequest[] = [];
+    const view: ViewCapability = { noUserCamera: true, image: (request) => (drawn.push(request), own.image(request)) };
+    const session = await connect({ bridge, view });
+    const tool = (await session.client.listTools()).tools.find((entry) => entry.name === 'view_image');
+    expect(tool?.description).toMatch(/^A picture of the model, to check its shape by eye/);
+    expect(tool?.description?.endsWith(` ${HOST_OPERATIONS.view_image.withoutApp}`)).toBe(true);
+    expect(tool?.description).not.toMatch(/It runs in the app/);
+    session.engine.execute(MODEL);
+    const answer = await session.client.callTool({ name: 'view_image', arguments: { view: 'front', bodies: ['pin'], section: { plane: XZ, offset: -1 }, width: 320, height: 240 } });
+    expect(answer.isError).toBeUndefined();
+    const content = answer.content as { type: string; data?: string; mimeType?: string; text?: string }[];
+    expect(content).toHaveLength(2);
+    expect(content[0]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+    expect([...Buffer.from(content[0].data ?? '', 'base64').subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    // the legend is that of the app's picture of the same request
+    const { bodies } = pictureModel(drawn[0]);
+    expect(JSON.parse(content[1].text ?? '')).toEqual({ width: 320, height: 240, scale: expect.any(Number), bodies, drawnBy: 'server', section: { cut: ['pin'], cutAway: [] } });
+    expect(drawn[0]).toMatchObject({ camera: VIEWS.front, bodies: ['pin'], width: 320, height: 240 });
+    // the camera of a user is the app's: refused before anything is drawn
+    expect(await session.call('view_image', { view: 'current' })).toEqual({ error: 'notAvailable: view_image: view: current is the camera of the user of the app, and no app is connected (the server draws the picture itself); name a view: iso, front, back, left, right, top, bottom' });
+    expect(drawn).toHaveLength(1);
+    // `at` and `after` as with the app; refusals in the same words
+    expect(await session.call('view_image', { bodies: ['nope'] })).toEqual({ error: 'notAvailable: view_image: bodies[0]: the body "nope" is not in the state asked about' });
+    expect((await session.client.callTool({ name: 'view_image', arguments: { at: 'pin', width: 64, height: 64 } })).isError).toBeUndefined();
+    expect(Object.keys(drawn[1].state.evaluation.bodies)).toEqual(['disc', 'pin']);
+    // with an app connected the app's view is asked and the server's is not
+    const app = model();
+    const { host, requests } = hostOf(app);
+    let status: BridgeStatus = 'off';
+    const connection = connectBridge(app, { url: `http://127.0.0.1:${bridge.port}`, retryMs: 20, onStatus: (next) => (status = next), host });
+    await until(() => status === 'connected' && bridge.connected(), 'the app to connect');
+    const fromApp = await session.client.callTool({ name: 'view_image', arguments: { view: 'current' } });
+    expect((fromApp.content as { data?: string }[])[0].data).toBe('UE5H');
+    expect(JSON.parse((fromApp.content as { text?: string }[])[1].text ?? '')).not.toHaveProperty('drawnBy');
+    expect(requests).toHaveLength(1);
+    expect(drawn).toHaveLength(2);
     connection.stop();
     await until(() => !bridge.connected(), 'the app to disconnect');
     await session.close();

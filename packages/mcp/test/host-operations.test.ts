@@ -3,19 +3,21 @@
 // - An operation added to the registry without a row in the two tables below does not compile.
 import { type ArgSpecs, type Command, type Engine, type QueryOutcome, checkArgs, specProblems } from '@trymesh/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { apiDescription, apiText, hostOperations } from '../src/api';
+import { apiDescription, apiSections, apiText, hostOperations } from '../src/api';
 import { type Bridge, startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
 import { type AnyHostOperation, type AppHost, HOST_OPERATIONS, type Host, type HostOperationArgs, type HostOperationName, type HostOperationSet, callHostOperation, hostOperationProblems, isHostOperation } from '../src/host';
 import type { AppSelection } from '../src/get-selection';
+import { serverView } from '../src/picture';
 import { type ToolAnswer, tools } from '../src/tools';
 import { connect, newEngine } from './kit';
 
 // ---------------------------------------------------------------- the guards
 
 // Arguments of every operation, of the operation's own type, that are valid over `model()` below.
-// The test checks them against the description; the operation itself needs the app to run, so
-// its package tests it there (`view_image`: view-image.test.ts).
+// The test checks them against the description; an operation that runs without the app
+// (`withoutApp`) is run with them in the server's host below, and its package tests it in full
+// (`view_image`: view-image.test.ts).
 const FIXTURES: { [N in HostOperationName]: HostOperationArgs<N> } = {
   view_image: { view: 'top', bodies: ['disc'], section: { plane: { kind: 'base', plane: 'XY' }, offset: 5, flip: true }, width: 640, height: 480, colors: 'model' },
   get_selection: {},
@@ -47,6 +49,23 @@ describe('the registry of operations of the app', () => {
     expect(hostOperationProblems(HOST_OPERATIONS, [...taken, ...tools().map((tool) => tool.name)])).toEqual([]);
     expect(apiDescription().operations.map((entry) => entry.query)).toEqual(Object.keys(HOST_OPERATIONS));
     expect(apiText()).toContain('# Operations of the app');
+  });
+
+  it('an operation that says what the server does without the app runs in the host { engine, view } with the arguments of its example (D81)', async () => {
+    const without = ENTRIES.filter(([, spec]) => spec.withoutApp !== undefined).map(([name]) => name);
+    expect(without).toEqual(['view_image']);
+    // the promise of the field: such an operation needs nothing of the app but the view
+    for (const name of without) {
+      const outcome = await callHostOperation({ engine: model(), view: serverView({}) }, name, (FIXTURES as Record<string, unknown>)[name]);
+      expect(outcome, name).toMatchObject({ ok: true });
+    }
+    // describe_api and the tool list carry the sentence; an operation without it has none
+    expect(hostOperations().find((entry) => entry.query === 'view_image')?.withoutApp).toBe(HOST_OPERATIONS.view_image.withoutApp);
+    expect(hostOperations().find((entry) => entry.query === 'get_selection')).not.toHaveProperty('withoutApp');
+    expect(apiText()).toContain(`  without the app: ${HOST_OPERATIONS.view_image.withoutApp}`);
+    const section = apiSections().find((entry) => entry.key === 'operations');
+    expect(section?.summary).toBe('A picture of the model and what the user selected in the app, each a tool of its own. The selection needs the running app; the picture is drawn by the server when no app is connected.');
+    expect(section?.text.split('\n')[1]).toMatch(/^What the app does for the AI\. Each is a tool of its own, named as here, with these arguments\. Without a connected app an operation answers notAvailable, unless its entry says what the server does then \("without the app"\)\. /);
   });
 });
 
@@ -224,6 +243,11 @@ describe('an operation of the app', () => {
     expect(hostOperations().find((entry) => entry.query === 'get_selection')?.args).toEqual([]);
     expect(hostOperations().find((entry) => entry.query === 'view_image')?.args.map((arg) => arg.name).slice(-2)).toEqual(['at', 'after']);
     expect(await session.call('get_selection')).toEqual({ error: expect.stringMatching(/^notAvailable: get_selection: the operation runs in the app and no app is connected/) });
+    // a server with a view of its own still has no selection (D81)
+    const drawing = await connect({ view: serverView({}) });
+    expect(await drawing.call('get_selection')).toEqual({ error: expect.stringMatching(/^notAvailable: get_selection: the operation runs in the app and no app is connected/) });
+    expect((await drawing.client.listTools()).tools.find((entry) => entry.name === 'get_selection')?.description).toMatch(/It runs in the app: without a connected app it answers notAvailable\.$/);
+    await drawing.close();
 
     const app = model();
     const older = await appWith(app, { engine: app, picture: async () => '' }, HOST_OPERATIONS);

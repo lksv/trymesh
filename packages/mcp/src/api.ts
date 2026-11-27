@@ -425,6 +425,8 @@ export interface QueryDescription {
   summary: string;
   args: { name: string; description: string; required: boolean }[];
   returns: string;
+  // of an operation of the app: what the server does for it without a connected app (D81)
+  withoutApp?: string;
 }
 export function queryCatalog(): QueryDescription[] {
   return Object.entries(QUERIES as Record<string, AnyQuery>).map(([query, spec]) => ({
@@ -454,6 +456,7 @@ export function hostOperations(operations: HostOperationSet = HOST_OPERATIONS): 
       ...(spec.presentOnly ? [] : Object.entries(OPERATION_STATE_ARGS).map(([name, description]) => ({ name, description, required: false }))),
     ],
     returns: spec.returns,
+    ...(spec.withoutApp ? { withoutApp: spec.withoutApp } : {}),
   }));
 }
 
@@ -580,7 +583,7 @@ const constraintText = (entry: ConstraintDescription): string => {
 const formatText = (entry: { format: string; title: string; summary: string; extensions?: string[]; options: { name: string; description: string }[] }): string =>
   [`- ${entry.format} (${entry.title}${entry.extensions ? `, .${entry.extensions.join(', .')}` : ''}): ${entry.summary}`, ...(entry.options.length ? ['  options:', ...entry.options.map((option) => `  - ${option.name}: ${option.description}`)] : ['  options: none'])].join('\n');
 const operationText = (entry: QueryDescription): string =>
-  [`- ${entry.query} (${entry.title}): ${entry.summary}`, ...(entry.args.length ? ['  arguments:', ...entry.args.map((arg) => `  - ${arg.name}${arg.required ? '' : ' (optional)'}: ${arg.description}`)] : ['  arguments: none']), `  returns: ${entry.returns}`].join('\n');
+  [`- ${entry.query} (${entry.title}): ${entry.summary}`, ...(entry.args.length ? ['  arguments:', ...entry.args.map((arg) => `  - ${arg.name}${arg.required ? '' : ' (optional)'}: ${arg.description}`)] : ['  arguments: none']), `  returns: ${entry.returns}`, ...(entry.withoutApp ? [`  without the app: ${entry.withoutApp}`] : [])].join('\n');
 
 // The sections in the order of the whole text.
 export function apiSections(): ApiSection[] {
@@ -634,8 +637,8 @@ export function apiSections(): ApiSection[] {
         'An answer is the result, or an error with a code: invalidArguments (an argument has the wrong shape or range), notAvailable (something named is not in the state asked about), failed (the computation gave up).',
       ...queries.map(queryText),
     ]),
-    section('operations', 'Operations of the app', 'What only the running app can do (a picture of the model, what the user selected), each a tool of its own.', [
-      'What only the running app can do. Each is a tool of its own, named as here, with these arguments; without a connected app it answers notAvailable. An operation that lists `at` and `after` takes them as the tool query does: its other arguments are checked in that state and it works on it, and nothing is written. One that answers about the app as it is now (get_selection) takes neither.',
+    section('operations', 'Operations of the app', 'A picture of the model and what the user selected in the app, each a tool of its own. The selection needs the running app; the picture is drawn by the server when no app is connected.', [
+      'What the app does for the AI. Each is a tool of its own, named as here, with these arguments. Without a connected app an operation answers notAvailable, unless its entry says what the server does then ("without the app"). An operation that lists `at` and `after` takes them as the tool query does: its other arguments are checked in that state and it works on it, and nothing is written. One that answers about the app as it is now (get_selection) takes neither.',
       ...(operations.length ? operations.map(operationText) : ['(none yet)']),
     ]),
     section('catalogs', 'Catalogs', 'The tables of data of the engine (hardware, materials), read by the query catalog.', [

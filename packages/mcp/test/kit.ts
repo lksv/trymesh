@@ -21,9 +21,9 @@ export interface Session {
   close(): Promise<void>;
 }
 
-export async function connect(options: { engine?: Engine; bridge?: Bridge; file?: string; operations?: HostOperationSet } & Pick<TrymeshServerOptions, 'bridgeFailure' | 'reopenBridge'> = {}): Promise<Session> {
+export async function connect(options: { engine?: Engine; bridge?: Bridge; file?: string; operations?: HostOperationSet } & Pick<TrymeshServerOptions, 'bridgeFailure' | 'reopenBridge' | 'view'> = {}): Promise<Session> {
   const engine = options.engine ?? newEngine();
-  const server = createTrymeshServer({ engine, bridge: options.bridge, file: options.file, operations: options.operations, bridgeFailure: options.bridgeFailure, reopenBridge: options.reopenBridge });
+  const server = createTrymeshServer({ engine, bridge: options.bridge, file: options.file, operations: options.operations, bridgeFailure: options.bridgeFailure, reopenBridge: options.reopenBridge, view: options.view });
   const client = new Client({ name: 'test', version: '0' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);

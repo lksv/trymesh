@@ -1,8 +1,11 @@
-// Operations of the app (D37): something only a running app can do, such as a picture of the
-// viewport. An operation is not a query: the engine has no renderer, and the operation is
-// asynchronous. It is described like a query (`ArgSpecs`) and offered as a tool of its own, named
-// by its key here; over a document from a file it answers `notAvailable`. (A tool per operation,
-// unlike the queries: two operations exist. If they multiply they get one general tool.)
+// Operations of the app (D37): what the app does for the AI beside the engine, such as a picture of
+// the model or what the user selected. An operation is not a query: the engine has no renderer,
+// and the operation is asynchronous. It is described like a query (`ArgSpecs`) and offered as a
+// tool of its own, named by its key here. It runs in a host: the app's, or, when no app is
+// connected and the operation says what the server does then (`withoutApp`), the server's own
+// (`{ engine, view }`, D81: the picture); any other operation then answers `notAvailable`. (A tool
+// per operation, unlike the queries: two operations exist. If they multiply they get one general
+// tool.)
 //
 // A package adds an operation as an entry of `HOST_OPERATIONS` with a line in the map
 // `HostOperations`, and what it needs of the app as a member of `AppHost`; both interfaces are
@@ -32,6 +35,12 @@ export interface HostOperation<S> {
   // takes no state path, so `at` and `after` are not in its schema and a call with either is
   // refused; it runs on the present state of the engine.
   presentOnly?: true;
+  // What the server does for the operation when no app is connected, as a sentence for the AI (the
+  // description of the tool and describe_api end with it). Absent: `notAvailable`. Set only when
+  // the operation runs with the server's host, `{ engine, view }`: the compiler does not check it,
+  // so an operation that needs another member of `AppHost` (such as `selection`) must not set it,
+  // and a test runs every operation that sets it in that host (D81).
+  withoutApp?: string;
   // Answers like a query: `ok: false` with a code for what the caller can do something about.
   // `state` is the state the call asks about (`at` and `after` on the path, 5b): the arguments were
   // checked in it, and the operation works on it. `path`: `at` and `after` as the caller gave them,
@@ -60,6 +69,7 @@ export interface AnyHostOperation {
   returns: string;
   args: ArgSpecs;
   presentOnly?: true;
+  withoutApp?: string;
   run: (host: Host, args: never, state: EngineState, path: OperationPath) => Promise<QueryOutcome<ToolAnswer>>;
 }
 export interface OperationPath {
@@ -90,7 +100,8 @@ export function hostOperationProblems(operations: HostOperationSet, taken: reado
 }
 export const isHostOperation = (name: string, operations: HostOperationSet = HOST_OPERATIONS): boolean => own(operations, name);
 
-// What the server answers when no app is connected: the operation has nothing to run in.
+// What the server answers when no app is connected and the operation has nothing to run in: it
+// says nothing of what the server does then (`withoutApp`), or the server has no view of its own.
 export const noAppText = (name: string): string => `notAvailable: ${name}: the operation runs in the app and no app is connected (the tools work with the server's own document). Open the app and turn on the connection with its button AI.`;
 
 const refused = (name: string, error: { code: string; message: string; arg?: ArgPath }): ToolOutcome => ({ ok: false, error: `${error.code}: ${error.message.startsWith(`${name}: `) ? '' : `${name}: `}${error.message}` });

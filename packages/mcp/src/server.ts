@@ -9,8 +9,9 @@ import { type Command, EXPORT_FORMATS, type Engine, IMPORT_FORMATS, type Documen
 import { type Bridge, type BridgeFailure, DEFAULT_BRIDGE_PORT } from './bridge';
 import { Failure, type OutFile, type Wording, writeExport } from './export-writer';
 import { hostOperations } from './api';
-import { HOST_OPERATIONS, type HostOperationSet, hostOperationProblems, isHostOperation, noAppText } from './host';
+import { HOST_OPERATIONS, type Host, type HostOperationSet, callHostOperation, hostOperationProblems, isHostOperation, noAppText } from './host';
 import { type Json, type JsonSchema, OUTLINE_BRIDGE_TOOL, type ToolAnswer, type ToolOutcome, ToolError, argumentProblem, callTool, storedDocument, tools } from './tools';
+import type { ViewCapability } from './view-image';
 
 export interface TrymeshServerOptions {
   engine: Engine; // the server's own engine; used when no app is connected
@@ -22,6 +23,9 @@ export interface TrymeshServerOptions {
   reopenBridge?: () => Promise<{ bridge: Bridge } | { failure: BridgeFailure }>;
   file?: string; // the file the document of the own engine comes from
   operations?: HostOperationSet; // the operations of the app offered as tools; the registry by default (tests give their own)
+  // The server's own view (D81: `serverView`): with it, an operation that says what the server does
+  // without the app (`withoutApp`) runs in the host `{ engine, view }` when no app is connected.
+  view?: ViewCapability;
 }
 
 interface FileTool {
@@ -87,7 +91,11 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         : `The bridge cannot listen on 127.0.0.1:${failure.port}. `) +
       'The tools work on the own document of this server, and it does not try the port again by itself: once the port is free, session_status with `openBridge: true` takes it (only when the app should be bridged to this server, not to the session that had it).',
   });
-  const operations = options.operations ?? HOST_OPERATIONS;
+  const operations: HostOperationSet = options.operations ?? HOST_OPERATIONS;
+  // the host of the server itself, for an operation that runs without the app (D81)
+  const ownHost: Host | undefined = options.view ? { engine, view: options.view } : undefined;
+  // (asked only of a name that is an operation, `isHostOperation`)
+  const runsWithoutApp = (name: string): boolean => ownHost !== undefined && operations[name].withoutApp !== undefined;
   // Each document has its own file: one for the server's own document, another for the document in the app.
   // The app's file holds only for the duration of one connection and only for the document that was open
   // in it when it was saved to the file or loaded from it: after New or Open in the app it no longer
@@ -503,7 +511,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
   const operationTools = () =>
     hostOperations(operations).map((entry) => ({
       name: entry.query,
-      description: `${entry.summary} Returns ${entry.returns} It runs in the app: without a connected app it answers notAvailable.`,
+      description: `${entry.summary} Returns ${entry.returns} ${ownHost && entry.withoutApp ? entry.withoutApp : 'It runs in the app: without a connected app it answers notAvailable.'}`,
       inputSchema: {
         type: 'object',
         // `at` and `after` of the path (5b) with their types, as the tool `query` declares them
@@ -546,8 +554,9 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
       }
       if (isHostOperation(name, operations)) {
         const session = bridge?.session();
-        if (session === undefined) return reply(noAppText(name), true);
-        const outcome = await call(session, name, args);
+        // no app: the server's own host, for an operation that says what the server does then
+        if (session === undefined && !runsWithoutApp(name)) return reply(noAppText(name), true);
+        const outcome = session === undefined ? await callHostOperation(ownHost, name, args, operations) : await call(session, name, args);
         return outcome.ok ? answer(name, outcome.result as ToolAnswer) : reply(outcome.error, true);
       }
       if (name.startsWith('_')) return reply(`unknown tool "${name}"`, true);

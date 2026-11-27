@@ -1,6 +1,6 @@
 # M1: every copy of a pattern as a tool of a combine
 
-Design of 2026-11-27 for the medium finding M1 of the Gridfinity session (backlog row "All the bodies of a pattern as the tools of a combine"); revised the same day after the independent review `docs/gridfinity/reviews/fable-A.md`. Decision number: `D7x`. State: designed, not implemented. Lines are cited against `HEAD` `2478272`.
+Design of 2026-11-27 for the medium finding M1 of the Gridfinity session (backlog row "All the bodies of a pattern as the tools of a combine"); revised the same day after the independent reviews `docs/gridfinity/reviews/fable-A.md` and `docs/gridfinity/reviews/opus-A.md`. Decision number: `D7x` (D75 and D76 are taken). State: designed, not implemented. Lines are cited against `HEAD` `d9fa76d` of the branch `gridfinity/medium`.
 
 **Straightforward: yes.** It is the largest of the three points (a reference kind, a registry member, a state slot, the expansion, the rule of face names, the app's form) and gets a full review.
 
@@ -8,6 +8,8 @@ Design of 2026-11-27 for the medium finding M1 of the Gridfinity session (backlo
 
 - **Question:** is it right that `{ copiesOf: "<pattern>" }` stands for the copies only, and the source body is listed beside it (`tools: ["cutter", { copiesOf: "cutters" }]`), where the backlog row says "its source body and all its copies"?
 - **If the answer is no:** the entry includes the source. The state slot then also records the source of the pattern, the target is left out without a word when it is the source or a copy, and the examples and the sentences for the AI change; the validation, the rule of face names and the app's form stay.
+- **The strongest argument for the other answer** (second review): a source listed beside the entry stays the old body when the source of the pattern is changed (`updateFeature { source: { body } }` of the pattern). The old body is then still a tool, and the new source stays in the model as a body, with no error. An entry that included the source would follow the change.
+- **What the design does about it: nothing in the engine**, neither a warning nor a refusal. The state cannot tell a body listed because it was the source from any other tool, and a warning for "the source of the pattern is neither the target nor a tool" would fire on every list that means it. The sentence for the AI on patterns says to change the tool together with the source, and the edge case is a row of section 4 and of the decision.
 
 The design also drops the row's "cheaper half" (a warning for a copy no later feature uses); the reason is in section 8.
 
@@ -17,12 +19,12 @@ A count of copies is a parameter of most parametric parts (the compartments of a
 
 ## 2. What the code says today
 
-- **The combine** (`packages/engine/src/features/combine.ts`): `tools: Id[]`, validated as a non-empty list of strings, none twice, none the target, each a body reference (`:23-27`). The step takes the missing bodies of `[target, ...tools]` as `brokenReference` (`:39-40`) and applies the tools in the order of the list (`:51-85`). With a clearance the moved faces of tool `i` get the next free numbers (`:63-64`) and the tag `{ pattern: <combine>, index: i + 1 }` (`:65`); they enter the face table only when the tool changed the target (`:75-84`), and the first free number handed to the boolean counts them (`:70`). With `keepTools: false` the tools are deleted (`:87`).
-- **The pattern of a body** (`packages/engine/src/features/pattern.ts:93-116`) creates `<pattern>/<number>` and reports them in `FeatureResult.bodies` in the order of their numbers (`:115`); a count of 1 gives `[]`. `createsBody` accepts any number from 1 (`:250`), because the count may be an expression: whether a copy exists shows only in the recompute.
-- **References** (`packages/engine/src/validation.ts:219-230`, `packages/engine/src/features/index.ts:113-179`): a `FeatureRef` has a kind; `requireRef` decides by the registry whether the target fits. The kind `pattern` is taken (the feature in a copy tag, `tagsFaces`). `featureRefs` (`packages/engine/src/document.ts:191-203`) maps every reference to a feature for `moveFeature`. `bodyRefs` (`features/index.ts:36`) keeps the kind `body` only; its one reader outside the engine is the split form, which lists the later features that still name the body of a split (`stillOnBody`, `packages/app/src/features/split.ts:82-86`).
-- **The state** (`packages/engine/src/recompute/state.ts:18-40`) has no record of what a pattern copied: `features[p].bodies` is `[]` both for a pattern of a body with a count of 1 and for a pattern of features. A step does not see the document, so it cannot ask the pattern for its source.
+- **The combine** (`packages/engine/src/features/combine.ts`): `tools: Id[]`, validated as a non-empty list of strings, none twice, none the target, each a body reference (`:23-27`). The step takes the missing bodies of `[target, ...tools]` as `brokenReference` (`:39-40`) and applies the tools in the order of the list (`:51-86`). With a clearance the moved faces of tool `i` get the next free numbers (`:63-64`) and the tag `{ pattern: <combine>, index: i + 1 }` (`:65`); they enter the face table only when the tool changed the target (`:76-85`), and the first free number handed to the boolean counts them (`:70`). A refused union gets the advice of D76 after its message (`:71-74`). With `keepTools: false` the tools are deleted (`:88`). The warning `noEffect` says "only the tools in refs" when fewer tools were idle than `feature.tools` has entries (`:89`).
+- **The pattern of a body** (`packages/engine/src/features/pattern.ts:93-116`; its places come from a function that is itself called `copiesOf`, `:148`, called at `:88`) creates `<pattern>/<number>` and reports them in `FeatureResult.bodies` in the order of their numbers (`:115`); a count of 1 gives `[]`. `createsBody` accepts any number from 1 (`:250`), because the count may be an expression: whether a copy exists shows only in the recompute.
+- **References** (`packages/engine/src/validation.ts:219-230`, `packages/engine/src/features/index.ts:113-179`): a `FeatureRef` has a kind; `requireRef` decides by the registry whether the target fits. The kind `pattern` is taken (the feature in a copy tag, `tagsFaces`). `featureRefs` (`packages/engine/src/document.ts:191-203`) maps every reference to a feature for `moveFeature`. `bodyRefs` (`features/index.ts:36`) keeps the kind `body` only; its one reader outside the engine is the split form, which lists the later features that still name the body of a split (`stillOnBody`, `packages/app/src/features/split.ts:82-86`). The registry is read by the app through such exported readers (`bodyRefs`, `producesTool`, `features/index.ts:36-38`), not by looking into a feature.
+- **The state** (`packages/engine/src/recompute/state.ts:18-40`) has no record of what a pattern copied: `features[p].bodies` is `[]` both for a pattern of a body with a count of 1 and for a pattern of features. A step sees of the document only what its module names by `input(feature, doc)` (D55, `packages/engine/src/evaluate.ts:137-139`): one object, compared by identity for the memo. Section 8 says why the design does not use it.
 - **The app** (`packages/app/src/features/combine.ts:62-66`): a checkbox per body before the feature; the summary names the tools by `host.bodyName` (`:112`). A face of a pocket is labelled "in the pocket of tool N of …" from the index of the tag (`packages/app/src/issue-text.ts:67`).
-- **MCP** (`packages/mcp/src/api.ts`): the convention on body IDs (`:57`, in `CONVENTIONS`, the text an AI reads first) says of copies "read them from `bodies` of the pattern in get_model", which today leads to a list of IDs. The pattern paragraph (`:98-104`) and the combine paragraph (`:111`) are in `MODELLING`. `describe_api` prints the comment of `CombineFeature` (`packages/engine/src/types.ts:803-839`).
+- **MCP** (`packages/mcp/src/api.ts`): the convention on body IDs (`:57`, in `CONVENTIONS`, the text an AI reads first) says of copies "read them from `bodies` of the pattern in get_model", which today leads to a list of IDs. The pattern paragraph (`:98-104`) and the combine paragraph (`:111`, which since D76 ends with the advice on a refused union) are in `MODELLING`. `describe_api` prints the comment of `CombineFeature` (`packages/engine/src/types.ts:803-839`).
 - **Docs**: `docs/architecture/naming.md:46` states the tag index as "the place of the tool in tools".
 
 **The claims of the backlog row, measured** on the saved bin (`pockets`: a difference of `bin` with `cutter`, `cutters/1`, `cutters/2`, `keepTools: false`; `cutters` a row with the count `divx`):
@@ -57,7 +59,7 @@ Example, the bin: `tools: ["cutter", { "copiesOf": "cutters" }]`. A spoke joined
 **Why the source is not included.**
 
 - The source of a pattern is very often the **target** (a tooth, a spoke or a rib joined with its own copies). "Source and copies" would then need a rule that silently leaves the target out, or a flag.
-- The step cannot know the source: the state does not hold it and the source may have been changed, split or used up since the pattern.
+- The step does not know the source: the state does not hold it, and the source may have been changed, split or used up since the pattern.
 - `{ copiesOf }` names exactly the bodies the pattern creates (`FeatureResult.bodies`), which is the set whose size changes with the count. One more ID in the list for the source is no burden and says what happens.
 
 ### Validation (`packages/engine/src/validation.ts`, used by `features/combine.ts`)
@@ -68,7 +70,7 @@ A shared reader, so that another list of bodies can take the entry later with on
 - `bodyEntryRefs(entries, path): FeatureRef[]`: `{ path, id, kind: 'body' }` or `{ path, id: copiesOf, kind: 'copies' }`.
 - The combine adds its own two rules: the target is no tool (today's), and the target is no copy of a pattern the tools name as a whole ("the target `spokes/1` is one of the copies of `spokes`"; such a combine lists the other copies one by one).
 
-**The reference kind `copies`** (`RefKind`, `REF_LABEL.copies = 'a pattern of a body'`): the target must be a feature whose module answers the new optional member `copiesBody?(f): boolean` ("does the feature make numbered copies of a body, `<feature>/<number>`, that `{ copiesOf }` stands for?"; the pattern: `f.source.type === 'body'`; absent: never), and lie before the referring feature. `requireRef` gets one branch next to `pattern` and `insertion` (`features/index.ts:163-173`).
+**The reference kind `copies`** (`RefKind`, `REF_LABEL.copies = 'a pattern of a body'`): the target must be a feature whose module answers the new optional member `copiesBody?(f): boolean` ("does the feature make numbered copies of a body, `<feature>/<number>`, that `{ copiesOf }` stands for?"; the pattern: `f.source.type === 'body'`; absent: never), and lie before the referring feature. `requireRef` gets one branch next to `pattern` and `insertion` (`features/index.ts:163-173`). The engine exports the reader **`copiesBody(feature): boolean`** beside `producesTool` and `bodyRefs`, for the app's form: the app does not look into `source` to decide what a pattern is.
 
 **Why a member of its own.** No member the registry has says "a pattern of a body": `bodySource` is defined by the pattern of a body (`pattern.ts:252`) and by the split too (`packages/engine/src/features/split.ts:76`), and is asked per body, not per feature; `info.bodies === 'derived'` is also an insertion; `createsBody(f, '1')` would be a question in disguise. `requireRef` must not ask `target.type === 'pattern'` and look into `source` itself: what a type is like is the module's to say.
 
@@ -78,7 +80,7 @@ A shared reader, so that another list of bodies can take the entry later with on
 
 ### Recompute
 
-**The state** gets `copies: Record<Id, Id[]>`: per pattern of a body that ran, its copies in the order of their numbers (what it reports in `bodies`), also `[]` for a count of 1. Set by the step of the pattern (`pattern.ts:115`), empty in the first state (`packages/engine/src/evaluate.ts:127`). A pattern of features, a pattern in error and a suppressed one have no entry. An insertion does not bring the entries of its stored document into the state of the host (the inner state is separate, `packages/engine/src/features/insert.ts:106-107`), so a pattern of the host and one of an inserted document with the same ID are not confused.
+**The state** gets `copies: Record<Id, Id[]>`: per pattern of a body that ran, its copies in the order of their numbers (what it reports in `bodies`), also `[]` for a count of 1. Set by the step of the pattern (`pattern.ts:115`), empty in the first state (`packages/engine/src/evaluate.ts:127`). **A name to free:** the function `copiesOf(transform, state)` of `features/pattern.ts` (`:148`) is renamed `placesOf` in this point, so that `copiesOf` means the key of the document and `copies` the slot of the state; the private function of the same name in `references/pattern.ts` (`:244`, the copies of a sketch pattern) stays until the profile half of section 9. A pattern of features, a pattern in error and a suppressed one have no entry. An insertion does not bring the entries of its stored document into the state of the host (the inner state is separate, `packages/engine/src/features/insert.ts:106-107`), so a pattern of the host and one of an inserted document with the same ID are not confused.
 
 **The expansion** (`recompute/services.ts`): `bodiesOf(entries, state): { bodies: { id: Id; place: number }[] } | { missing: Id[] }`, `place` the place of the entry in the list from 1.
 
@@ -86,7 +88,7 @@ A shared reader, so that another list of bodies can take the entry later with on
 - `{ copiesOf: p }`: no `state.copies[p]` is missing with `p` (the pattern is removed, suppressed, in error, or is a pattern of features now). Otherwise every ID of `state.copies[p]` in its order; one that is no body of the state any more (an earlier combine used it up) is missing with its ID, as a copy listed by its ID is today.
 - Anything missing is `brokenReference` with the IDs in `refs`, before any tool is applied (as `combine.ts:39-40`).
 
-**The step of the combine** works on the expanded list: the check of imported bodies, the booleans one after another in the order of the entries and, within an entry, of the numbers, `noEffect` with the body IDs of the idle tools, `emptyResult`, `kernelFailure` and `invalidClearance` with the body ID, and `keepTools: false` deletes every expanded body. `refs` always name bodies, never the entry.
+**The step of the combine** works on the expanded list: the check of imported bodies, the booleans one after another in the order of the entries and, within an entry, of the numbers, `noEffect` with the body IDs of the idle tools, `emptyResult`, `kernelFailure` (with the advice of D76 for a union, as today) and `invalidClearance` with the body ID, and `keepTools: false` deletes every expanded body. `refs` always name bodies, never the entry. **The detail of `noEffect` counts bodies:** "only the tools in refs; the others changed the target" is said when fewer bodies were idle than the expanded list has, not than `tools` has entries (`combine.ts:89`); with one `{ copiesOf }` entry and one idle copy of three the comparison by entries would lose it.
 
 **No copy and no other tool** (a count of 1, `tools: [{ copiesOf }]`): the combine has nothing to do and is `ok` with no warning; the target is unchanged, for every operation (an intersection with no tool keeps the target). A count of 1 is a valid variant of the part, not a mistake.
 
@@ -98,12 +100,13 @@ The index of the tag of a moved face is **the place of the entry in `tools`**, n
 
 - Per entry the step keeps a map **from the number a face has on the tool to the number its moved face got**. It starts empty at every entry, so for plain entries nothing is ever shared and the step does what it does today.
 - For a tool of the entry, a face the map holds takes that number; the others are numbered `faceNames.length + k`, `k` counting **the new faces only**, and only they are in `added`. The first free number handed to `booleanOfBodies` is `faceNames.length + added.length`, as at `combine.ts:70`.
-- The map and the face table are filled when the tool changed the target, as today (`:75-84`). **An idle copy leaves nothing behind**: when copy 1 misses the target and copy 2 hits it, copy 2 numbers the shared face anew and its numbers enter the table.
+- The map and the face table are filled when the tool changed the target, as today (`:76-85`). **An idle copy leaves nothing behind**: when copy 1 misses the target and copy 2 hits it, copy 2 numbers the shared face anew and its numbers enter the table.
 - **A reused number must describe the same surface.** The moved `FaceInfo` of the tool is compared field by field with the one the table holds for that number (both come from one description moved by one clearance, so they are equal to the bit when the material lies on the same side). A difference is `kernelFailure` with the tool and the face in the detail, never a silent keep of the first.
+- **Why a reused number is safe in the boolean.** `booleanOfBodies` gives every face number of the tool a temporary number from `firstFree` on for the call and puts it back in the result (`packages/engine/src/recompute/body-boolean.ts:203-221`), so the operands share no number while the kernel works, although the target already carries the number from copy 1. In the result the face of both copies has the one number, as a face of a tool that lies on two bodies has today.
 
 ### The app (`packages/app/src/features/combine.ts`, `split.ts`; light)
 
-- Under *Tools*, for every pattern of a body before the feature (`document.features` up to the index with `source.type === 'body'`), a checkbox **"All copies of <pattern name> (N now)"**. Ticked, it puts `{ copiesOf }` at the end of `tools`, removes the copies of that pattern from the list and hides their checkboxes. A pattern the list names that is gone stays listed as missing, as a body does.
+- Under *Tools*, for every pattern of a body before the feature (the features up to the index for which the engine's `copiesBody(feature)` answers true), a checkbox **"All copies of <pattern name> (N now)"**. Ticked, it puts `{ copiesOf }` at the end of `tools`, removes the copies of that pattern from the list and hides their checkboxes. A pattern the list names that is gone stays listed as missing, as a body does.
 - `changed()` also drops `{ copiesOf: p }` when the new target is a copy of `p`. A click in the view on a copy whose pattern is ticked changes nothing and says "among all copies of <pattern>".
 - The summary names an entry "all copies of <pattern name>". The label of a pocket face stays "in the pocket of tool N of …"; N is the place in the list.
 - The split form's `stillOnBody` asks `namesBody` (above).
@@ -114,8 +117,8 @@ The index of the tag of a moved face is **the place of the entry in `tools`**, n
 `describe_api` takes the comments of `BodyEntry`, `CopiesRef` and `CombineFeature` in `types.ts` (within the section markers; `CombineFeature` says: the entries, the order, that `{ copiesOf }` leaves out the source, a count of 1, the index of the tag). The texts, each with its array:
 
 - **`CONVENTIONS`, the sentence on body IDs (`:57`).** After "…, listed in `bodies` of the pattern in get_model." add: "As tools of a combine name the copies all at once with `{ copiesOf: \"<pattern>\" }`, which follows the count; an ID such as `<pattern>/2` names that one copy and breaks when the count no longer makes it."
-- **`MODELLING`, the pattern paragraph (`:103`).** After "… so what a mirrored half should also get is modelled before the mirror." add: "Copies that are tools of a combine are named there by `{ copiesOf: \"<pattern>\" }`, not one by one."
-- **`MODELLING`, the combine paragraph (`:111`).** After "(a later feature that names a tool that left is a brokenReference)." add: "An entry of `tools` is a body ID or `{ copiesOf: \"<pattern>\" }`: every copy of a pattern of a body, whatever its count, without the source body. List the source next to it when it is a tool too (`tools: [\"cutter\", { copiesOf: \"cutters\" }]`); a part joined with its own copies is `target: \"spoke\", tools: [{ copiesOf: \"spokes\" }]`. Do not list `p/1`, `p/2` one by one when the count is an expression: a copy the list does not name stays in the model as a body, and one the count no longer makes breaks the combine." In the same paragraph "index: <the tool in tools, from 1>" becomes "index: <the place of the entry in tools, from 1; the copies of one `copiesOf` share it and differ by the tag of their pattern>".
+- **`MODELLING`, the pattern paragraph (`:103`).** After "… so what a mirrored half should also get is modelled before the mirror." add: "Copies that are tools of a combine are named there by `{ copiesOf: \"<pattern>\" }`, not one by one; the source body is listed there by its ID, so when the source of the pattern is changed to another body, change it among the tools too."
+- **`MODELLING`, the combine paragraph (`:111`).** After "(a later feature that names a tool that left is a brokenReference)." add: "An entry of `tools` is a body ID or `{ copiesOf: \"<pattern>\" }`: every copy of a pattern of a body, whatever its count, without the source body. List the source next to it when it is a tool too (`tools: [\"cutter\", { copiesOf: \"cutters\" }]`); a part joined with its own copies is `target: \"spoke\", tools: [{ copiesOf: \"spokes\" }]`. Do not list `p/1`, `p/2` one by one when the count is an expression: a copy the list does not name stays in the model as a body, and one the count no longer makes breaks the combine. `copiesOf` is for a union or a difference: an intersection is made with one tool after another, so copies that do not overlap each other leave nothing (emptyResult)." The sentences go before the advice of D76 on a refused union, which ends the paragraph. In the same paragraph "index: <the tool in tools, from 1>" becomes "index: <the place of the entry in tools, from 1; the copies of one `copiesOf` share it and differ by the tag of their pattern>".
 
 No new tool, query or `Engine` method.
 
@@ -140,7 +143,9 @@ No new tool, query or `Engine` method.
 | An imported body among the copies | `importedTarget` with those bodies, as today |
 | A clearance | Tags by the place of the entry; names stable under a change of the count |
 | A clearance, a face shared by copies | One number per entry (above); copy 1 idle and copy 2 hitting: the numbers of copy 2 enter the table; surfaces that differ: `kernelFailure` |
-| Some copies miss the target | `noEffect` with their IDs, "only the tools in refs" |
+| Some copies miss the target | `noEffect` with their IDs and "only the tools in refs", counted over the expanded bodies: also for one `{ copiesOf }` entry with one idle copy of three |
+| An intersection with a set | Made with one copy after another, as with listed tools (`types.ts:803-807`): copies that do not overlap each other end in `emptyResult`. Allowed (overlapping copies have a common part); the text for the AI says the entry is for a union or a difference |
+| The source of the pattern changed to another body (`updateFeature` of the pattern) | The copies follow; a source listed among the tools stays the old body, and the new source stays in the model as a body, with no error. Not caught by the engine (the owner question at the top); the tools are changed with the source |
 | One copy empties the target or fails in the kernel | The combine is in error with that body; nothing changes and no tool leaves (atomic, as today) |
 | Undo | The document before; nothing special |
 | `moveFeature` | The combine cannot move before the pattern, nor the pattern after it |
@@ -155,12 +160,15 @@ No new tool, query or `Engine` method.
 
 ## 5. Tests the implementation owes
 
-- `packages/engine/test/combine.test.ts`: the validator (an entry of each kind; the refusals: an entry twice, a copy next to its set, the target in the set, a `copiesOf` that names a pattern of features, a body, a later feature, a field beside `copiesOf`); `refs`, `featureRefs` and `namesBody`; `moveFeature` both ways; `updateFeature` with a repeated broken reference; a document of today loads unchanged; the round trip `addFeature(featureInput(f))`.
+- `packages/engine/test/combine.test.ts`: the validator (an entry of each kind; the refusals: an entry twice, a copy next to its set, the target in the set, a `copiesOf` that names a pattern of features, a body, a later feature, a field beside `copiesOf`); `refs`, `featureRefs`, `namesBody` and `copiesBody`; `moveFeature` both ways; `updateFeature` with a repeated broken reference; a document of today loads unchanged; the round trip `addFeature(featureInput(f))`.
 - `packages/engine/test/document.test.ts` or `pattern.test.ts`: the kind `copies` in `requireRef`.
 - `packages/engine/test/insert.test.ts`: a stored document with `copiesOf` loads and recomputes inside an insertion; a host pattern with the ID of a pattern of the inserted document is not confused with it.
 - `packages/scenarios/test/combine.test.ts` (real adapters):
   - a block with a row of cutter bodies whose count is a parameter, stepped 3 → 4 → 1 → 3: the volume follows, no body but the target is left, no error, and **the parts list and the mass** (the queries `partsList` and `mass`) count one part at every count;
-  - the grid; the spoke joined with its copies; the pattern suppressed and changed to features; a copy used up earlier; `noEffect` for a copy outside the target;
+  - the grid; the spoke joined with its copies; the pattern suppressed and changed to features; a copy used up earlier;
+  - `noEffect` for a copy outside the target, with one `{ copiesOf }` entry and one idle copy of three: the detail "only the tools in refs" is there;
+  - an intersection with copies that overlap (a result) and that do not (`emptyResult`);
+  - the source of the pattern changed to another body while the old one is listed as a tool: what the model then holds, pinned as the known behaviour;
   - a clearance with the names of the pocket faces at two counts (the names of the lower count are a subset);
   - a later cut over two copies: one number for its moved face, for a planar face and for **a shared cylinder face** (a round cut over both copies);
   - **copy 1 idle and copy 2 hitting** with such a shared face: the face is in the table once, with the numbers of copy 2.
@@ -170,7 +178,7 @@ No new tool, query or `Engine` method.
 
 ## 6. Docs to update
 
-- `docs/architecture/combine.md` (the type, validation, the step, the tag index, the shared face), `docs/architecture/naming.md:46` (the row "A combine with a clearance": the place of the entry, the number shared within an entry), `docs/architecture/pattern.md` ("A pattern of a body": the state slot `copies` and who reads it), `docs/architecture/recompute.md` (the state), `docs/architecture/document.md` (the reference kind, `copiesBody` of the registry, `namesBody`), `docs/architecture/ai.md` (the changed texts).
+- `docs/architecture/combine.md` (the type, validation, the step, the tag index, the shared face), `docs/architecture/naming.md:46` (the row "A combine with a clearance": the place of the entry, the number shared within an entry), `docs/architecture/pattern.md` ("A pattern of a body": the state slot `copies` and who reads it; `copiesOf` of `features/pattern.ts` is `placesOf` there), `docs/architecture/recompute.md` (the state), `docs/architecture/document.md` (the reference kind, `copiesBody` of the registry, `namesBody`), `docs/architecture/ai.md` (the changed texts).
 - `docs/ui/combine.md` (the checkbox, the summary, the split form's line).
 - `docs/decisions.md`: `D7x` with the reasons of section 3, the owner's answer on the source, and the limits of section 4.
 - `docs/backlog.md`: remove the row; add "A list of bodies that takes `{ copiesOf }` elsewhere (targets, link, export, the copies of an inserted pattern)"; reword the row "A profile of every copy of an entry (6h)" as in section 9.
@@ -192,6 +200,9 @@ No new tool, query or `Engine` method.
 - **A missing pattern counts as no copies**: a pattern in error would let the combine run with the source alone and report `ok`.
 - **A warning for a copy no later feature uses** (the "cheaper half"): a pattern of bodies whose copies are parts (four feet, a row of pins) is the normal use and would warn for ever; a narrower warning (a combine names some copies of a pattern by ID and not all) still fires on a list that is meant. The conventions for the AI say to use `copiesOf` instead.
 - **The index of the tag by the expanded body**: every name of a pocket face would move when the count changes.
+- **The pattern handed to the step by `input(feature, doc)`** (D55) in place of the state slot: the memo keeps a step only while `input` is the same object, so it has to be one object of the document; a combine with two `{ copiesOf }` entries would need a list made anew at every run and would never be remembered. The document also tells only what kind the pattern is, not whether it ran or how many copies its count gave; that is in the state either way.
+- **A warning or a refusal for a source that is no tool** (the owner question): the engine cannot tell a list that forgot the new source from one that leaves the source out on purpose, and `updateFeature` of a pattern does not validate the features that refer to it (no command does).
+- **Refusing `{ copiesOf }` in an intersection**: copies that overlap have a common part, and a list of IDs is not refused either.
 - **A shared face found by its tagged name** (a lookup in the step's face table) instead of the map by number: the same result while a name has one number, but the map says what is meant and cannot hit a name of another entry.
 
 ## 9. The same idea for profiles ("A profile of every copy of an entry", 6h)
@@ -204,4 +215,7 @@ The two **do not share one mechanism**, and should share their **shape and rules
 
 ## Review
 
-Every finding of `docs/gridfinity/reviews/fable-A.md` on M1 is taken into the design; none is rejected. Where the review offered a choice (finding 3: extend `stillOnBody` or record a limit), the design extends it through `namesBody`.
+Every finding of `docs/gridfinity/reviews/fable-A.md` and of `docs/gridfinity/reviews/opus-A.md` on M1 is taken into the design; none is rejected.
+
+- First review: where it offered a choice (finding 3: extend `stillOnBody` or record a limit), the design extends it through `namesBody`.
+- Second review: its argument for including the source is at the top, for the owner, with what the design does about it (nothing in the engine, and why).

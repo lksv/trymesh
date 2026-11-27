@@ -1,6 +1,6 @@
 # M2: a chamfer at the mouth of a hole
 
-Design of 2026-11-27 for the medium finding M2 of the Gridfinity session (backlog row "A chamfer at the mouth of a hole"). Decision number: `D7x`. State: designed, not implemented; revised 2026-11-27 after the independent review (`docs/gridfinity/reviews/fable-B.md`, section "Review" at the end). Line numbers are of `master` at `2478272`.
+Design of 2026-11-27 for the medium finding M2 of the Gridfinity session (backlog row "A chamfer at the mouth of a hole"). Decision number: `D7x`. State: designed, not implemented; revised 2026-11-27 after two independent reviews (`docs/gridfinity/reviews/fable-B.md` and `opus-B.md`, section "Review" at the end). Line numbers are of the branch `gridfinity/medium` at `d9fa76d`.
 
 **Straightforward: yes.** The chamfer is a field of the shape of the hole, not an edge blend on its rim (decided here, reasons in section 3). Two deviations from the wording of the backlog row, both decided here, no question for the owner:
 
@@ -24,7 +24,7 @@ The rim of nearly every printed or drilled hole is broken: a magnet hole so the 
 
 **The claims of the backlog row, checked.**
 
-- "The chamfer is a feature of its own that names the rim edge of each copy": confirmed, and it works for one hole. Probe: a plate with a hole and a `chamfer` feature on the edge `{ a: P/endCap, b: H/holeBore/p1 }`, sizes 0.3, 0.8, 1.4, 1.6 and 3.2 on a bore of 3 mm, and the same on the rim of a counterbore of 6.5 mm: all `ok` (0.8 on the bore takes 3.573 mm³; 3.2 on the counterbore 2.4 deep is `blendDoesNotFit`, rightly). Neither rule about the axis of a circular edge meets a rim: the blend of a rim lies between the radius of the hole and that radius plus the size, never near the axis. (The rule itself is in flux: `f741ad2` on `master` refuses a blend within two lifts of the axis before the kernel; the branch `gridfinity/medium`, commit `a026873`, builds such a blend and reports a failure of the kernel there as `blendDoesNotFit`, and keeps only the refusal of a blend that reaches the axis.) So the edge blend is not broken here; what it lacks is structural.
+- "The chamfer is a feature of its own that names the rim edge of each copy": confirmed, and it works for one hole. Probe: a plate with a hole and a `chamfer` feature on the edge `{ a: P/endCap, b: H/holeBore/p1 }`, sizes 0.3, 0.8, 1.4, 1.6 and 3.2 on a bore of 3 mm, and the same on the rim of a counterbore of 6.5 mm: all `ok` (0.8 on the bore takes 3.573 mm³; 3.2 on the counterbore 2.4 deep is `blendDoesNotFit`, rightly). Neither rule about the axis of a circular edge meets a rim: the blend of a rim lies between the radius of the hole and that radius plus the size, never near the axis. (`f741ad2` refused a blend within two lifts of the axis before the kernel; this branch, commits `a026873` and `5189134`, builds such a blend and reports a failure of the kernel there as `blendDoesNotFit`, and keeps only the refusal of a blend that reaches the axis.) So the edge blend is not broken here; what it lacks is structural.
 - The saved bin did not use the edge chamfer but a second feature `holeCone` (a tapered cut over four circles `hr1` to `hr4` drawn around the hole points), patterned together with `magnetHoles`. That keeps the count right but needs a circle per hole in the sketch and repeats the diameter of the head.
 
 ## 3. The design
@@ -140,10 +140,10 @@ No change of the query, its arguments or the catalogs: it answers what the catal
 | Several points | The same chamfer at each; the overlap check counts it (`2 · (R + c)` apart at least) |
 | Count of a pattern of features down and up, a grid | Every copy has it: the product goal. The copies carry `holeChamfer` with their copy tag |
 | A mirrored copy (D53) | The cone is its own mirror image; `applyTool` turns the tool over as for every stack |
-| A pattern of a pattern, a pattern of bodies | Nothing special: the first repeats the recipe again, the second copies the faces with a tag |
+| A pattern of bodies (also of a copy another pattern made) whose body has the hole | The faces are copied with the tag of the pattern, `holeChamfer` among them. A pattern of features cannot take a pattern as its source (`packages/engine/src/features/pattern.ts:26`, `:254`), so there is no pattern of a pattern of holes to think of |
 | A copy far from the origin | Its `δ` is larger and is not checked again (the existing limit of the hole) |
 | Suppressed, in error | No tool and no recipe, as today; a pattern of it is `brokenReference` |
-| Kind changed to `countersink` or `nutPocket` by a patch | The shape is replaced whole; the chamfer and its expression go. A patch that carries `chamfer` to those kinds is an invalid command, also `chamfer: null` |
+| Kind changed to `countersink` or `nutPocket` by a patch | The shape is replaced whole; the chamfer and its expression go. A patch that carries a value of `chamfer` to those kinds is an invalid command. `chamfer: null` in such a patch is accepted when the hole had a chamfer (a removal is refused only where the feature before the patch lacks the path, `packages/engine/src/document.ts:604`, and the nulls of a new variant are dropped, `:235`): harmless, it asks for what happens anyway. Where the hole had none it is an invalid command |
 | `{ shape: { chamfer: null } }` on a plain hole or a counterbore without one | Accepted, changes nothing (a form sends it). On a countersink or a nut pocket: an invalid command |
 | Kind changed between `plain` and `counterbore` | Another variant replaces the shape, so a patch without the key drops the chamfer without a word, as every change of a variant drops what is not repeated; `MODELLING` says so and the form repeats it |
 | The form: a kind chosen whose remembered shape has another chamfer, or none | The chamfer of the draft wins (as its diameter does for a fresh shape) |
@@ -161,7 +161,7 @@ No change of the query, its arguments or the catalogs: it answers what the catal
 
 ## 5. Tests the implementation owes
 
-- `packages/engine/test/hole.test.ts`: the field accepted on `plain` and `counterbore`, with an expression, absent, zero; refused on the other two kinds with the clause; negative refused; `setField` adds it; `{ shape: { chamfer: null } }` removes it, also where there is none, on a plain hole and a counterbore, and is an invalid command on a countersink and a nut pocket; a change of kind drops it with its expression, and keeps it when the patch repeats it; `fieldsOf` lists it only while present; load of a document with and without it.
+- `packages/engine/test/hole.test.ts`: the field accepted on `plain` and `counterbore`, with an expression, absent, zero; refused on the other two kinds with the clause; negative refused; `setField` adds it; `{ shape: { chamfer: null } }` removes it, also where there is none, on a plain hole and a counterbore, and is an invalid command on a hole that is a countersink or a nut pocket already; a chamfered plain hole patched to a countersink with `chamfer: null` is accepted and has none; a change of kind drops it with its expression, and keeps it when the patch repeats it; `fieldsOf` lists it only while present; load of a document with and without it.
 - `packages/engine/test/face-roles.test.ts`: the new role keys and labels (`H/holeChamfer/p1`).
 - `packages/scenarios/test/hole.test.ts`: the volume of a chamfered plain hole and of a chamfered counterbore against the frustum of the polygons (the helper `polygon` is there); the faces by name; the surface of the cone (apex, half angle, axis) for a hole into a face and for one from a plane `from`; the two rims projected as circles; the refusals of check 1 and of the mark of "through all"; two holes that overlap only by their chamfers.
 - The same file, the Gridfinity regression: a counterbore with a chamfer in a pattern of features 3 × 2, the count raised to 4 × 2 and lowered to 1 × 1: the number of `holeChamfer` faces equals the number of holes each time, and the cut volume is the count times one hole.
@@ -202,3 +202,5 @@ No numbered scenario of its own: the chamfer joins the scenario of the hole.
 ## Review
 
 The independent review (`docs/gridfinity/reviews/fable-B.md`) found no blocker and seven minor points. All seven are in the text above: the line numbers, the condition of `removable`, `MODELLING` with its four changes, the rule of `shapeOfKind`, the view of the parts list, the probe row that showed nothing, and the clause about a change of `type`. None was rejected.
+
+The second review (`docs/gridfinity/reviews/opus-B.md`) found two wording points in section 4, both taken: `chamfer: null` in a patch to another kind is refused only where the hole had no chamfer, and the row about a pattern of a pattern described nothing that exists.

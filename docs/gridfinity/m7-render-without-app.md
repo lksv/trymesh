@@ -1,13 +1,23 @@
 # M7: a picture of the model without the running app
 
-Design of 2026-11-27 for the medium finding M7 of the Gridfinity session (backlog row "A picture of the model without the app"); revised the same day after the independent review (`docs/gridfinity/reviews/fable-C.md`). Decision number: `D7x`. State: designed, not implemented. Line numbers are those of `HEAD` at `2478272`.
+Design of 2026-11-27 for the medium finding M7 of the Gridfinity session (backlog row "A picture of the model without the app"); revised the same day after two independent reviews (`docs/gridfinity/reviews/fable-C.md`, `docs/gridfinity/reviews/opus-C.md`). Decision number: `D7x`. State: designed, not implemented. Line numbers are those of `HEAD` at `d9fa76d`.
 
 ## For the owner to confirm
 
-- **The question:** may `pako`, approved for the compression of 3MF (D2, D54), also compress the PNG of a picture, through the same port `Deflater` and the same adapter, with no new library?
-- **If the answer is no:** the PNG is written with stored blocks only. A picture of 800 × 600 is then 1.9 million characters of base64 in place of 22 thousand, nothing larger fits an answer, and the default size goes down to 640 × 480 (1.2 million characters).
+**The question: which compressor writes the PNG of a picture?** The PNG takes its compressor through the port `Deflater`, so the choice is one argument in `packages/mcp/src/main.ts` and nothing else in the code.
 
-The design recommends yes. The lists of approved libraries (`CLAUDE.md`, D2) are changed only after the owner's answer.
+| | (1) `pako`, the adapter the server already has (recommended) | (2) An adapter of the port over Node's built-in `node:zlib` |
+|---|---|---|
+| What it is | The same library behind the same port, the instance `main.ts` creates for the 3MF | Three lines in `main.ts`, for the picture only: `deflateRawSync` of `node:zlib` behind `Deflater` |
+| Approval | A second use of an approved library (D2, D54: approved for the compression of 3MF), so the owner's word is needed | None: no third-party library. The approval of `pako` stays scoped to 3MF |
+| The code in `main.ts` | `serverView({ deflater })`, with the deflater given to `createEngine` | `serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes, { level: 6 }) } })`, and an import of `node:zlib` |
+| The stream | The same bytes wherever it runs, the second guarantee of the port (`packages/engine/src/types.ts:1422`) | May differ between versions of Node (the zlib inside it), so it does not keep that guarantee: the object is for the picture only and is never given to the engine. No test pins the bytes of a picture |
+| Tests | Nothing new: the adapter has its own | Nothing new: `png.test.ts` inflates the PNG of each deflater it is given, one over `deflateRawSync` among them either way |
+| Docs | A note at D2, at D54 and in the list of `CLAUDE.md` (`:130`) that `pako` also compresses the PNG of a picture; the comment of `Deflater` names the second caller | None of those; `D7x` says that the picture is compressed by Node itself |
+
+The design recommends (1): one compressor in the server, nothing new to trust. The size of a picture should be about the same either way (both are zlib's DEFLATE at level 6; the sizes of section 7 were measured with `pako` only). If the item is implemented before the owner answers, (2) is the form that needs no answer, and the change to (1) afterwards is that one argument and the notes of the last row. The lists of approved libraries (`CLAUDE.md`, D2) are changed only after the owner says yes to (1).
+
+Stored blocks are not an alternative. They are what `pngOf` writes when it is given no deflater at all, or one that fails (a test, a caller without the port): a picture of 800 × 600 is then 1.9 million characters of base64 in place of 22 thousand.
 
 **Straightforward: yes**, with one deviation from the backlog row, decided here:
 
@@ -46,7 +56,7 @@ The size is one point of work in two commits: a move of code without a change of
 | `picture/camera.ts` | `packages/app/src/camera.ts` | `fittedCamera`, `FittedCamera`, `keptSide` |
 | `picture/pose.ts` | `packages/app/src/pose.ts` | the whole module |
 
-The files of the app keep exporting the names they exported (re-exports), so no other file of the app and no test changes. The move is right when the tests and the snapshots of the app pass untouched; it then needs no review by the rule of a pure move, since the new entry of `exports` is used by those re-exports. `drawPicture`, `viewCapability` and `savePicture` stay in the app: they need its `View`. The folder is shared arithmetic, not the server's alone: the scene of the app reads `pose.ts` at every frame, which the row of `docs/architecture/repository.md` says.
+The files of the app keep exporting the names they exported (re-exports), so no other file of the app and no test changes. The move is right when the tests and the snapshots of the app pass untouched. It gets a light review all the same, not none: the rule of a pure move asks for no change of a public type, and the new export path `@trymesh/mcp/picture` with the types of a picture is arguably one. `drawPicture`, `viewCapability` and `savePicture` stay in the app: they need its `View`. The folder is shared arithmetic, not the server's alone: the scene of the app reads `pose.ts` at every frame, which the row of `docs/architecture/repository.md` says.
 
 ### Part B: the view of the server
 
@@ -55,15 +65,15 @@ The files of the app keep exporting the names they exported (re-exports), so no 
 1. *The camera*: `fittedCamera(from, up, model.bodies, width, height)`. A point `p` lands at `x = width/2 + (p − center)·right / scale`, `y = height/2 − (p − center)·up / scale`, with the depth `(p − center)·back` (larger is nearer).
 2. *Samples*: two by two per pixel. A colour buffer filled with `BACKGROUND` and a depth buffer (`Float32Array`) filled with −∞, both at twice the width and height.
 3. *Bodies*: every triangle of `solid.triangles` over `solid.positions`, moved by the transform of its body when it has one. Its normal is the cross product of its sides. Without a cut a triangle that faces away from the camera is skipped (a body is closed); with a cut it is drawn, lit from its other side. A sample is covered when its centre has no negative barycentric coordinate; it is drawn when its depth is greater than the stored one.
-4. *The shade*: the colour of the body times `SHADE_FLOOR + (1 − SHADE_FLOOR) · max(0, n · l)`, with `l` the direction `0.4 · right + 0.7 · up + back` normalised (the light hangs on the camera as the app's does, `viewport.ts:97`) and **`SHADE_FLOOR = 0.88`**, an exported constant. The floor is set by the legend: no colour of the palette may take the name of another entry at any shade a picture uses. Measured with `colorName`: orange is "brown" below a factor of 0.63 and pink is "red" below 0.87; the other eight never take the name of another entry down to 0.5. At 0.88 every entry keeps its own name (not even "dark …"). The faces then differ by at most 12 % in brightness, and the edges carry the shape (section 7).
+4. *The shade*: the colour of the body times `SHADE_FLOOR + (1 − SHADE_FLOOR) · max(0, n · l)`, with `l` the direction `0.4 · right + 0.7 · up + back` normalised (the light hangs on the camera as the app's does, `viewport.ts:97`) and **`SHADE_FLOOR = 0.88`**, an exported constant. The floor is set by the legend: no colour of the palette may take the name of another entry at any shade **the faces of a body** are drawn in. (The cut of a body is not under this rule: it is filled with the colour times 0.7, `SHADE` of `packages/app/src/picture.ts:26`, in the app's picture too, and the legend gives that colour as `cutColor`, a hex value with no name.) Measured with `colorName`: orange is "brown" below a factor of 0.63 and pink is "red" below 0.87; the other eight never take the name of another entry down to 0.5. At 0.88 every entry keeps its own name (not even "dark …"). The faces then differ by at most 12 % in brightness, and the edges carry the shape (section 7).
 5. *The cut* (`model.clip`): the distance of the three corners from the plane (`keptSide`) is interpolated like the depth, and a sample on the side that is cut away is skipped. So a cut goes through triangles, not round them.
-6. *The fills* (`model.fills`, the regions of the section): the loops of a region, mapped to samples, filled by the even-odd rule row by row; the depth of a sample is that of the plane there (a linear function of the sample, from the frame). A plane seen edge on (the frame maps to no area) is not filled. A fill wins over the body at equal depth.
+6. *The fills* (`model.fills`, the regions of the section): the loops of a region, mapped to samples, filled by the even-odd rule row by row; the depth of a sample is that of the plane there (a linear function of the sample, from the frame). A plane seen edge on (the frame maps to no area) is not filled. A fill wins over the body at equal depth, and is drawn in its colour as the model gives it, not lit.
 7. *The lines* (`model.lines`: the edges, cut where the model is, and the outlines of the cut): each segment stepped sample by sample, three samples wide (the 1.5 pixels of the app). A step is drawn when its depth, plus a thousandth of the size of the model, is not behind the farthest depth among the nine samples around it; so an edge lying on its two faces is visible whatever their slope. Lines write no depth. `onTop` lines skip the test; a picture has none today.
 8. *The picture*: the mean of the four samples of every pixel, as RGB bytes.
 
 **`picture/png.ts`**: `pngOf(rgb, width, height, deflater?)`. The signature; `IHDR` (8 bits per channel, colour type 2, no interlace); one `IDAT`; `IEND`; every chunk with the engine's `crc32` over its type and data. The data is the rows, each with the filter byte 0 before it, as a zlib stream (RFC 1950): the two bytes `78 9C`, the raw stream of `deflater.deflate`, and the Adler-32 of the rows, big-endian. Without a deflater, or when it throws or answers with something that is not bytes, the stream is stored blocks (RFC 1951, 3.2.4: at most 65 535 bytes each), which every reader takes: a picture is never lost to the compressor.
 
-**`picture/server-view.ts`**: `serverView(options: { deflater?: Deflater }): ViewCapability`. Its `image(request)` runs `pictureModel(request)`, `rasterPicture`, `pngOf` and base64 (the helper of `tools.ts:866`, exported), and answers the `RenderedImage` of the request with `drawnBy: 'server'`.
+**`picture/server-view.ts`**: `serverView(options: { deflater?: Deflater }): ViewCapability`. Its `image(request)` runs `pictureModel(request)`, `rasterPicture`, `pngOf` and the engine's `toBase64` (`packages/engine/src/mesh.ts:85`, exported at `packages/engine/src/index.ts:49`; `tools.ts` is left alone), and answers the `RenderedImage` of the request with `drawnBy: 'server'`.
 
 ### The capability and the operation (`view-image.ts`)
 
@@ -75,11 +85,11 @@ The files of the app keep exporting the names they exported (re-exports), so no 
 
 ### The registry and the server
 
-- **A new field `withoutApp?: string`** of an operation: what the server does for it when no app is connected, as a sentence. Absent: `notAvailable`, as today (`get_selection`: a selection exists only in an app). It is added in four places, or the sentence does not reach the tool list: `HostOperation` (`host.ts:26`), `AnyHostOperation` (`host.ts:57`), `QueryDescription` (`api.ts:419`, optional), and the entry `hostOperations()` builds (`api.ts:444`), which copies it.
+- **A new field `withoutApp?: string`** of an operation: what the server does for it when no app is connected, as a sentence. Absent: `notAvailable`, as today (`get_selection`: a selection exists only in an app). The field is a promise the compiler does not check, so the comment of `HostOperation` states it: "set only when the operation runs with the server's host, `{ engine, view }`"; an operation that needs another member of `AppHost` (such as `selection`) must not set it, and a test holds every operation that sets it to the promise (section 5). It is added in four places, or the sentence does not reach the tool list: `HostOperation` (`host.ts:26`), `AnyHostOperation` (`host.ts:57`), `QueryDescription` (`api.ts:419`, optional), and the entry `hostOperations()` builds (`api.ts:444`), which copies it.
 - `view_image` sets it: "Without a connected app the server draws the picture itself from the same arguments: flat shaded, with the edges, the cut and the legend, and `drawnBy: "server"` in the answer; only `view: "current"` needs the app."
 - `TrymeshServerOptions` (`server.ts:15`) gets `view?: ViewCapability`. With it the server has a host of its own, `{ engine, view }`. In `respond` (`:547`): with no app connected, an operation that has `withoutApp` runs by `callHostOperation(ownHost, name, args, operations)` and its answer goes out as any operation's (an image with its text); every other operation, and every operation of a server without the option, answers `noAppText` as today.
 - The description of a tool (`server.ts:506`) ends with the operation's `withoutApp` when it has one and the server has a view, else with today's sentence ("It runs in the app: without a connected app it answers notAvailable.").
-- `main.ts` creates the deflater once and gives it to both: `createEngine({ …, deflater })` and `createTrymeshServer({ …, view: serverView({ deflater }) })`.
+- `main.ts` (`:39`) gives the server its view: `createTrymeshServer({ …, view: serverView({ deflater }) })`. Which deflater that is, is the owner's question at the top: with (1) the one `pako` adapter, created once and given to `createEngine` too; with (2) an object over `deflateRawSync` written there. `main.ts` is the Node entry of the server and imports Node's modules already (`node:fs/promises`); the shared modules of `picture/` import none.
 - The comment at the top of `host.ts` (`:1-5`: "something only a running app can do … over a document from a file it answers `notAvailable`") is rewritten: an operation runs in a host; the host is the app's, or for an operation with `withoutApp` the server's own.
 
 ### `describe_api` (`packages/mcp/src/api.ts`)
@@ -93,7 +103,7 @@ The files of the app keep exporting the names they exported (re-exports), so no 
 
 ### What does not change
 
-The document, its schema, the engine (its `crc32` is exported already), the queries, the export catalog, the app's view and its button, and every answer with an app connected. The comment of the port `Deflater` in `types.ts` names the second caller (the PNG of a picture in the server), since it says today that only the ZIP writer calls it.
+The document, its schema, the engine (its `crc32` is exported already), the queries, the export catalog, the app's view and its button, and every answer with an app connected. With answer (1) the comment of the port `Deflater` in `types.ts` names the second caller (the PNG of a picture in the server), since it says today that only the ZIP writer calls it; with (2) the comment stays as it is: the object over `node:zlib` has the shape of the port and is not an adapter the engine gets.
 
 ### For a test or a CI job
 
@@ -113,33 +123,35 @@ The document, its schema, the engine (its `crc32` is exported already), the quer
 10. *A triangle with no area in the picture*: skipped. *A model larger than the picture*: cannot happen with a fitted camera; the bounds of every triangle, fill and line are clamped to the picture all the same.
 11. *The largest picture* (1600 × 1600): 10 million samples, a depth buffer of 41 MB and a colour buffer of 31 MB for the time of the call, about a second. No option for the number of samples.
 12. *A large mesh* (an import of millions of triangles): the time grows with the triangles, about a quarter of a microsecond each. Measured on a sphere at 800 × 600: 0.16 s for 0.5 million, 0.28 s for 1 million, 1.2 s for 5 million. The server answers nothing else meanwhile, as during any long tool; no limit is set.
-13. *No deflater, or one that throws*: stored blocks. 800 × 600 is then 1.44 MB, 1.92 million characters of base64, just under `MAX_IMAGE_BASE64`; a larger picture is refused with the existing text ("ask for a smaller width and height").
+13. *No deflater, or one that throws* (not the server as shipped, which has one with either answer of the owner): stored blocks. 800 × 600 is then 1.44 MB, 1.92 million characters of base64, just under `MAX_IMAGE_BASE64`; a larger picture is refused with the existing text ("ask for a smaller width and height").
 14. *An app connects or disconnects between two calls*: the next call is drawn by whoever is there, and the server's note about the switch of documents goes with it, as for every tool. `drawnBy` tells the two apart.
 15. *A second server whose port is taken* (another tree, another session): it has its own document and now its own pictures, which is the case the item is for.
 16. *An app connected whose host has no view*: `notAvailable` with today's text; the server does not draw a document that is the app's.
-17. *The same request twice in one run*: the same bytes (no clock, no randomness; the port guarantees the same stream). Across versions of Node the last bit of a camera may differ (`Math.hypot` in `camera.ts:14`), so no test pins the bytes of a whole picture.
+17. *The same request twice in one run*: the same bytes (no clock, no randomness, one compressor). Across versions of Node the last bit of a camera may differ (`Math.hypot` in `camera.ts:14`), so no test pins the bytes of a whole picture.
 
 ## 5. Tests the implementation owes
 
 - The move (part A): none new; the tests and snapshots of the app unchanged, the type checks pass.
 - `packages/mcp/test/raster.test.ts`:
-  - **the floor**: for every entry of `PALETTE` and every factor from `SHADE_FLOOR` to 1 in steps of 0.01, `colorName` of the colour times the factor is not the name of another entry; and a face turned from the light has exactly the colour times `SHADE_FLOOR`;
+  - **the floor**: for every entry of `PALETTE` and every factor from `SHADE_FLOOR` to 1 in steps of 0.01, `colorName` of the colour times the factor is not the name of another entry; and a face turned from the light has exactly the colour times `SHADE_FLOOR`. The rule is of the faces of bodies: the fill of a cut is tested for being the `cutColor` of the legend, by its hex value;
   - a box from `top` is a square of its colour with the background around it and `scale` as computed; of two boxes the nearer covers the farther; a face turned from the light is darker than one turned to it;
   - an edge on the rim is drawn and one well behind a body is not; an edge just behind a face steep to the view is drawn within the reach of case 9 and hidden beyond it;
   - a cut removes the half and shows the fill in the cut colour from the removed side and none from the kept side; a transform moves the body; an empty model is all background; 64 × 64 and 1600 × 1600 run.
   - Pixels are compared, never the bytes of a whole picture.
-- `packages/mcp/test/png.test.ts`: the signature and the chunks with their checksums; the data inflates (by `node:zlib`, in the test only) to the rows, with `pako`, without a deflater, and with one that throws; an input over 65 535 bytes crosses the limit of a stored block; Adler-32 of known vectors.
+- `packages/mcp/test/png.test.ts`: the signature and the chunks with their checksums; the data inflates (by `node:zlib`) to the rows, with the `pako` adapter, with a deflater over `deflateRawSync`, without a deflater, and with one that throws; an input over 65 535 bytes crosses the limit of a stored block; Adler-32 of known vectors.
 - `packages/mcp/test/view-image.test.ts`: the case at `:334` (no app: `notAvailable: … no app is connected`, and the description ending with "It runs in the app: …", `:329`) stays as it is and is named "a server without a view"; its twin with `view` answers an image with `drawnBy: "server"`, refuses `current`, and has the description end with the sentence of `withoutApp`. With an app connected the app's view is asked and the server's is not.
-- `packages/mcp/test/host-operations.test.ts`: `get_selection` answers `noAppText` on a server with a view; `hostOperations()` carries `withoutApp`; the texts of `describe_api` at `:634` and `:635` and the line "without the app" of `view_image`.
+- `packages/mcp/test/host-operations.test.ts`: `get_selection` answers `noAppText` on a server with a view; `hostOperations()` carries `withoutApp`; every operation that has `withoutApp` is run against the host `{ engine, view: serverView({}) }` with the arguments of its example and does not answer `notAvailable`; the texts of `describe_api` at `:634` and `:635` and the line "without the app" of `view_image`.
 - One test with the real adapters (`packages/mcp/test/server-view.test.ts`, over `kit.ts`): a plate with a hole from `top` has the background at the centre of the hole and the colour of the body beside it; with `section` the cut colour is where the plate is cut; `at` before the hole shows no hole; `after: setPose` on the joint of a small mechanism moves the body in the picture.
 
 ## 6. Docs to update
 
-- `docs/architecture/ai.md`, rewritten where it says the opposite, not added to: the bullet "Without a connected app the tool answers `notAvailable`: the server's own engine has no host" (`:78`) and the opening of "A picture of the model" ("it needs the app connected … the server has no renderer", `:81`); then the view of the server: the steps of part B, the floor of the shade and its criterion, the limits.
-- `docs/architecture/repository.md`: the row of `picture.ts` of the app (`:44`), and `packages/mcp/src/picture/` in the modules of the interface for AI (`:123`) as arithmetic the app and the server share. `docs/architecture/ports.md` (`:178`): the second caller of `Deflater`.
+- `docs/architecture/ai.md`, rewritten where it says the opposite, not added to: the opening of "Operations of the app" ("Something only a running app can do, such as a picture of the viewport … the engine has no renderer", `:74`), the bullet "Without a connected app the tool answers `notAvailable`: the server's own engine has no host" (`:78`) and the opening of "A picture of the model" ("it needs the app connected … the server has no renderer", `:81`); then the view of the server: the steps of part B, the floor of the shade and its criterion, the limits.
+- `docs/architecture/repository.md`: the row of `picture.ts` of the app (`:44`), and `packages/mcp/src/picture/` in the modules of the interface for AI (`:123`) as arithmetic the app and the server share. `docs/architecture/ports.md` (`:178`): the second use of `Deflater` (worded by the owner's answer, below).
 - `docs/ui/model.md`: "A picture taken by the AI" is drawn by the server when no app is connected.
+- `docs/onshape-import.md` (`:178`): "The MCP tool `view_image` needs the app connected to the bridge on port 4517 …" no longer holds; a session whose server does not hold the port gets its picture from its own server.
+- `CLAUDE.md` (`:65`), whatever the owner answers: the entry "Operations of the app are a registry … what only the running app can do" gets the exception, an operation with `withoutApp` is run by the server itself when no app is connected.
 - `docs/decisions.md`: `D7x`, with the deviation from the backlog row and the limits (cases 7, 8, 9). `docs/backlog.md`: the row (`:24`) leaves the table.
-- After the owner's answer (top of this file): a note at D2 and D54 and the list of `CLAUDE.md` (`:130`) say that `pako` also compresses the PNG of a picture; `CLAUDE.md` (`:65`) gets the exception to "what only the running app can do".
+- Only with the owner's answer (1) (top of this file): a note at D2 and D54 and the list of `CLAUDE.md` (`:130`) say that `pako` also compresses the PNG of a picture, and `docs/architecture/ports.md` names it as the second caller. With (2) `ports.md` says instead that the server has an adapter of its own over Node for the picture.
 
 ## 7. Risks and what to verify first
 
@@ -167,7 +179,8 @@ What the implementer verifies first: the move of part A against the app's snapsh
 - **An export format `png` in the engine's catalog.** An export has the bodies as modelled, so no pose; it answers with files, so the AI needs a path and a second call to see the picture; its options would repeat `VIEW_IMAGE_ARGS` and its legend the app's; and the engine, which has no renderer by design, would get one. A file for a CI job is two lines over `serverView` (section 3).
 - **A query that returns pixels.** A query answers with plain JSON; "a query that has bytes is an export" (`packages/engine/src/query/spec.ts`).
 - **A lower floor with more contrast** (0.5, or 0.75 with pink recorded as a limit): the legend would name a colour the picture does not show. **Another pink in the palette**: the palette is the app's too, and its pictures would change.
-- **`node:zlib` for the PNG.** It would tie a shared module to Node; the port is there.
+- **`node:zlib` imported by `picture/png.ts`.** It would tie a shared module to Node; the port is there. An adapter of the port over `node:zlib` handed in by `main.ts` is another matter, and is alternative (2) of the owner's question.
+- **Stored blocks as the answer to a "no" for `pako`** (the earlier draft): sixty times the size for nothing, since Node has a compressor of its own.
 - **A PNG or rendering library** (`pngjs`, headless three.js with `gl`, a browser): third-party code with native parts, each needing the owner's approval, for 250 lines of arithmetic.
 - **The cap of a cut from a count of front and back faces per sample** (no section needed): the request carries the loops of the section already, and filling them keeps the server's cut the same as the app's.
 - **A free direction of view** (the azimuth and elevation of the session's script): the named views and a cut covered every picture of that session; it would be an argument of the operation for both renderers and can be added there.
@@ -180,3 +193,5 @@ The independent review (`docs/gridfinity/reviews/fable-C.md`, M7) had 2 major an
 - Finding 1, "or shade in linear light as the app does": the criterion bounds the darkest shade, and that is the same number in either space; a floor in plain sRGB is the simpler rule to test.
 - Finding 1, "or swap that palette entry": at 0.88 no entry is left over, and the palette is shared with the app.
 - Finding 4 (the second use of `pako`) is kept as the recommendation and put to the owner at the top, as the coordinator asked.
+
+The second review (`docs/gridfinity/reviews/opus-C.md`, M7) had 6 minor findings. All six are taken into the sections above; none is rejected. Finding 1 changed the owner's question at the top: the alternative to `pako` is an adapter over `node:zlib`, not stored blocks.

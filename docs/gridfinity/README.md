@@ -16,13 +16,13 @@ On 2026-11-26 an AI rebuilt the OpenSCAD project gridfinity-rebuilt-openscad in 
 ## State
 
 - Designs written by Fable 5.2 on 2026-11-27, each with probes against the real adapters.
-- First review round: an internal reviewer per group (`reviews/fable-A.md` for M1, M3, M4; `reviews/fable-B.md` for M2, M5, M8; `reviews/fable-C.md` for M6, M7). Every design was "ready after the fixes", none had a blocker; the designs were revised in place and each closes with a section "Review" that says what was taken differently.
-- The reviews by codex and agy are owed: both were out of quota on 2026-11-27.
+- Two review rounds, each by an independent reviewer per group (M1, M3, M4; M2, M5, M8; M6, M7): Fable 5.2 (`reviews/fable-A.md`, `fable-B.md`, `fable-C.md`), then Opus 5.5 on the revised designs (`reviews/opus-A.md`, `opus-B.md`, `opus-C.md`). No design had a blocker in either round. The designs were revised in place after each, and each closes with a section "Review" that says what was taken differently. The owner chose this pair of reviewers on 2026-11-27, when codex and agy were out of quota.
+- M8 is implemented as D76. The others are designs.
 
 ## For the owner to confirm
 
-Each is at the top of its design with what changes if the answer is no.
+Each is at the top of its design with the strongest argument for the other answer and what changes with it.
 
 - M1: `copiesOf` stands for the copies only, and the source body is listed beside it.
-- M4: what refers to a feature suppressed by its condition ends in `brokenReference`, so a switch is the same condition on every feature of its group.
-- M7: `pako` (approved for 3MF, D2) also compresses the PNG of a picture, through the same port.
+- M4: what refers to a feature suppressed by its condition ends in `brokenReference`, so a switch is the same condition on every feature of its group (the alternative: suppression spreads to dependents).
+- M7: the PNG of a picture is compressed by `pako` through the port `Deflater` (approved for 3MF, D2), or by an object over Node's `node:zlib` made for the picture only, which needs no approval. The difference in the code is one argument.

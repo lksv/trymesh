@@ -1,0 +1,4 @@
+{
+  "extends": "../../../tsconfig.json",
+  "include": ["./*.ts", "../../../packages/mcp/src/raw.d.ts"]
+}

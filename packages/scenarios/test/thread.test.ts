@@ -80,7 +80,9 @@ describe('the wall of a thread', () => {
       combine('joined', 'union', 'block', ['r']),
       thread('t', m6('block', [rodSide('r')])),
     );
-    expect(statusOf(state, 'joined')).toBe('ok');
+    // the lower part of the rod meets the block only along the rim of the bore, so the union
+    // leaves two pieces and says so (D79)
+    expect(statusOf(state, 'joined')).toBe('warning:notJoined');
     expect(statusOf(state, 't')).toBe('error:invalidThread');
     expect(state.evaluation.features.t.error?.message).toMatch(/both as a bore and as a pin/);
   });

@@ -98,9 +98,10 @@ describe('a body in a cosmetic thread', () => {
       box('plate', -10, -10, 30, 10, 0, 8),
       hole('taps', [['h', 0, 0], ['k', 20, 0]], 5, 'plate'),
       thread('m6', m6('plate', [bore('taps', 'h'), bore('taps', 'k')])),
+      // the bridge before the second leg, so that each part added touches the body (D79)
       rod('u', 0, 0, 3, -2, 12),
-      rod('leg', 20, 0, 3, -2, 12, 'add', 'u'),
       box('bridge', -3, -3, 23, 3, 12, 15, 'add', 'u'),
+      rod('leg', 20, 0, 3, -2, 12, 'add', 'u'),
     );
     expect(result).toEqual({ pairs: [], fits: [], threaded: [['plate', 'u', expect.closeTo(2 * annulus(6, 5, 8), 0), ['m6@plate', 'm6@plate']]] });
   });

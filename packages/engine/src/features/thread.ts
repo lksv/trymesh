@@ -67,7 +67,7 @@ function threadFeature(o: Dict, what: string, context: ValidationContext): Threa
     if (label.length > MAX_LABEL) fail(`${what}.label: at most ${MAX_LABEL} characters`);
   }
   return {
-    ...base(o, what),
+    ...base(o, what, context.fields),
     type: 'thread',
     body,
     faces,

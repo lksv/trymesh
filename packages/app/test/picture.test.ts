@@ -3,7 +3,7 @@
 import type { EngineState, Frame, MechanismResult, RigidTransform, SectionResult, Solid, Vec3 } from '@trymesh/engine';
 import type { ImageRequest, RenderedImage, ViewCapability } from '@trymesh/mcp/view-image';
 import { describe, expect, it } from 'vitest';
-import { COLOR } from '../src/draw';
+import { COLOR, threadLines } from '../src/draw';
 import { PALETTE, SAVED, colorName, pictureModel, savePicture } from '../src/picture';
 
 // A state of `count` bodies named b0, b1, …: each has one edge along X at the height of its
@@ -120,6 +120,21 @@ describe('what a picture draws', () => {
     expect(many.bodies.map((entry) => entry.colorName)).toEqual([...PALETTE.map((entry) => entry.name), 'blue', 'orange']);
     expect(new Set(PALETTE.map((entry) => entry.color)).size).toBe(PALETTE.length);
     expect(pictureModel(request({ state: stateOf(0) }))).toEqual({ model: { bodies: [], lines: [{ segments: [], color: COLOR.edge, width: 1.5 }], fills: [] }, bodies: [], cutAway: [] });
+  });
+
+  // the merge of D76 and D82: the helix of a cosmetic thread is in the model of a picture, which
+  // the view of the server draws as well as the app's
+  it('the helix of a cosmetic thread on a body drawn, in the colour of a thread; none of a modelled one or on a body not drawn', () => {
+    const thread = { feature: 't', origin: [0, 0, 0] as Vec3, axis: [0, 0, 1] as Vec3, zero: [1, 0, 0] as Vec3, radius: 2.5, internal: true, pitch: 1, starts: 1, hand: 'right' as const, from: 0, to: 2, bodies: ['b1'], walls: [{ from: 0, to: 2 }], modelled: false };
+    const withThreads = (threads: object[]): EngineState => {
+      const state = stateOf(3);
+      return { evaluation: { ...state.evaluation, threads } } as unknown as EngineState;
+    };
+    const { model } = pictureModel(request({ state: withThreads([thread]) }));
+    expect(model.lines.map((line) => [line.color, line.width])).toEqual([[COLOR.edge, 1.5], [COLOR.thread, 1]]);
+    expect(Array.from(model.lines[1].segments)).toEqual(threadLines(thread));
+    expect(pictureModel(request({ state: withThreads([{ ...thread, modelled: true }]) })).model.lines).toHaveLength(1);
+    expect(pictureModel(request({ state: withThreads([thread]), bodies: ['b0'] })).model.lines).toHaveLength(1);
   });
 
   it('a cut: the edges end at the plane, each region is filled in the shade of its body and outlined over the fills', () => {

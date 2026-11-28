@@ -4,7 +4,7 @@
 import { MAX_NUMBER, type NumberSpec, checkNumber } from './catalog';
 import { type Environment, analyzeExpression, evaluateNumber } from './expression';
 import { FACE_ROLES, type RoleCatalog } from './face-roles';
-import type { AxisRef, CommandResult, CopyTag, Document, EdgeName, Expr, FaceName, FieldPath, FrameRef, Id, PlaneRef } from './types';
+import type { AxisRef, BodyEntry, CommandResult, CopyTag, Document, EdgeName, Expr, FaceName, FieldPath, FrameRef, Id, PlaneRef } from './types';
 import { ORIGIN, canonicalEdge, faceKey, has } from './util';
 
 // An invalid command or document. `commandIndex` says which command of the batch it was.
@@ -194,6 +194,33 @@ export const faceRefs = (face: FaceName, path: string): FeatureRef[] => [
   ...(face.copy ?? []).map((tag): FeatureRef => ({ path, id: ownerOf(tag.pattern) ?? tag.pattern, kind: ownerOf(tag.pattern) === undefined ? 'pattern' : 'insertion' })),
 ];
 
+// A list of bodies whose entries are a body by its ID or every copy of a pattern of a body,
+// `{ copiesOf: "<pattern>" }` (D82): non-empty, no body and no pattern twice, and no body that is
+// a copy of a pattern the list names as a whole. The copies of a pattern are its bodies
+// `<pattern>/<number>`; the owner of an ID is the part before its first slash, as `bodyOwner` says.
+export function bodyEntries(context: RefContext, v: unknown, what: string): BodyEntry[] {
+  if (!Array.isArray(v) || v.length === 0) return fail(`${what}: a non-empty list of body IDs and { copiesOf: "<pattern>" } is expected`);
+  const entries = (v as unknown[]).map((entry, i): BodyEntry => {
+    if (typeof entry === 'string') return entry;
+    if (!isObject(entry)) return fail(`${what}[${i}]: a body ID or { copiesOf: "<pattern>" } is expected`);
+    onlyFields(entry, ['copiesOf'], `${what}[${i}]`, 'an entry of every copy of a pattern');
+    return { copiesOf: string(entry.copiesOf, `${what}[${i}].copiesOf`) };
+  });
+  const bodies = entries.filter((entry): entry is Id => typeof entry === 'string');
+  const sets = entries.flatMap((entry) => (typeof entry === 'string' ? [] : [entry.copiesOf]));
+  if (new Set(bodies).size < bodies.length) fail(`${what}: a body is listed twice`);
+  if (new Set(sets).size < sets.length) fail(`${what}: the copies of a pattern are listed twice`);
+  const copy = bodies.find((body) => sets.includes(ownerOf(body) as Id));
+  if (copy !== undefined) fail(`${what}: "${copy}" is among the copies of "${ownerOf(copy)}", which the list names as a whole`);
+  entries.forEach((entry, i) => (typeof entry === 'string' ? context.requireRef({ id: entry, kind: 'body' }, `${what}[${i}]`) : context.requireRef({ id: entry.copiesOf, kind: 'copies' }, `${what}[${i}].copiesOf`)));
+  return entries;
+}
+// The references of such a list: a body, or the pattern of an entry `{ copiesOf }`.
+export const bodyEntryRefs = (entries: readonly BodyEntry[], path: string): FeatureRef[] =>
+  entries.map((entry): FeatureRef => (typeof entry === 'string' ? { path, id: entry, kind: 'body' } : { path, id: entry.copiesOf, kind: 'copies' }));
+// Is the body a copy that the entries name through `{ copiesOf }` of its pattern?
+export const amongCopies = (entries: readonly BodyEntry[], body: Id): boolean => entries.some((entry) => typeof entry !== 'string' && ownerOf(body) === entry.copiesOf);
+
 export function edgeName(v: unknown, what: string): EdgeName {
   const o = object(v, what);
   const edge = { a: faceName(o.a, `${what}.a`), b: faceName(o.b, `${what}.b`) };
@@ -220,7 +247,9 @@ export function edgeName(v: unknown, what: string): EdgeName {
 //   owner of a prefixed ID in a face name (D62).
 // - `parameter` is a reference to a parameter (`id` its name) of the stored document `document`
 //   (D62): a value an insertion sets. It names no feature.
-export type RefKind = 'plane' | 'sketch' | 'body' | 'faceSource' | 'entity' | 'generated' | 'tool' | 'pattern' | 'mesh' | 'document' | 'insertion' | 'parameter' | 'documentBody';
+// - `copies` is a reference to a feature that makes numbered copies of a body (`copiesBody` of the
+//   registry: a pattern of a body), by an entry `{ copiesOf }` of a list of bodies (D82).
+export type RefKind = 'plane' | 'sketch' | 'body' | 'faceSource' | 'entity' | 'generated' | 'tool' | 'pattern' | 'mesh' | 'document' | 'insertion' | 'parameter' | 'documentBody' | 'copies';
 export interface FeatureRef {
   path: string;
   id: Id; // for `body` the ID of the body, for `entity` the ID of an entity of a sketch, otherwise the ID of a feature
@@ -230,7 +259,7 @@ export interface FeatureRef {
   accepts?: readonly string[];
   notProjected?: boolean;
 }
-export const REF_LABEL: Record<Exclude<RefKind, 'entity' | 'generated' | 'tool'>, string> = { plane: 'a plane', sketch: 'a sketch', body: 'a body', faceSource: 'a feature that names faces', pattern: 'a feature that tags copied faces (a pattern, or a combine as a difference)', mesh: 'stored mesh', document: 'stored document', insertion: 'an inserted document (a feature of the type insert)', parameter: 'parameter of the stored document', documentBody: 'body of the stored document' };
+export const REF_LABEL: Record<Exclude<RefKind, 'entity' | 'generated' | 'tool'>, string> = { plane: 'a plane', sketch: 'a sketch', body: 'a body', faceSource: 'a feature that names faces', pattern: 'a feature that tags copied faces (a pattern, or a combine as a difference)', mesh: 'stored mesh', document: 'stored document', insertion: 'an inserted document (a feature of the type insert)', parameter: 'parameter of the stored document', documentBody: 'body of the stored document', copies: 'a pattern of a body' };
 
 // What a helper that checks a reference needs. Whether the target of a reference exists, is of the
 // right kind and lies before the referring feature is a question for the registry of feature types

@@ -4,7 +4,7 @@ Part of [architecture.md](../architecture.md), the design as implemented. The pa
 
 ## Pattern (D35, point 4)
 
-A pattern repeats its source by a list of isometries. The step asks one function for the copies with their numbers (`copiesOf` in `features/pattern.ts`, by the kind of `transform`: `circular`, `linear` and `mirror`, the last two of D53, and the grid, a `linear` with a second direction) and the rest does not know the kind.
+A pattern repeats its source by a list of isometries. The step asks one function for the places of the copies with their numbers (`placesOf` in `features/pattern.ts`, named `copiesOf` before D82, by the kind of `transform`: `circular`, `linear` and `mirror`, the last two of D53, and the grid, a `linear` with a second direction) and the rest does not know the kind.
 
 ```ts
 interface PatternFeature extends FeatureBase {
@@ -59,6 +59,7 @@ type AxisRef = { kind: 'base'; axis: 'X' | 'Y' | 'Z' } | { kind: 'sketchPoint'; 
 - `transformSolid` moves the vertices and renumbers the faces; with a negative determinant (a mirror) it turns the triangles over, as `applyTool` does for a tool.
 - `transformSolid` also records which solid the copy was made from and whether it mirrors (D57): `shapeOrigin` of a copy is the mesh its chain of copies starts at and its hand. A copy and its source are one part of the parts list while neither was changed after the pattern; a copy of a mirror image is a mirror image of the source, a mirror of a mirror is not. A feature that changes a copy after the pattern gives it a new solid, which is a copy of nothing.
 - `FeatureResult.bodies` lists the copies in the order of their numbers (for a grid row by row, with gaps). A feature that refers to a copy the count no longer reaches is `brokenReference`.
+- **The state slot `copies` (D82).** The step also records the same list in `state.copies[<pattern>]` (empty for a count of 1). It is what an entry `{ copiesOf: "<pattern>" }` of the tools of a combine stands for (`bodiesOf` of `recompute/services.ts`, [combine.md](combine.md)): every copy whatever the count, so a count that is a parameter leaves no stray body and breaks no combine. A pattern of features, one in error and a suppressed one have no entry (the entry is then `brokenReference`). The registry member `copiesBody` (the pattern: `source.type === 'body'`) says which features an entry may name; the engine exports it as `copiesBody(feature)`.
 - What is added to the source after the pattern is not copied; what is moved before it is.
 - The facts of a generated profile stay with the source feature; a copy publishes none.
 

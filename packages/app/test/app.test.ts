@@ -1544,10 +1544,10 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'model');
   });
 
-  it('a combine of finished bodies with a clearance, and a split of a body by a plane (D56)', async () => {
+  it('a combine of finished bodies with a clearance, and a split of a body by a plane (D56); every copy of a pattern as a tool (D82)', async () => {
     const h = await start();
     // two bodies built by commands: a plate and a block that stands in it
-    const box = (id: string, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number): Command[] => {
+    const box = (id: string, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, name = id === 'plate' ? 'Plate' : 'Block'): Command[] => {
       const sketch = `${id}S`;
       const corners: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
       return [
@@ -1557,7 +1557,7 @@ describe('the app, driven as a user drives it', () => {
           { type: 'addConstraint', sketch, id: `${id}f${i}`, constraint: { type: 'fixed', point: `${id}p${i}`, x, y } },
         ]),
         ...corners.map((_, i): Command => ({ type: 'addCurve', sketch, id: `${id}l${i}`, curve: { type: 'line', a: `${id}p${i}`, b: `${id}p${(i + 1) % 4}` } })),
-        { type: 'addFeature', feature: { id, name: id === 'plate' ? 'Plate' : 'Block', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch, regions: [{ outerLoop: [0, 1, 2, 3].map((i) => `${id}l${i}`) }] }, extent: { type: 'distance', start: z0, distance: z1 - z0 }, operation: 'new' } },
+        { type: 'addFeature', feature: { id, name, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch, regions: [{ outerLoop: [0, 1, 2, 3].map((i) => `${id}l${i}`) }] }, extent: { type: 'distance', start: z0, distance: z1 - z0 }, operation: 'new' } },
       ];
     };
     outside(h, { type: 'batch', commands: [...box('plate', 0, 0, 40, 30, 0, 10), ...box('block', 10, 10, 20, 20, 5, 15)] });
@@ -1591,6 +1591,32 @@ describe('the app, driven as a user drives it', () => {
     h.press('panel', 'OK');
     h.record('OK: the split is in the document, the part above the plate a body of its own');
     expect(Object.keys(h.engine.getState().evaluation.bodies)).toContain(h.engine.getState().document.features.find((f) => f.type === 'split')?.id);
+
+    // D82: a peg, a row of its copies and a split of the copy 1, by commands
+    outside(h, {
+      type: 'batch',
+      commands: [
+        ...box('peg', 2, 22, 6, 26, 5, 15, 'Peg'),
+        { type: 'addFeature', feature: { id: 'pegs', name: 'Pegs', suppressed: false, type: 'pattern', source: { type: 'body', body: 'peg' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 3, span: { type: 'spacing', spacing: 10 } } } },
+        { type: 'addFeature', feature: { id: 'cut', name: 'Cut peg', suppressed: false, type: 'split', body: 'pegs/1', plane: { kind: 'face', body: 'plate', face: { feature: 'plate', role: 'endCap' } }, side: 'forward' } },
+      ],
+    });
+    h.record('a peg, a row of its copies, the copy 1 split at the top of the plate');
+    h.press('toolbar', 'Combine');
+    h.choose('Target', 'plate');
+    tick(h, 'All copies of Pegs (2 now)');
+    h.record('every copy of the row as one tool: the checkboxes of the copies are gone');
+    tick(h, 'Peg');
+    h.record('and the peg itself, listed by its ID');
+    h.click(at(24, 26, 13));
+    h.record('a click on a copy of the row: it is among all copies, nothing changes');
+    h.press('panel', 'OK');
+    h.record('OK: the combine with every copy of the row');
+    expect(h.engine.getState().document.features.at(-1)).toMatchObject({ type: 'combine', target: 'plate', tools: [{ copiesOf: 'pegs' }, 'peg'] });
+    h.row('Combine 2').click();
+    h.record('selected: the summary names every copy of the row');
+    h.row('Cut peg').click();
+    h.record('the split of the copy 1: the combine is still on the part that kept the ID only');
     await matches(h, 'combine-split');
   });
 

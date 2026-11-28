@@ -22,7 +22,7 @@ export {
   referenceEntities,
   withPath,
 } from './document';
-export { bodyRefs, bodySource, featuresWithInserted, generatorOf, insertedFeature, producesTool, sourceChain, sourceRoot } from './features/index';
+export { bodyRefs, bodySource, copiesBody, featuresWithInserted, generatorOf, insertedFeature, namesBody, producesTool, sourceChain, sourceRoot } from './features/index';
 export { INSERT_FIELDS } from './features/insert';
 export { entryOrder } from './references/derive';
 export { FIXED_JOIN, type TangentEnds, commonEnd } from './common-end';

@@ -124,7 +124,7 @@ export class Evaluator {
   }
 
   private run(doc: Document, options: EvaluateOptions): { state: State; writeBacks: Map<Id, WriteBack>; trace: Trace } {
-    let state: State = this.initial.get(doc.settings) ?? { features: {}, bodies: {}, faceNames: [], faceInfos: [], faceIds: new Map(), planes: {}, sketches: {}, tools: {}, chordTolerance: doc.settings.chordTolerance, insertions: {}, inserted: {} };
+    let state: State = this.initial.get(doc.settings) ?? { features: {}, bodies: {}, faceNames: [], faceInfos: [], faceIds: new Map(), planes: {}, sketches: {}, tools: {}, copies: {}, chordTolerance: doc.settings.chordTolerance, insertions: {}, inserted: {} };
     this.initial.set(doc.settings, state);
     const writeBacks = new Map<Id, WriteBack>();
     const trace: Trace = new Map();

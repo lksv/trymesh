@@ -1,13 +1,13 @@
 // The boolean of bodies, the subtraction with a clearance and the split (D56) against the real
 // adapters (docs/d36/3d-body-boolean/design.md, "Tests the implementation owes").
-import { type Command, type CommandResult, type Engine, type Id, type EngineState, type FaceName, emptySketch, storedMesh } from '@trymesh/engine';
+import { type Command, type CommandResult, type Engine, type Id, type EngineState, type FaceName, emptySketch, faceKey, storedMesh } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
 import { booleanOfBodies } from '../../engine/src/recompute/body-boolean';
 import { isMoveProblem, movedOutwards } from '../../engine/src/recompute/moved-body';
 import { FLUSH_RIM_ADVICE } from '../../engine/src/recompute/services';
 import { pieceSolids } from '../../engine/src/solid';
 import { batch, box, codeOf, combine, cylinder, faceNumber, hasFace, infosOf, onFace, plane, prism, sketchOn, solidOf, split, surfaceOf, volumeOf } from './combine-kit';
-import { newEngine, run, status } from './kit';
+import { faceBox, newEngine, run, status } from './kit';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 
 const port = await createManifoldKernel();
@@ -408,5 +408,214 @@ describe('a known limit: a union at a round rim that two features divide differe
     // Joins only because the model lies in the identity frame: at the kernel this role (the sloped
     // face in the tool) joins in 1 of 21 positions for these counts (24 / 40).
     oneBody(built(40, 1.15, 'P joins B', true), 'P', 3160.775);
+  });
+});
+
+// ---------------------------------------------------------------- every copy of a pattern as a tool (D82)
+
+// A pattern of a body along X: `count` places (an expression or a number), `spacing` apart.
+const row = (id: Id, body: Id, count: number | string, spacing: number, index?: number): Command => ({
+  type: 'addFeature',
+  feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'body', body }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count, span: { type: 'spacing', spacing } } },
+  ...(index === undefined ? {} : { index }),
+});
+// A reduced model of the Gridfinity compartments: a block `length` long, one cutter box 20 × 20 that
+// stands out of its top, and the row `cutters` of its copies 30 mm apart whose count is the
+// parameter `divx` (3). Each place cuts a pocket of 20 × 20 × 15 = 6000 mm³.
+const compartments = (more: Command[] = [], length = 130): { engine: Engine; state: EngineState } =>
+  built({ type: 'setParameter', name: 'divx', expr: '3' }, ...box('bin', 0, 0, length, 30, 0, 20), ...box('cutter', 5, 5, 25, 25, 5, 25), row('cutters', 'cutter', 'divx', 30), ...more);
+// The commands with every feature they add put at the place `index` of the timeline and on.
+const at = (index: number, commands: Command[]): Command[] => {
+  let next = index;
+  return commands.map((command) => (command.type === 'addFeature' ? { ...command, index: next++ } : command));
+};
+const POCKETS: Parameters<typeof combine>[1] = { operation: 'difference', target: 'bin', tools: ['cutter', { copiesOf: 'cutters' }], keepTools: false };
+const refsOf = (state: EngineState, feature: Id): unknown => state.evaluation.features[feature].error?.refs;
+const tagged = (state: EngineState, body: Id, combineId: Id): string[] =>
+  state.evaluation.bodies[body].faces.map((face) => state.evaluation.faceNames[face.id]).filter((name) => name.copy?.some((tag) => tag.pattern === combineId)).map((name) => faceKey(name)).sort();
+const timesNamed = (state: EngineState, name: FaceName): number => state.evaluation.faceNames.filter((other) => faceKey(other) === faceKey(name)).length;
+
+describe('every copy of a pattern as a tool of a combine (D82)', () => {
+  it('measured first: a face a later cut gives two copies has one number and equal moved surfaces, planar and round', () => {
+    // a round cut and a slot over the copies 1 and 2: their faces lie on both copies under one number
+    const { state } = compartments([...cylinder('round', 60, 15, 8, 10, 30, 'cut', ['cutters/1', 'cutters/2']), ...box('slot', 30, 13, 90, 17, 15, 30, 'cut', ['cutters/1', 'cutters/2'])]);
+    expect(status(state)).toMatchObject({ round: 'ok', slot: 'ok' });
+    const wall: FaceName = { feature: 'round', role: 'side', curve: 'roundCircle' };
+    const floor: FaceName = { feature: 'round', role: 'startCap' };
+    const slotSide: FaceName = { feature: 'slot', role: 'side', curve: 'slotL0' };
+    const infos = infosOf(state);
+    const moved = ['cutters/1', 'cutters/2'].map((id) => movedOutwards(solidOf(state, id), infos, state.evaluation.faceNames, 0.2, 0.01, port));
+    for (const face of [wall, floor, slotSide]) {
+      const n = faceNumber(state, face);
+      expect(hasFace(state, 'cutters/1', face) && hasFace(state, 'cutters/2', face)).toBe(true);
+      const [a, b] = moved.map((m) => (isMoveProblem(m) ? undefined : m.infos.get(n)));
+      expect(a).toBeDefined();
+      expect(b).toEqual(a);
+    }
+    const [a] = moved.map((m) => (isMoveProblem(m) ? undefined : m.infos.get(faceNumber(state, wall))));
+    expect(a).toMatchObject({ surface: 'cylinder', radius: 7.8 });
+  });
+
+  it('a row whose count is a parameter, stepped 3 → 4 → 1 → 3: the pockets follow, no body is left but the bin, the parts list and the mass count one part', () => {
+    const { engine } = compartments([combine('pockets', POCKETS)]);
+    for (const count of [3, 4, 1, 3]) {
+      const state = run(engine, { type: 'setParameter', name: 'divx', expr: String(count) });
+      expect(status(state)).toEqual({ bin: 'ok', binSketch: 'ok', cutter: 'ok', cutterSketch: 'ok', cutters: 'ok', pockets: 'ok' });
+      expect(state.evaluation.features.cutters.bodies).toHaveLength(count - 1);
+      expect(Object.keys(state.evaluation.bodies)).toEqual(['bin']);
+      expect(volumeOf(state, 'bin')).toBeCloseTo(130 * 30 * 20 - 6000 * count, 3);
+      const parts = engine.query('partsList', {});
+      if (!parts.ok) throw new Error(parts.error.message);
+      expect([...parts.result.printed, ...parts.result.bought].map((r) => [r.bodies, r.count])).toEqual([[['bin'], 1]]);
+      const mass = engine.query('mass', { density: 1.24 });
+      if (!mass.ok) throw new Error(mass.error.message);
+      expect(mass.result.bodies.map((b) => b.body)).toEqual(['bin']);
+      expect(mass.result.volume).toBeCloseTo(130 * 30 * 20 - 6000 * count, 3);
+    }
+  });
+
+  it('a count of 1 and no other tool: ok, the target unchanged, for every operation', () => {
+    const { engine } = compartments();
+    run(engine, { type: 'setParameter', name: 'divx', expr: '1' });
+    for (const operation of ['union', 'difference', 'intersection'] as const) {
+      const state = done(engine.preview(combine('K', { operation, target: 'bin', tools: [{ copiesOf: 'cutters' }], keepTools: false })));
+      expect(state.evaluation.features.K).toMatchObject({ status: 'ok', warnings: [] });
+      expect(solidOf(state, 'bin')).toBe(solidOf(engine.getState(), 'bin'));
+      expect(Object.keys(state.evaluation.bodies).sort()).toEqual(['bin', 'cutter']);
+    }
+  });
+
+  it('the grid, row by row; a spoke joined with its own copies; a copy that does not touch is named by its ID (D78)', () => {
+    const grid = built(...box('block', 0, 0, 70, 70, 0, 20), ...box('cutter', 5, 5, 25, 25, 5, 25), {
+      type: 'addFeature',
+      feature: { id: 'g', name: 'g', suppressed: false, type: 'pattern', source: { type: 'body', body: 'cutter' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 2, span: { type: 'spacing', spacing: 30 }, second: { direction: { kind: 'base', axis: 'Y' }, count: 2, span: { type: 'spacing', spacing: 30 } } } },
+    });
+    const pocketed = run(grid.engine, combine('K', { operation: 'difference', target: 'block', tools: ['cutter', { copiesOf: 'g' }], keepTools: false }));
+    expect(pocketed.evaluation.features.g.bodies).toEqual(['g/1', 'g/1000', 'g/1001']);
+    expect(pocketed.evaluation.features.K.status).toBe('ok');
+    expect(Object.keys(pocketed.evaluation.bodies)).toEqual(['block']);
+    expect(volumeOf(pocketed, 'block')).toBeCloseTo(70 * 70 * 20 - 4 * 6000, 3);
+
+    const spokes = built(...box('spoke', 0, -2, 20, 2, 0, 5), { type: 'addFeature', feature: { id: 'spokes', name: 'spokes', suppressed: false, type: 'pattern', source: { type: 'body', body: 'spoke' }, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 4, span: { type: 'full' } } } });
+    const joined = run(spokes.engine, combine('J', { operation: 'union', target: 'spoke', tools: [{ copiesOf: 'spokes' }], keepTools: false }));
+    expect(joined.evaluation.features.J.status).toBe('ok');
+    expect(Object.keys(joined.evaluation.bodies)).toEqual(['spoke']);
+    expect(volumeOf(joined, 'spoke')).toBeCloseTo(304 * 5, 2); // a cross of four arms 20 × 4 from the centre
+
+    // pins along X from a post: the copy 30 mm away touches nothing
+    const pins = built(...box('post', 0, 0, 10, 10, 0, 10), ...box('pin', 8, 3, 14, 7, 3, 7), row('pins', 'pin', 2, 30));
+    const loose = run(pins.engine, combine('U', { operation: 'union', target: 'post', tools: ['pin', { copiesOf: 'pins' }], keepTools: false }));
+    expect(loose.evaluation.features.U).toMatchObject({ status: 'warning', warnings: [{ code: 'notJoined', refs: ['pins/1'] }] });
+  });
+
+  it('brokenReference names the pattern: suppressed, in error, removed, a pattern of features now; and a copy an earlier combine used up', () => {
+    // the cut `notch` before the pattern, so the pattern can be turned into a pattern of features
+    const { engine } = compartments([...at(4, box('notch', 100, 0, 130, 5, 15, 25, 'cut', ['bin'])), combine('pockets', POCKETS)]);
+    expect(status(engine.getState()).pockets).toBe('ok');
+    const broken = (...commands: Command[]): unknown => {
+      const state = done(engine.preview(batch(...commands)));
+      expect(codeOf(state, 'pockets')).toBe('brokenReference');
+      return refsOf(state, 'pockets');
+    };
+    expect(broken({ type: 'setSuppressed', id: 'cutters', suppressed: true })).toEqual(['cutters']);
+    // the source of the pattern suppressed: the pattern is in error, and the cutter is missing as a tool
+    expect(broken({ type: 'setSuppressed', id: 'cutter', suppressed: true })).toEqual(['cutter', 'cutters']);
+    expect(broken({ type: 'removeFeature', id: 'cutters' })).toEqual(['cutters']);
+    expect(broken({ type: 'updateFeature', id: 'cutters', patch: { source: { type: 'features', features: ['notch'] } } })).toEqual(['cutters']);
+    // nothing was combined: the tools are still bodies
+    expect(Object.keys(done(engine.preview({ type: 'setSuppressed', id: 'cutters', suppressed: true })).evaluation.bodies).sort()).toEqual(['bin', 'cutter']);
+    // an earlier combine used the copy 1 up
+    expect(broken(combine('first', { operation: 'difference', target: 'bin', tools: ['cutters/1'], keepTools: false }, 7))).toEqual(['cutters/1']);
+    // two combines over one set: the first keeps its tools
+    const kept = done(engine.preview(combine('first', { operation: 'union', target: 'cutter', tools: [{ copiesOf: 'cutters' }], keepTools: true }, 7)));
+    expect(codeOf(kept, 'pockets')).toBeUndefined();
+  });
+
+  it('noEffect counts bodies: one entry of three copies, one outside the target, says "only the tools in refs"', () => {
+    const { state } = compartments([combine('K', { operation: 'difference', target: 'bin', tools: [{ copiesOf: 'cutters' }], keepTools: true })], 60);
+    expect(state.evaluation.features.K).toMatchObject({ status: 'warning', warnings: [{ code: 'noEffect', refs: ['cutters/2'] }] });
+    expect(state.evaluation.features.K.warnings[0].message).toMatch(/only the tools in refs; the others changed the target/);
+    expect(volumeOf(state, 'bin')).toBeCloseTo(60 * 30 * 20 - 6000, 3);
+  });
+
+  it('an intersection with copies that overlap has a result; with copies apart it is emptyResult', () => {
+    const { engine } = compartments([row('near', 'cutter', 3, 5)]);
+    const common = done(engine.preview(combine('K', { operation: 'intersection', target: 'bin', tools: [{ copiesOf: 'near' }], keepTools: false })));
+    expect(common.evaluation.features.K.status).toBe('ok');
+    // the bin within the copies 10..30 and 15..35 along X
+    expect(volumeOf(common, 'bin')).toBeCloseTo(15 * 20 * 15, 3);
+    const apart = done(engine.preview(combine('K', { operation: 'intersection', target: 'bin', tools: [{ copiesOf: 'cutters' }], keepTools: false })));
+    expect(codeOf(apart, 'K')).toBe('emptyResult');
+  });
+
+  it('pinned: the source of the pattern changed to another body while the old one is listed beside the entry', () => {
+    const { engine } = compartments([combine('pockets', POCKETS)]);
+    // a shallower cutter before the pattern, which becomes its source; the old cutter stays a listed tool
+    const state = run(engine, batch(...at(4, box('cutter2', 5, 5, 25, 25, 10, 25))), { type: 'updateFeature', id: 'cutters', patch: { source: { type: 'body', body: 'cutter2' } } });
+    expect(state.evaluation.features.pockets.status).toBe('ok');
+    expect(state.evaluation.features.cutters.bodies).toEqual(['cutters/1', 'cutters/2']);
+    // the copies follow the new source; the old one is still subtracted; the new one stays in the model as a body, with no error
+    expect(Object.keys(state.evaluation.bodies).sort()).toEqual(['bin', 'cutter2']);
+    expect(volumeOf(state, 'bin')).toBeCloseTo(130 * 30 * 20 - 6000 - 2 * 20 * 20 * 10, 3);
+  });
+
+  it('a clearance: the pocket faces are tagged by the place of the entry; the names of a lower count are a subset', () => {
+    const { engine } = compartments([combine('pockets', { ...POCKETS, clearance: 0.2 })]);
+    const names = (count: number): string[] => {
+      const state = run(engine, { type: 'setParameter', name: 'divx', expr: String(count) });
+      expect(status(state).pockets).toBe('ok');
+      return tagged(state, 'bin', 'pockets');
+    };
+    const two = names(2);
+    const three = names(3);
+    expect(two.length).toBeGreaterThan(0);
+    expect(three.filter((key) => two.includes(key))).toEqual(two);
+    expect(three.length).toBeGreaterThan(two.length);
+    // the cutter is the entry 1; every copy shares the index 2 and keeps the tag of its pattern
+    expect(three).toContain('cutter/side/cutterL0/@pockets:1');
+    expect(three).toContain('cutter/side/cutterL0/@cutters:1/@pockets:2');
+    expect(three).toContain('cutter/side/cutterL0/@cutters:2/@pockets:2');
+    expect(three.filter((key) => key.endsWith('@pockets:3'))).toEqual([]);
+  });
+
+  it('a clearance and a face a later cut gave two copies: one name and one number in the pocket, planar and round', () => {
+    const { state } = compartments([...cylinder('round', 60, 15, 8, 10, 30, 'cut', ['cutters/1', 'cutters/2']), ...box('slot', 30, 13, 90, 17, 15, 30, 'cut', ['cutters/1', 'cutters/2']), combine('pockets', { ...POCKETS, clearance: 0.2 })]);
+    expect(status(state).pockets).toBe('ok');
+    for (const face of [{ feature: 'round', role: 'side', curve: 'roundCircle' }, { feature: 'round', role: 'startCap' }, { feature: 'slot', role: 'side', curve: 'slotL0' }] as FaceName[]) {
+      const moved: FaceName = { ...face, copy: [{ pattern: 'pockets', index: 2 }] };
+      expect(timesNamed(state, moved)).toBe(1);
+      expect(hasFace(state, 'bin', moved)).toBe(true);
+    }
+    // the round face lies in the pockets of both copies: on both sides of x = 60
+    const wall = faceBox(state, 'bin', { feature: 'round', role: 'side', curve: 'roundCircle', copy: [{ pattern: 'pockets', index: 2 }] });
+    expect(wall && [wall.min[0] < 56, wall.max[0] > 64]).toEqual([true, true]);
+    expect(surfaceOf(state, { feature: 'round', role: 'side', curve: 'roundCircle', copy: [{ pattern: 'pockets', index: 2 }] })).toMatchObject({ kind: 'cylinder', radius: 7.8 });
+  });
+
+  it('copy 1 idle and copy 2 hitting, with such a shared face: the face is in the table once, with the numbers of copy 2', () => {
+    // the block from x = 60: the cutter and the copy 1 miss it, the copy 2 cuts
+    const idle = run(
+      newEngine(),
+      batch({ type: 'setParameter', name: 'divx', expr: '3' }, ...box('bin', 60, 0, 130, 30, 0, 20), ...box('cutter', 5, 5, 25, 25, 5, 25), row('cutters', 'cutter', 'divx', 30), ...cylinder('round', 60, 15, 8, 10, 30, 'cut', ['cutters/1', 'cutters/2'])),
+      combine('pockets', { operation: 'difference', target: 'bin', tools: [{ copiesOf: 'cutters' }], keepTools: true, clearance: 0.2 }),
+    );
+    expect(idle.evaluation.features.pockets).toMatchObject({ status: 'warning', warnings: [{ code: 'noEffect', refs: ['cutters/1'] }] });
+    const moved: FaceName = { feature: 'round', role: 'side', curve: 'roundCircle', copy: [{ pattern: 'pockets', index: 1 }] };
+    expect(timesNamed(idle, moved)).toBe(1);
+    expect(hasFace(idle, 'bin', moved)).toBe(true);
+    expect(surfaceOf(idle, moved)).toMatchObject({ kind: 'cylinder', radius: 7.8 });
+    // the idle copy 1 left nothing in the table: every face of the pocket is of the copy 2 or of the later cut
+    const pocket = idle.evaluation.faceNames.filter((name) => name.copy?.at(-1)?.pattern === 'pockets');
+    expect(pocket.length).toBeGreaterThan(0);
+    expect(pocket.filter((name) => name.copy?.some((tag) => tag.pattern === 'cutters' && tag.index === 1))).toEqual([]);
+  });
+
+  it('a face two copies share with the material on opposite sides moves to two surfaces: kernelFailure, not a silent keep', () => {
+    // copies 10 mm apart overlap; the copy 1 less the copy 2 has the side of the copy 2 as its own end, facing the other way
+    const { engine } = compartments([row('close', 'cutter', 3, 10), combine('carve', { operation: 'difference', target: 'close/1', tools: ['close/2'], keepTools: true })]);
+    const state = done(engine.preview(combine('pockets', { operation: 'difference', target: 'bin', tools: [{ copiesOf: 'close' }], keepTools: false, clearance: 0.2 })));
+    expect(state.evaluation.features.pockets.error).toMatchObject({ code: 'kernelFailure', refs: ['close/2'] });
+    expect(state.evaluation.features.pockets.error?.message).toMatch(/cutter\/side\/cutterL3\/@close:2, shared by copies of one entry, is moved to another surface/);
+    expect(Object.keys(state.evaluation.bodies).sort()).toEqual(['bin', 'close/1', 'close/2', 'cutter', 'cutters/1', 'cutters/2']);
   });
 });

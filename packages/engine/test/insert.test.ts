@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandError, applyCommand, emptyDocument, emptySketch, featureRefs, fieldsOf, validateDocument } from '../src/document';
 import { createEngine } from '../src/engine';
+import { storedMesh } from '../src/mesh';
 import { faceKey, faceText, sameFaceName } from '../src/face-roles';
 import { bodyProblem, featuresWithInserted, insertedFeature } from '../src/features/index';
 import { environmentText, insertedFaceName, losslessNumber } from '../src/recompute/insertion';
@@ -377,5 +378,40 @@ describe('an engine without adapters', () => {
     const loaded = engine.load(JSON.stringify(saved));
     if (!loaded.ok) throw new Error(loaded.error.message);
     expect(loaded.state.evaluation.features.b1).toMatchObject({ status: 'error', error: { code: 'brokenReference', refs: [{ document: 'bearing' }] } });
+  });
+
+  // A kit with a mesh body `m` (no kernel is needed to place it or to copy it), the pattern `p` of it
+  // whose count is the parameter `n` (1), the union `K` of `m` with every copy of `p`, and the union
+  // `L` with every copy of the suppressed pattern `q` (D82).
+  it('a stored document with `{ copiesOf }` loads and recomputes inside an insertion, on its own patterns, not on those of the host', () => {
+    const TETRA = storedMesh({ positions: Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10]), triangles: Uint32Array.from([0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2]) });
+    const mesh = (id: string): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'mesh', mesh: 'tetra', placement: { frame: XY } } as never });
+    const row = (id: string, body: string, count: number | string, suppressed = false): Command => ({
+      type: 'addFeature',
+      feature: { id, name: id, suppressed, type: 'pattern', source: { type: 'body', body }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count, span: { type: 'spacing', spacing: 30 } } } as never,
+    });
+    const union = (id: string, pattern: string): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'combine', operation: 'union', target: 'm', tools: [{ copiesOf: pattern }], keepTools: false } });
+    const kit = run(emptyDocument(), { type: 'setParameter', name: 'n', expr: '1' }, { type: 'addMesh', id: 'tetra', mesh: TETRA }, mesh('m'), row('p', 'm', 'n'), row('q', 'm', 3, true), union('K', 'p'), union('L', 'q'));
+    let calls = 0;
+    const kernel = new Proxy({}, { get: () => () => (calls++, Promise.reject(new Error('no kernel'))) }) as SolidKernel;
+    const engine = createEngine({ solver, kernel });
+    // the host has a pattern `q` of a body of its own, with copies, before the insertions
+    const result = engine.execute({
+      type: 'batch',
+      commands: [{ type: 'addMesh', id: 'tetra', mesh: TETRA }, mesh('hm'), row('q', 'hm', 3), { type: 'addDocument', id: 'kit', document: kit }, insertion('b1', { document: 'kit' }), insertion('b2', { document: 'kit', parameters: { n: 3 } })],
+    });
+    if (!result.ok) throw new Error(result.error.message);
+    const { features } = result.state.evaluation;
+    expect(features.q).toMatchObject({ status: 'ok', bodies: ['q/1', 'q/2'] });
+    // b1: a count of 1 is ok and does nothing; `L` names the suppressed `q` of the kit, not the `q` of the host
+    expect(features.b1.warnings).toEqual([expect.objectContaining({ code: 'insertedIssues', refs: [{ feature: 'b1/L', code: 'brokenReference' }] })]);
+    // b2: three places; the expansion found the copies of the kit's `p`, and the union of meshes is refused before any kernel call
+    expect(features.b2.warnings[0].refs).toEqual([
+      { feature: 'b2/K', code: 'importedTarget' },
+      { feature: 'b2/L', code: 'brokenReference' },
+    ]);
+    expect(calls).toBe(0);
+    // the host cannot name the copies of an inserted pattern as a whole: an insertion is no pattern of a body
+    refused(result.state.document, { type: 'addFeature', feature: { id: 'H', name: 'H', suppressed: false, type: 'combine', operation: 'union', target: 'hm', tools: [{ copiesOf: 'b2' }], keepTools: true } }, /feature "b2" is not a pattern of a body/);
   });
 });

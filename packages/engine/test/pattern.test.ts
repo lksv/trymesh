@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Command, Document, ExtrudeFeature, FaceName, FeaturePatch, Input, PatternFeature, PlaneRef, Solid, Vec3 } from '../src/types';
 import { FEATURE_TYPE_INFO, MAX_PATTERN_COUNT, applyCommand, emptyDocument, emptySketch, featureInput, featureRefs, fieldsOf, validateDocument } from '../src/document';
-import { GRID_STRIDE, MAX_PATTERN_PLACES, copiesOf } from '../src/features/pattern';
+import { requireRef } from '../src/features/index';
+import { GRID_STRIDE, MAX_PATTERN_PLACES, placesOf } from '../src/features/pattern';
 import type { State } from '../src/recompute/state';
 import { compose, mirrors, reflection, rotation, shift, transformFace, transformFrame, transformPoint, transformSolid, transformVector, turnedOver, volumeOf } from '../src/solid';
 import { faceKey } from '../src/util';
@@ -390,6 +391,21 @@ describe('bodies and faces of copies', () => {
   });
 });
 
+describe('the reference kind `copies` (D82)', () => {
+  it('a pattern of a body before the referring feature, whatever its kind of transform; nothing else', () => {
+    const doc = run(base(), add(pattern('Q', { type: 'body', body: 'A' }, { count: 3 })), add(pattern('P')), add({ ...pattern('M', { type: 'body', body: 'A' }), transform: { type: 'mirror', plane: XY } } as never));
+    const ref = (id: string, before?: number) => () => requireRef(doc, before ?? doc.features.length, { id, kind: 'copies' }, 'tools[0].copiesOf');
+    expect(ref('Q')).not.toThrow();
+    expect(ref('M')).not.toThrow();
+    expect(ref('P')).toThrow(/tools\[0\]\.copiesOf: feature "P" is not a pattern of a body/);
+    expect(ref('A')).toThrow(/feature "A" is not a pattern of a body/);
+    expect(ref('Q/1')).toThrow(/feature "Q\/1" does not exist/);
+    expect(ref('Q', 4)).toThrow(/must lie before the referring feature/);
+    // a load checks no reference
+    expect(() => requireRef(doc, undefined, { id: 'nothing', kind: 'copies' }, 'x')).not.toThrow();
+  });
+});
+
 describe('rigid transforms', () => {
   const near = (a: Vec3, b: Vec3) => a.forEach((value, i) => expect(value).toBeCloseTo(b[i], 12));
 
@@ -602,19 +618,19 @@ describe('the grid: a second direction of the linear pattern (D53)', () => {
     expect(() => run(doc, update('P', { transform: { span: { spacing: 6 } } }))).not.toThrow();
   });
 
-  describe('the copies and their numbers (`copiesOf`)', () => {
+  describe('the places of the copies and their numbers (`placesOf`)', () => {
     // a state with sketches whose normals are given: the directions of `sketchPoint`
     const withNormals = (...normals: Vec3[]): State =>
       ({ sketches: Object.fromEntries(normals.map((normal, i) => [`s${i}`, { frame: { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], normal }, geometry: { points: { origin: { x: 0, y: 0 } } } }])) }) as unknown as State;
     const normalOf = (i: number) => ({ kind: 'sketchPoint', sketch: `s${i}`, point: 'origin' }) as const;
     const linearOf = (first: object, second?: object): Linear => ({ type: 'linear', direction: X, count: 3, span: { type: 'spacing', spacing: 5 }, ...first, ...(second ? { second: { direction: Y, count: 2, span: { type: 'spacing', spacing: 7 }, ...second } } : {}) }) as Linear;
     const copies = (t: Linear, state: State = withNormals()) => {
-      const out = copiesOf(t, state);
+      const out = placesOf(t, state);
       if ('code' in out) throw new Error(`${out.code}: ${out.detail}`);
       return out.map(({ transform, index }) => [index, transform.translation.map((v) => Math.round(v * 1e9) / 1e9 + 0)]);
     };
     const refusal = (t: Linear, state: State = withNormals()) => {
-      const out = copiesOf(t, state);
+      const out = placesOf(t, state);
       return 'code' in out ? out : undefined;
     };
 
@@ -626,8 +642,8 @@ describe('the grid: a second direction of the linear pattern (D53)', () => {
         [1001, [5, 7, 0]],
         [1002, [10, 7, 0]],
       ]);
-      const asRow = copiesOf(linearOf({}), withNormals()) as { transform: unknown; index: number }[];
-      const asGrid = copiesOf(linearOf({}, { count: 3 }), withNormals()) as { transform: unknown; index: number }[];
+      const asRow = placesOf(linearOf({}), withNormals()) as { transform: unknown; index: number }[];
+      const asGrid = placesOf(linearOf({}, { count: 3 }), withNormals()) as { transform: unknown; index: number }[];
       expect(asGrid.slice(0, 2)).toEqual(asRow);
       // a larger count moves none and keeps every number
       const bigger = copies(linearOf({ count: 4 }, { count: 3 }));
@@ -645,7 +661,7 @@ describe('the grid: a second direction of the linear pattern (D53)', () => {
       // negative steps run against the directions
       expect(copies(linearOf({ count: 2, span: { type: 'spacing', spacing: -5 } }, { count: 3, span: { type: 'length', length: -20 } })).at(-1)).toEqual([2001, [-5, -20, 0]]);
       // a circular pattern and a mirror are numbered from 1 as before
-      expect(copiesOf({ type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 3, span: { type: 'full' } }, withNormals())).toMatchObject([{ index: 1 }, { index: 2 }]);
+      expect(placesOf({ type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 3, span: { type: 'full' } }, withNormals())).toMatchObject([{ index: 1 }, { index: 2 }]);
     });
 
     it('at most 200 places; refs are the two counts', () => {

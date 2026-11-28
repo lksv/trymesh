@@ -85,9 +85,9 @@ function linearDirection(given: Dict, what: string, path: string, context: Valid
 // in each of them, or the source body copied into each of them. The rest of the step does not
 // know what kind of transform it is.
 function step(feature: PatternFeature, { state, deps, done, failed }: StepContext): Step {
-  const copies = copiesOf(feature.transform, state);
-  if ('code' in copies) return failed(copies.code, copies.refs, copies.detail);
-  const placements = copies.map(({ transform, index }): Placement => ({ transform, copy: { pattern: feature.id, index } }));
+  const places = placesOf(feature.transform, state);
+  if ('code' in places) return failed(places.code, places.refs, places.detail);
+  const placements = places.map(({ transform, index }): Placement => ({ transform, copy: { pattern: feature.id, index } }));
   const { source } = feature;
 
   if (source.type === 'body') {
@@ -112,7 +112,8 @@ function step(feature: PatternFeature, { state, deps, done, failed }: StepContex
       model.bodies[id] = transformSolid(transform, solid, (face) => renumbered.get(face) as number);
       created.push(id);
     }
-    return { state: done({ status: 'ok', warnings: [], bodies: created }, model) };
+    // the copies an entry `{ copiesOf }` of a list of bodies stands for (D82)
+    return { state: done({ status: 'ok', warnings: [], bodies: created }, { ...model, copies: { ...state.copies, [feature.id]: created } }) };
   }
 
   // Features: a source that is missing, suppressed or in error has no recipe. A source that ended
@@ -207,9 +208,10 @@ interface PatternCopy {
 }
 type Refused = { code: IssueCode; refs: unknown[]; detail?: string };
 
-// The copies of a pattern in the order of their numbers, the original excluded. A row, a circle and
+// The places of the copies of a pattern (their transforms and numbers) in the order of their
+// numbers, the original excluded. A row, a circle and
 // a mirror number the transforms of `transformsOf` from 1; a grid numbers its places i + 1000 · j.
-export function copiesOf(transform: PatternTransform, state: State): PatternCopy[] | Refused {
+export function placesOf(transform: PatternTransform, state: State): PatternCopy[] | Refused {
   if (transform.type === 'linear' && transform.second) return gridOf(transform, transform.second, state);
   const transforms = transformsOf(transform, state);
   return 'code' in transforms ? transforms : transforms.map((t, i) => ({ transform: t, index: i + 1 }));
@@ -312,6 +314,8 @@ export const pattern: FeatureModule<PatternFeature> = {
   // Copies are numbered from 1. Whether the copy with that number exists shows in the recompute:
   // the count may be an expression. A mirror has the one copy 1, which the document tells.
   createsBody: (f, local) => f.source.type === 'body' && local !== undefined && (f.transform.type === 'mirror' ? local === '1' : /^[1-9][0-9]*$/.test(local)),
+  // `{ copiesOf }` stands for the copies of a pattern of a body (D82)
+  copiesBody: (f) => f.source.type === 'body',
   // a copy takes after the body it was copied from (body properties, D48)
   bodySource: (f) => (f.source.type === 'body' ? f.source.body : undefined),
   namesFaces: false,

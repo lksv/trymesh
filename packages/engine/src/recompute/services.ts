@@ -3,7 +3,7 @@
 // the modules of the feature types; they are not handed over in a context that would grow with them.
 import { INTERFERENCE_THRESHOLD, bodyPieces, boxOfTriangles, boxesApart, sharesWith } from '../interference';
 import { type FaceInfo, analyzeBody, faceFrame, mirrors, onSurface, toWorld, turnedOver, volumeOf } from '../solid';
-import type { AxisRef, Frame, Id, Issue, IssueCode, PlaneRef, Solid, SolidKernel, Vec3 } from '../types';
+import type { AxisRef, BodyEntry, Frame, Id, Issue, IssueCode, PlaneRef, Solid, SolidKernel, Vec3 } from '../types';
 import { LENGTH_TOLERANCE, dot3, faceKey, faceNumber, has, mul3, sub3, unit3 } from '../util';
 import { type Applied, type BuiltTool, type Done, type Failed, type Model, type Placement, type State, type Step, type ToolRecipe, ToolProblem } from './state';
 
@@ -11,6 +11,26 @@ import { type Applied, type BuiltTool, type Done, type Failed, type Model, type 
 // be named like a property of every object (`constructor`, `toString`); that does not count as a
 // record.
 export const lookup = <T>(record: Record<Id, T>, id: Id): T | undefined => (has(record, id) ? record[id] : undefined);
+
+// The bodies a list of entries stands for in a state (D82), each with the place of its entry in the
+// list from 1: a body entry is the body; `{ copiesOf: p }` is every copy the pattern made
+// (`state.copies[p]`), in the order of their numbers, none for a count of 1. Missing: a body that
+// is not in the state, a pattern without copies in the state (removed, suppressed, in error, or a
+// pattern of features now) by its ID, and a copy that is no body any more (an earlier feature used it
+// up) by the ID of the copy. The caller reports them as `brokenReference` before it applies a tool.
+export function bodiesOf(entries: readonly BodyEntry[], state: Pick<State, 'bodies' | 'copies'>): { bodies: { id: Id; place: number }[] } | { missing: Id[] } {
+  const bodies: { id: Id; place: number }[] = [];
+  const missing: Id[] = [];
+  entries.forEach((entry, i) => {
+    const copies = typeof entry === 'string' ? [entry] : lookup(state.copies, entry.copiesOf);
+    if (!copies) return void missing.push((entry as { copiesOf: Id }).copiesOf);
+    for (const id of copies) {
+      if (lookup(state.bodies, id)) bodies.push({ id, place: i + 1 });
+      else missing.push(id);
+    }
+  });
+  return missing.length ? { missing } : { bodies };
+}
 
 export const BASE: Record<'XY' | 'XZ' | 'YZ', Frame> = {
   XY: { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] },

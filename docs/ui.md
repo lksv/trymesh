@@ -24,7 +24,7 @@ The functions are split by area (D37, part 5), one file per panel or form, each 
 | [ui/revolve.md](ui/revolve.md) | The form of the revolve: the profile, the axis, a whole turn or an angle | Revolve (D58) |
 | [ui/chamfer-fillet.md](ui/chamfer-fillet.md) | The form of the chamfer and of the fillet of edges: the edges picked in the view, the size | Chamfer and fillet (D63) |
 | [ui/pattern.md](ui/pattern.md) | The form of the pattern: circular, linear, mirror | Pattern (D35, point 4; the linear pattern and the mirror D53) |
-| [ui/combine.md](ui/combine.md) | The forms of the boolean of bodies (with the clearance) and of the split | Combine (D56); Split (D56) |
+| [ui/combine.md](ui/combine.md) | The forms of the boolean of bodies (with the clearance and every copy of a pattern as a tool) and of the split | Combine (D56, D82); Split (D56) |
 | [ui/bodies.md](ui/bodies.md) | Collisions, volume and export; the properties of a body; the export form | Bodies: collisions, volume and export (D35, point 5); The properties of a body (D48); The export form (D54) |
 | [ui/mesh.md](ui/mesh.md) | The form of a placed mesh and the import of an STL file | Mesh (D55); Implementation status |
 | [ui/insert.md](ui/insert.md) | The form of an inserted document, a document file read into a stored one, the stored documents in the model panel | Insert (D62); Implementation status |

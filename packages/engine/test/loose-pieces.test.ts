@@ -198,13 +198,13 @@ describe('the tools of a union named for a loose piece (D78)', () => {
 
   it('a piece with a number one tool alone has names that tool', () => {
     const { kernel } = stub(EMPTY, EMPTY);
-    expect(looseTools(feature, bodies, together(plate, bodies.B), ['D'], kernel)?.refs).toEqual(['B']);
+    expect(looseTools(feature.target, feature.tools as string[], bodies, together(plate, bodies.B), ['D'], kernel)?.refs).toEqual(['B']);
   });
 
   it('a piece whose numbers no tool that changed the target has names every such tool, never no tool', () => {
     // the piece carries numbers of the idle tool D only
     const { kernel } = stub(EMPTY, EMPTY);
-    expect(looseTools(feature, bodies, together(plate, bodies.D), ['D'], kernel)?.refs).toEqual(['A', 'B']);
+    expect(looseTools(feature.target, feature.tools as string[], bodies, together(plate, bodies.D), ['D'], kernel)?.refs).toEqual(['A', 'B']);
   });
 });
 

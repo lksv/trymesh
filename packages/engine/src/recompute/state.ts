@@ -24,6 +24,11 @@ export interface State {
   planes: Record<Id, Frame>; // evaluated own planes
   sketches: Record<Id, SketchState>;
   tools: Record<Id, ToolRecipe>; // recipes of the tools of extrusions with the operation add and cut
+  // Per pattern of a body that ran (D82): its copies in the order of their numbers, what it reports
+  // in `bodies` (empty for a count of 1). Set by the step of the pattern; a pattern of features, one
+  // in error and a suppressed one have no entry. What an entry `{ copiesOf }` of a list of bodies
+  // stands for (`bodiesOf` of recompute/services.ts). An insertion brings no entry of its document.
+  copies: Record<Id, Id[]>;
   // The chord tolerance of the document (D58), for the analysis of a body: of two circles two
   // surfaces meet in, the points of an edge choose within a reach that grows with it. Set where the
   // evaluator builds the state before the first feature; a change of the setting recomputes all.

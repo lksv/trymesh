@@ -43,6 +43,10 @@ export interface FeatureModule<F extends Feature> {
   // A pattern always; a combine as a difference, whose tools moved by a clearance leave tagged faces
   // (D56). Absent: never.
   tagsFaces?(f: F): boolean;
+  // Does the feature make numbered copies of a body, `<feature>/<number>`, that an entry
+  // `{ copiesOf }` of a list of bodies stands for (a reference of the kind `copies`, D82)? A pattern
+  // of a body. Absent: never.
+  copiesBody?(f: F): boolean;
   // The generator of its profile, when it has a profile and the profile comes from one.
   generator?(f: F): string | undefined;
   // A failed expression of a field is a warning and the step runs with the last valid value, instead

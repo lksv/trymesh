@@ -856,6 +856,27 @@ describe('the model, bodies and commands', () => {
     expect(ok(engine, 'get_body', { body: 'plate', at: 'plate' }).pieces).toBe(1);
   });
 
+  it('every copy of a pattern as a tool (D82): execute takes `{ copiesOf }`; a loose copy is named by its body ID; describe_api tells it', () => {
+    const engine = newEngine();
+    rectangle(engine, true);
+    const block = (id: string, start: number): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['ab', 'bc', 'cd', 'da'] }] }, extent: { type: 'distance', start, distance: 5 }, operation: 'new' } as never });
+    execute(engine, { type: 'batch', commands: [block('plate', 0), block('cube', 10), { type: 'addFeature', feature: { id: 'cubes', name: 'cubes', suppressed: false, type: 'pattern', source: { type: 'body', body: 'cube' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'Z' }, count: 3, span: { type: 'spacing', spacing: 10 } } } }] });
+    const result = execute(engine, { type: 'addFeature', feature: { id: 'U', name: 'U', suppressed: false, type: 'combine', operation: 'union', target: 'plate', tools: [{ copiesOf: 'cubes' }], keepTools: false } });
+    expect(result.problems).toEqual([{ id: 'U', name: 'U', status: 'warning', warnings: [{ code: 'notJoined', message: expect.stringContaining('2 pieces'), refs: ['cubes/1', 'cubes/2'] }] }]);
+    expect(ok(engine, 'get_model').bodies.map((b: { id: string }) => b.id).sort()).toEqual(['cube', 'plate']);
+    expect(ok(engine, 'get_document').features.find((f: { id: string }) => f.id === 'U').tools).toEqual([{ copiesOf: 'cubes' }]);
+    // the texts for the AI
+    expect(ok(engine, 'describe_api', { section: 'conventions' })).toContain('As tools of a combine name the copies all at once with `{ copiesOf: "<pattern>" }`, which follows the count');
+    const modelling = apiText();
+    expect(modelling).toContain('Copies that are tools of a combine are named there by `{ copiesOf: "<pattern>" }`, not one by one');
+    expect(modelling).toContain('An entry of `tools` is a body ID or `{ copiesOf: "<pattern>" }`: every copy of a pattern of a body, whatever its count, without the source body.');
+    expect(modelling).toContain('index: <the place of the entry in tools, from 1; the copies of one `copiesOf` share it');
+    // the new sentences come before those of D78 and D76 in the combine paragraph
+    expect(modelling.indexOf('`copiesOf` is for a union or a difference')).toBeLessThan(modelling.indexOf('warns `notJoined` with that tool in `refs`'));
+    expect(ok(engine, 'describe_api', { type: 'BodyEntry' })).toContain('export type BodyEntry = Id | CopiesRef;');
+    expect(ok(engine, 'describe_api', { type: 'CombineFeature' })).toContain('tools: BodyEntry[];');
+  });
+
   it('a cut through all with two targets: the result names the target the tool missed', () => {
     const engine = newEngine();
     rectangle(engine, true);

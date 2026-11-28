@@ -801,12 +801,34 @@ export interface HoleFeature extends FeatureBase {
   label?: string;
 }
 
+// One entry of a list of bodies (D82): a body by its ID, or every copy a pattern of a body made.
+export type BodyEntry = Id | CopiesRef;
+// Every copy of a pattern of a body (`<pattern>/<number>`), whatever its count: the copies the
+// pattern made in this recompute, in the order of their numbers. The source body of the pattern is
+// not among them: list it as the body it is. An ID such as `<pattern>/2` names that one copy and
+// breaks when the count no longer makes it.
+export interface CopiesRef {
+  copiesOf: Id;
+}
+
 // A boolean of finished bodies (D56). The target is changed and keeps its ID, its place in the
 // model, its properties and its link; the tools are used up or kept.
 // - `operation`: `union` (the target with the tools joined to it), `difference` (the target less
 //   the tools), `intersection` (what the target shares with every tool). With several tools the
-//   operation is made with one after another, in the order of the list.
-// - `target`: a body. `tools`: one or more bodies, none twice, none the target.
+//   operation is made with one after another, in the order of the list; the copies of an entry
+//   `{ copiesOf }` in the order of their numbers, at the place of the entry.
+// - `target`: a body. `tools`: one or more entries (BodyEntry): a body by its ID, or
+//   `{ copiesOf: "<pattern>" }`, every copy a pattern of a body made, whatever its count. No body
+//   twice, no pattern twice, no copy listed beside the entry of its pattern, and the target neither
+//   among the tools nor a copy of a pattern they name. The source body of a pattern is not among
+//   its copies: list it by its ID when it is a tool too (`tools: ["cutter", { copiesOf: "cutters" }]`;
+//   a part joined with its own copies: `target: "spoke", tools: [{ copiesOf: "spokes" }]`). A pattern
+//   with a count of 1 has no copies: the entry stands for none, and a combine with no other tool is
+//   `ok` and changes nothing. A pattern that is suppressed, in error, removed or a pattern of features
+//   now, and a copy an earlier feature used up, are `brokenReference` with the pattern or the copy
+//   in `refs`. `refs` of every issue name bodies, never the entry. Meant for a union or
+//   a difference: an intersection is made with one copy after another, so copies that do not
+//   overlap each other leave nothing (`emptyResult`).
 // - `keepTools`: false: the tool bodies leave the model with this feature; a later feature that
 //   names one ends in `brokenReference`, and an entry of body properties or of a link that names
 //   one is left without its body. True: they stay as they are (a motor subtracted from its mount
@@ -829,19 +851,22 @@ export interface HoleFeature extends FeatureBase {
 //   overlapped part carries the name of the tool's face (for an intersection: of the target's).
 //   A face may then lie on two bodies, the target and a kept tool. With a clearance above 0 the
 //   faces the tools leave on the target are new faces: the name of the face of the tool with
-//   a copy tag appended, `{ pattern: <this feature>, index: <the number of the tool in `tools`,
-//   from 1> }`. The number follows the place in `tools`.
+//   a copy tag appended, `{ pattern: <this feature>, index: <the place of the entry in `tools`,
+//   from 1> }`. The copies of one `{ copiesOf }` entry share the index and differ by the tag of
+//   their pattern, so the names do not move when the count changes; a face several copies share
+//   (a later cut over two of them) keeps one name and one number in the pocket.
 // - Errors: `brokenReference`, `emptyResult` (nothing of the target would be left; for an
 //   intersection: the target and a tool share nothing), `invalidClearance`, `kernelFailure` (the
 //   kernel refused, or its result did not pass the checks of the engine: its volume against the
 //   volumes of the two bodies and what they share, and no faces left back to back). The warning
 //   `noEffect` names the tools that did not change the target; tools that are not kept leave the
-//   model all the same. In error the feature changes nothing and no tool leaves.
+//   model all the same (every copy of a `{ copiesOf }` entry). In error the feature changes nothing
+//   and no tool leaves.
 export interface CombineFeature extends FeatureBase {
   type: 'combine';
   operation: BooleanOp;
   target: Id;
-  tools: Id[];
+  tools: BodyEntry[];
   keepTools: boolean;
   clearance?: number;
 }

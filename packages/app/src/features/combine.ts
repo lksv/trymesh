@@ -1,6 +1,7 @@
 // The combine in the app (D56): its form (the operation, the target, the tools, whether they stay,
-// the clearance of a difference), its summary and the faces of its pockets.
-import type { Command, CombineFeature, Id, Input } from '@trymesh/engine';
+// the clearance of a difference), its summary and the faces of its pockets. A tool may be every copy
+// of a pattern of a body, `{ copiesOf }` (D82).
+import { type BodyEntry, type Command, type CombineFeature, type Id, type Input, bodyOwner, copiesBody } from '@trymesh/engine';
 import { h } from '../dom';
 import type { PanelHost } from '../host';
 import { shownValue } from '../labels';
@@ -15,6 +16,13 @@ const SHORT: Record<CombineFeature['operation'], string> = { union: 'Union', dif
 
 // The bodies of the model before the feature.
 const bodiesBefore = (host: PanelHost, index: number): Id[] => Object.keys(host.stateBefore(index).evaluation.bodies);
+// The patterns of a body before the feature, whose copies an entry `{ copiesOf }` stands for (D82).
+const patternsBefore = (host: PanelHost, index: number): Id[] => host.doc.features.slice(0, index).filter(copiesBody).map((f) => f.id);
+// The pattern whose copies the entries name as a whole, when the body is one of them.
+const setOf = (tools: readonly BodyEntry[], body: Id): Id | undefined => tools.find((tool): tool is { copiesOf: Id } => typeof tool !== 'string' && tool.copiesOf === bodyOwner(body).feature)?.copiesOf;
+const isSet = (tool: BodyEntry, pattern: Id): boolean => typeof tool !== 'string' && tool.copiesOf === pattern;
+// The label of an entry: the body's name, or every copy of a pattern.
+export const entryName = (host: PanelHost, tool: BodyEntry): string => (typeof tool === 'string' ? host.bodyName(tool) : `all copies of ${host.nameOf(tool.copiesOf)}`);
 
 function combineCommand(draft: CombineDraft, editing: boolean, index: number): Command {
   if (!editing) return { type: 'addFeature', feature: draft, index };
@@ -22,11 +30,11 @@ function combineCommand(draft: CombineDraft, editing: boolean, index: number): C
   return { type: 'updateFeature', id: draft.id, patch: { operation, target, tools, keepTools, clearance: clearance ?? null } };
 }
 
-// The draft with another target, tools or operation: the target is never a tool, and only
-// a difference keeps a clearance.
+// The draft with another target, tools or operation: the target is never a tool nor among the
+// copies of a pattern the tools name as a whole, and only a difference keeps a clearance.
 function changed(m: CombineMode, change: Partial<CombineDraft>): CombineDraft {
   const next = { ...m.draft, ...change };
-  const tools = next.tools.filter((tool) => tool !== next.target);
+  const tools = next.tools.filter((tool) => tool !== next.target && !(next.target !== '' && isSet(tool, bodyOwner(next.target).feature)));
   const { clearance, ...rest } = next;
   return next.operation === 'difference' && clearance !== undefined ? { ...rest, tools, clearance } : { ...rest, tools };
 }
@@ -39,8 +47,13 @@ function combinePanel(m: CombineMode, host: PanelHost): HTMLElement[] {
   };
   const option = (value: string, label: string, selected: boolean) => h('option', { value, textContent: label, selected });
   const { operation, target, tools, keepTools } = m.draft;
-  const missing = [target, ...tools].filter((id) => id !== '' && !bodies.includes(id));
+  const missing = [target, ...tools.filter((tool): tool is Id => typeof tool === 'string')].filter((id) => id !== '' && !bodies.includes(id));
   const listed = [...bodies, ...missing];
+  const patterns = patternsBefore(host, m.index);
+  const sets = tools.flatMap((tool) => (typeof tool === 'string' ? [] : [tool.copiesOf]));
+  const now = (pattern: Id): number => host.stateBefore(m.index).evaluation.features[pattern]?.bodies.length ?? 0;
+  // ticked, every copy of the pattern is one entry at the end and the copies leave the list
+  const toggleSet = (pattern: Id) => set({ tools: sets.includes(pattern) ? tools.filter((tool) => !isSet(tool, pattern)) : [...tools.filter((tool) => typeof tool !== 'string' || bodyOwner(tool).feature !== pattern), { copiesOf: pattern }] });
   return [
     h('h2', {}, m.editing ? `Edit: ${m.draft.name}` : 'New combine'),
     h('label', {}, 'Operation', h('select', { onchange: (event: Event) => set({ operation: (event.target as HTMLSelectElement).value as CombineFeature['operation'] }) }, ...(Object.keys(OPERATIONS) as CombineFeature['operation'][]).map((op) => option(op, OPERATIONS[op], op === operation)))),
@@ -59,8 +72,13 @@ function combinePanel(m: CombineMode, host: PanelHost): HTMLElement[] {
       'fieldset',
       {},
       h('legend', {}, 'Tools'),
+      ...[...patterns, ...sets.filter((pattern) => !patterns.includes(pattern))]
+        .filter((pattern) => target === '' || bodyOwner(target).feature !== pattern)
+        .map((pattern) =>
+          h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: sets.includes(pattern), onchange: () => toggleSet(pattern) }), patterns.includes(pattern) ? `All copies of ${host.nameOf(pattern)} (${now(pattern)} now)` : `All copies of ${pattern} (missing)`),
+        ),
       ...listed
-        .filter((body) => body !== target)
+        .filter((body) => body !== target && setOf(tools, body) === undefined)
         .map((body) =>
           h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: tools.includes(body), onchange: () => set({ tools: tools.includes(body) ? tools.filter((tool) => tool !== body) : [...tools, body] }) }), bodies.includes(body) ? host.bodyName(body) : `${body} (missing)`),
         ),
@@ -93,12 +111,20 @@ const form: FeatureForm<CombineFeature, Extra> = {
   command: combineCommand,
   incomplete: (draft) => draft.target === '' || draft.tools.length === 0,
   panel: combinePanel,
-  // a click on a body: the first one of a new combine sets the target, the others toggle a tool
+  // the view picks a face of a body: without an answer here the app handed the click over without a
+  // pick, and a click on a body did nothing (found by D82)
+  picks: () => ({ faces: true }),
+  // a click on a body: the first one of a new combine sets the target, the others toggle a tool; a
+  // copy of a pattern the tools name as a whole stays among them (D82)
   click(m, _event, pick, host) {
     if (!pick || pick.kind === 'plane' || !bodiesBefore(host, m.index).includes(pick.body)) return;
     const body = pick.body;
     if (m.draft.target === '') m.draft = changed(m, { target: body });
-    else if (body !== m.draft.target) m.draft = changed(m, { tools: m.draft.tools.includes(body) ? m.draft.tools.filter((tool) => tool !== body) : [...m.draft.tools, body] });
+    else if (body !== m.draft.target) {
+      const among = setOf(m.draft.tools, body);
+      if (among !== undefined) return host.say(`${host.bodyName(body)} is among all copies of ${host.nameOf(among)}.`);
+      m.draft = changed(m, { tools: m.draft.tools.includes(body) ? m.draft.tools.filter((tool) => tool !== body) : [...m.draft.tools, body] });
+    }
     draftChanged(host);
   },
 };
@@ -109,7 +135,7 @@ export const combine: FeatureUi<CombineFeature, Extra> = {
   edit: (host, feature) => editDraft(host, form, feature, {}),
   summary(host, f) {
     const clearance = f.operation === 'difference' && (f.clearance !== undefined || f.expressions?.clearance) ? `, clearance ${shownValue(f, 'clearance', f.clearance ?? 0)} mm` : '';
-    return [h('p', { className: 'hint' }, `${SHORT[f.operation]} of ${host.bodyName(f.target)} with ${f.tools.map((id) => host.bodyName(id)).join(', ')} (${f.keepTools ? 'kept' : 'used up'})${clearance}.`)];
+    return [h('p', { className: 'hint' }, `${SHORT[f.operation]} of ${host.bodyName(f.target)} with ${f.tools.map((tool) => entryName(host, tool)).join(', ')} (${f.keepTools ? 'kept' : 'used up'})${clearance}.`)];
   },
   // the faces its tools left with a clearance carry its tag
   ownsFace: (feature, name) => (name.copy ?? []).some((tag) => tag.pattern === feature.id),

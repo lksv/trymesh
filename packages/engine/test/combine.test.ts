@@ -5,7 +5,7 @@ import type { Command, CombineFeature, Document, Engine, SketchSolver, SolidKern
 import { createEngine } from '../src/engine';
 import { storedMesh } from '../src/mesh';
 import { applyCommand, emptyDocument, emptySketch, featureInput, featureRefs, fieldsOf, validateDocument } from '../src/document';
-import { FEATURE_TYPE_INFO, bodyProblem, bodySource } from '../src/features/index';
+import { FEATURE_TYPE_INFO, bodyProblem, bodyRefs, bodySource, copiesBody, namesBody } from '../src/features/index';
 import { halfSpaceBox } from '../src/recompute/body-boolean';
 import { volumeOf } from '../src/solid';
 import { faceKey } from '../src/util';
@@ -86,6 +86,59 @@ describe('the feature combine (D56)', () => {
     invalid(union, { type: 'setField', feature: 'K', path: 'clearance', value: 0.3 }, /is not a numeric field/);
     invalid(doc, update('K', { tools: ['A'] }), /is not its own tool/);
     expect(featureOf(run(doc, update('K', { tools: ['B'], keepTools: false })), 'K')).toEqual(combine('K', { keepTools: false }));
+  });
+});
+
+describe('every copy of a pattern as a tool: `{ copiesOf }` (D82)', () => {
+  const pattern = (id: string, source: object): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'pattern', source, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 3, span: { type: 'full' } } } as never });
+  // the pattern of a body P (of B), the pattern of features F (of the cut C), the body D after them
+  const withPatterns = (): Document => run(base(), pattern('P', { type: 'body', body: 'B' }), pattern('F', { type: 'features', features: ['C'] }), add(extrude('D')));
+
+  it('an entry of each kind: the references, the registry readers, the round trip', () => {
+    const doc = run(withPatterns(), add(combine('K', { tools: ['D', { copiesOf: 'P' }] })));
+    const k = featureOf<CombineFeature>(doc, 'K');
+    expect(k.tools).toEqual(['D', { copiesOf: 'P' }]);
+    expect(featureRefs(k)).toEqual(['A', 'D', 'P']);
+    expect(bodyRefs(k)).toEqual(['A', 'D']);
+    expect([namesBody(k, 'P/1'), namesBody(k, 'P/7'), namesBody(k, 'D'), namesBody(k, 'P'), namesBody(k, 'B'), namesBody(k, 'F/1'), namesBody(k, 'P/x')]).toEqual([true, true, true, false, false, false, false]);
+    expect(['P', 'F', 'B', 'K'].map((id) => copiesBody(featureOf(doc, id)))).toEqual([true, false, false, false]);
+    expect(featureInput(k)).toEqual(combine('K', { tools: ['D', { copiesOf: 'P' }] }));
+    expect(featureOf(run(withPatterns(), add(featureInput(k))), 'K')).toEqual(k);
+    expect(validateDocument(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+    // a part joined with its own copies
+    expect(featureOf<CombineFeature>(run(withPatterns(), add(combine('J', { operation: 'union', target: 'B', tools: [{ copiesOf: 'P' }] }))), 'J').tools).toEqual([{ copiesOf: 'P' }]);
+    // a document of today loads unchanged
+    const today = run(base(), add(combine('K', { tools: ['B'] })));
+    expect(validateDocument(JSON.parse(JSON.stringify(today)))).toEqual(today);
+  });
+
+  it('what the command refuses', () => {
+    const doc = withPatterns();
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 'P' }, { copiesOf: 'P' }] })), /tools: the copies of a pattern are listed twice/);
+    invalid(doc, add(combine('K', { tools: ['P/1', { copiesOf: 'P' }] })), /tools: "P\/1" is among the copies of "P", which the list names as a whole/);
+    invalid(doc, add(combine('K', { target: 'P/2', tools: [{ copiesOf: 'P' }] })), /tools: the target "P\/2" is one of the copies of "P", which the tools name as a whole/);
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 'F' }] })), /tools\[0\]\.copiesOf: feature "F" is not a pattern of a body/);
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 'B' }] })), /feature "B" is not a pattern of a body/);
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 'X' }] })), /feature "X" does not exist/);
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 'P' }] }), 4), /feature "P" must lie before the referring feature/);
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 'P', body: 'B' } as never] })), /tools\[0\]\.body: an entry of every copy of a pattern has no such field/);
+    invalid(doc, add(combine('K', { tools: [{ copiesOf: 3 } as never] })), /tools\[0\]\.copiesOf: a string is expected/);
+    invalid(doc, add(combine('K', { tools: [7 as never] })), /tools\[0\]: a body ID or \{ copiesOf/);
+    // a load checks the form: a copy next to its set, also without the registry
+    const loaded = JSON.parse(JSON.stringify(run(doc, add(combine('K', { tools: [{ copiesOf: 'P' }] })))));
+    loaded.features.at(-1).tools = ['P/1', { copiesOf: 'P' }];
+    expect(() => validateDocument(loaded)).toThrow(/is among the copies of "P"/);
+  });
+
+  it('moveFeature keeps the combine behind the pattern, both ways; updateFeature repeats a reference without checking it again', () => {
+    const doc = run(withPatterns(), add(combine('K', { tools: [{ copiesOf: 'P' }] })));
+    invalid(doc, { type: 'moveFeature', id: 'K', index: 3 }, /would get before the feature "P"/);
+    invalid(doc, { type: 'moveFeature', id: 'P', index: 7 }, /would get behind the feature "K"|refers to it/);
+    // the pattern removed: the reference is broken, and a patch that repeats it is accepted
+    const removed = run(doc, { type: 'removeFeature', id: 'P' });
+    expect(featureOf<CombineFeature>(run(removed, update('K', { keepTools: false, tools: [{ copiesOf: 'P' }] })), 'K').tools).toEqual([{ copiesOf: 'P' }]);
+    invalid(removed, update('K', { tools: [{ copiesOf: 'F' }] }), /not a pattern of a body/);
+    expect(featureOf<CombineFeature>(run(doc, update('K', { tools: ['D', { copiesOf: 'P' }] })), 'K').tools).toEqual(['D', { copiesOf: 'P' }]);
   });
 });
 

@@ -34,6 +34,16 @@ export const specOf = (f: Feature): FeatureModule<Feature> => FEATURE_TYPES[f.ty
 
 // The bodies a feature names (its targets, its tools, the body it splits), by body ID.
 export const bodyRefs = (f: Feature): Id[] => [...new Set(specOf(f).refs(f).filter((ref) => ref.kind === 'body').map((ref) => ref.id))];
+// Does the feature make numbered copies of a body that `{ copiesOf }` stands for (D82)? The app asks
+// it instead of looking into the source of a pattern.
+export const copiesBody = (f: Feature): boolean => specOf(f).copiesBody?.(f) ?? false;
+// Does the feature name the body: by its ID (`bodyRefs`), or as one of the numbered copies of
+// a pattern it names by `{ copiesOf }` (D82)?
+export function namesBody(f: Feature, body: Id): boolean {
+  if (bodyRefs(f).includes(body)) return true;
+  const { feature, local } = bodyOwner(body);
+  return local !== undefined && /^[1-9][0-9]*$/.test(local) && specOf(f).refs(f).some((ref) => ref.kind === 'copies' && ref.id === feature);
+}
 // Can a pattern repeat the feature (does it leave a tool recipe)?
 export const producesTool = (f: Feature): boolean => specOf(f).producesTool(f);
 // The generator of the profile of the feature, when it has a profile that comes from one.
@@ -169,7 +179,9 @@ export function requireRef(doc: Document, before: number | undefined, ref: Omit<
             ? (spec.tagsFaces?.(target) ?? false)
             : ref.kind === 'insertion'
               ? target.type === 'insert'
-              : target.type === ref.kind;
+              : ref.kind === 'copies'
+                ? (spec.copiesBody?.(target) ?? false)
+                : target.type === ref.kind;
     if (!accepted) fail(`${what}: feature "${ref.id}" is not ${REF_LABEL[ref.kind]}`);
     // a body of an insertion: the stored document can make it there (D62)
     const inner = ref.kind === 'body' && target.type === 'insert' ? insertedBodyProblem(doc, target, local as Id) : undefined;

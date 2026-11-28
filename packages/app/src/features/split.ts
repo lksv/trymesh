@@ -1,6 +1,6 @@
 // The split in the app (D56): its form (the body, the plane picked in the view, which part becomes
 // the new body), its summary with the later features that still name only the body, and the cut face.
-import { type Command, type Feature, type Id, type Input, type PlaneRef, type SplitFeature, bodyRefs } from '@trymesh/engine';
+import { type Command, type Feature, type Id, type Input, type PlaneRef, type SplitFeature, namesBody } from '@trymesh/engine';
 import { h } from '../dom';
 import type { PanelHost } from '../host';
 import { type DraftMode, type FeatureForm, type FeatureUi, draftButtons, draftChanged, editDraft, startDraft } from './draft';
@@ -81,7 +81,8 @@ const form: FeatureForm<SplitFeature, Extra> = {
 // kept the ID only.
 function stillOnBody(host: PanelHost, f: SplitFeature): Feature[] {
   const after = host.doc.features.slice(host.doc.features.findIndex((other) => other.id === f.id) + 1);
-  const names = (other: Feature, id: Id): boolean => bodyRefs(other).includes(id);
+  // by its ID or as a copy of a pattern the feature names as a whole (`{ copiesOf }`, D82)
+  const names = (other: Feature, id: Id): boolean => namesBody(other, id);
   return after.filter((other) => names(other, f.body) && !names(other, f.id));
 }
 

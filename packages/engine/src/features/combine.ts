@@ -4,12 +4,12 @@
 import type { NumberSpec } from '../catalog';
 import { type BodyBoolean, booleanOfBodies } from '../recompute/body-boolean';
 import { isMoveProblem, movedOutwards } from '../recompute/moved-body';
-import { FLUSH_RIM_ADVICE, isImported, issue, lookup, loosePieces, notJoined } from '../recompute/services';
+import { FLUSH_RIM_ADVICE, bodiesOf, isImported, issue, lookup, loosePieces, notJoined } from '../recompute/services';
 import type { Step, StepContext } from '../recompute/state';
 import type { FaceInfo } from '../solid';
 import type { CombineFeature, FaceName, Id, Issue, Solid, SolidKernel } from '../types';
 import { faceKey, has } from '../util';
-import { type Dict, type FeatureRef, type ValidationContext, base, boolean, fail, oneOf, string } from '../validation';
+import { type Dict, type ValidationContext, amongCopies, base, bodyEntries, bodyEntryRefs, boolean, fail, oneOf, string } from '../validation';
 import type { FeatureModule } from './module';
 
 // The default is what an absent field means (D44, "An optional numeric field"): no clearance.
@@ -20,11 +20,10 @@ function combineFeature(o: Dict, what: string, context: ValidationContext): Comb
   const operation = oneOf(o.operation, OPERATIONS, `${what}.operation`);
   const target = string(o.target, `${what}.target`);
   context.requireRef({ id: target, kind: 'body' }, `${what}.target`);
-  if (!Array.isArray(o.tools) || o.tools.length === 0) return fail(`${what}.tools: a non-empty list of body IDs is expected`);
-  const tools = (o.tools as unknown[]).map((tool, i) => string(tool, `${what}.tools[${i}]`));
-  if (new Set(tools).size < tools.length) fail(`${what}.tools: a tool body is listed twice`);
+  const tools = bodyEntries(context, o.tools, `${what}.tools`);
   if (tools.includes(target)) fail(`${what}.tools: the target "${target}" is not its own tool`);
-  tools.forEach((tool, i) => context.requireRef({ id: tool, kind: 'body' }, `${what}.tools[${i}]`));
+  // such a combine lists the other copies one by one
+  if (amongCopies(tools, target)) fail(`${what}.tools: the target "${target}" is one of the copies of "${target.slice(0, target.indexOf('/'))}", which the tools name as a whole`);
   if (o.keepTools === undefined) fail(`${what}.keepTools: say whether the tool bodies stay (true) or leave the model (false); there is no default`);
   const feature: CombineFeature = { ...base(o, what), type: 'combine', operation, target, tools, keepTools: boolean(o.keepTools, `${what}.keepTools`) };
   if (o.clearance === undefined) return feature;
@@ -32,15 +31,24 @@ function combineFeature(o: Dict, what: string, context: ValidationContext): Comb
   return { ...feature, clearance: context.fields.number(o.clearance, 'clearance', CLEARANCE, `${what}.clearance`) };
 }
 
-// The boolean with one tool after another. With a clearance above 0 every tool is moved outwards
-// first; its moved faces get the next free numbers and the names of the tool's faces with the copy
-// tag of this feature, and enter the face table when the tool changed the target.
+// The boolean with one tool after another: the entries of `tools` expanded to bodies (D82), the
+// copies of an entry `{ copiesOf }` in the order of their numbers. With a clearance above 0 every
+// tool is moved outwards first; its moved faces get the names of the tool's faces with the copy tag
+// of this feature, `index` the place of the entry in `tools`, and enter the face table when the tool
+// changed the target. Within one entry a face several copies share (one number on the tools, a later
+// cut over two copies) keeps the one number its first moved face got, so one name has one number.
 function step(feature: CombineFeature, { state, settings, deps, done, failed }: StepContext): Step {
-  const missing = [feature.target, ...feature.tools].filter((id) => !lookup(state.bodies, id));
-  if (missing.length) return failed('brokenReference', missing);
+  const expanded = bodiesOf(feature.tools, state);
+  const missing = [...(lookup(state.bodies, feature.target) ? [] : [feature.target]), ...('missing' in expanded ? expanded.missing : [])];
+  if (missing.length || 'missing' in expanded) return failed('brokenReference', missing);
+  const tools = expanded.bodies;
+  const ids = tools.map((tool) => tool.id);
+  // a pattern with a count of 1 and no other tool: a valid variant of the part, nothing to do and
+  // nothing changed (an imported target too)
+  if (!tools.length) return { state: done({ status: 'ok', warnings: [] }) };
   // no feature changes an imported body (D55), and a tool of one would make the target imported:
   // refused in every role, before a tool is moved by the clearance
-  const imported = [feature.target, ...feature.tools].filter((id) => isImported(state.bodies[id], state.faceInfos));
+  const imported = [feature.target, ...ids].filter((id) => isImported(state.bodies[id], state.faceInfos));
   if (imported.length) return failed('importedTarget', imported);
   const clearance = feature.operation === 'difference' ? (feature.clearance ?? 0) : 0;
   const faceNames: FaceName[] = [...state.faceNames];
@@ -48,9 +56,13 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
   const faceIds = new Map(state.faceIds);
   let current = state.bodies[feature.target];
   const idle: Id[] = [];
-  for (const [i, id] of feature.tools.entries()) {
+  // per entry: the number of a face on the tool → the number its moved face got in the table
+  let shared = new Map<number, number>();
+  let entry = 0;
+  for (const { id, place } of tools) {
+    if (place !== entry) [shared, entry] = [new Map(), place];
     let tool: Solid = state.bodies[id];
-    let added: { name: FaceName; info: FaceInfo }[] = [];
+    let added: { face: number; name: FaceName; info: FaceInfo }[] = [];
     if (clearance > 0) {
       let moved: ReturnType<typeof movedOutwards>;
       try {
@@ -61,12 +73,25 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
       }
       if (isMoveProblem(moved)) return failed('invalidClearance', [id, ...moved.faces], moved.detail);
       const faces = [...new Set(moved.solid.faceIds)].sort((a, b) => a - b);
-      const number = new Map(faces.map((face, k) => [face, faceNames.length + k]));
-      added = faces.map((face) => ({ name: { ...state.faceNames[face], copy: [...(state.faceNames[face].copy ?? []), { pattern: feature.id, index: i + 1 }] }, info: moved.infos.get(face) as FaceInfo }));
+      const number = new Map<number, number>();
+      for (const face of faces) {
+        const info = moved.infos.get(face) as FaceInfo;
+        const known = shared.get(face);
+        if (known === undefined) {
+          number.set(face, faceNames.length + added.length);
+          added.push({ face, name: { ...state.faceNames[face], copy: [...(state.faceNames[face].copy ?? []), { pattern: feature.id, index: place }] }, info });
+          continue;
+        }
+        // one name, one number: the surface must be the one the number already describes
+        if (!sameValue(faceInfos[known], info)) return failed('kernelFailure', [id], `the face ${faceKey(state.faceNames[face])}, shared by copies of one entry, is moved to another surface on this copy than on an earlier one`);
+        number.set(face, known);
+      }
       tool = { ...moved.solid, faceIds: moved.solid.faceIds.map((face) => number.get(face) as number) };
     }
     let result: BodyBoolean;
     try {
+      // the faces of the tool get numbers of their own for the call, from the first free one on, so a
+      // number reused from an earlier copy meets no number of the target in the kernel
       result = booleanOfBodies(deps.kernel, feature.operation, current, tool, faceNames.length + added.length, settings.chordTolerance);
     } catch (error) {
       // a refused union, by the kernel or by a check of the result, gets the advice of D76
@@ -79,35 +104,47 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
     }
     current = result.solid;
     for (const face of added) {
+      shared.set(face.face, faceNames.length);
       faceIds.set(faceKey(face.name), faceNames.length);
       faceNames.push(face.name);
       faceInfos.push(face.info);
     }
   }
   const bodies = { ...state.bodies, [feature.target]: current };
-  if (!feature.keepTools) for (const id of feature.tools) delete bodies[id];
-  const warnings = idle.length ? [issue('noEffect', idle, idle.length < feature.tools.length ? 'only the tools in refs; the others changed the target' : undefined)] : [];
+  if (!feature.keepTools) for (const id of ids) delete bodies[id];
+  // counted over the bodies: one entry of three copies with one idle is "only some"
+  const warnings = idle.length ? [issue('noEffect', idle, idle.length < ids.length ? 'only the tools in refs; the others changed the target' : undefined)] : [];
   if (feature.operation === 'union' && current !== state.bodies[feature.target]) {
-    const loose = looseTools(feature, state.bodies, current, idle, deps.kernel);
+    const loose = looseTools(feature.target, ids, state.bodies, current, idle, deps.kernel);
     if (loose) warnings.push(loose);
   }
   return { state: done({ status: warnings.length ? 'warning' : 'ok', warnings }, { bodies, faceNames, faceInfos, faceIds }) };
 }
 
+// Two descriptions of a face, field by field and to the bit (D82): both come from one description
+// moved by one clearance, so they are equal when the material lies on the same side.
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => has(b, key) && sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+}
+
 // The warning `notJoined` of a union (D78), judged once after all tools: the loose pieces of the
-// result against the target before the step. The faces only the target had before (the numbers no
-// tool has) are old; a union makes no face number, so every face of a loose piece has the number of
-// some tool. A tool that changed the target is named when a piece holds a number that this tool alone
-// has among those tools; where a piece holds no such number, every such tool with one of its numbers
-// is named (the limit: two tools that share all the numbers of a piece are both named, such as a tool
-// that took a copy of the other by a union with `keepTools`). Where no tool is named that way, every
-// tool that changed the target is, so `refs` is never empty. `refs` come in the order of `tools`.
-// Exported for its test.
-export function looseTools(feature: CombineFeature, bodies: Readonly<Record<Id, Solid>>, after: Solid, idle: readonly Id[], kernel: SolidKernel): Issue | undefined {
-  const used = feature.tools.filter((id) => !idle.includes(id));
-  const numbers = new Map(feature.tools.map((id) => [id, new Set(bodies[id].faceIds)]));
-  const onlyTarget = new Set([...new Set(bodies[feature.target].faceIds)].filter((face) => !feature.tools.some((id) => (numbers.get(id) as Set<number>).has(face))));
-  const { pieces, unmeasured } = loosePieces(kernel, bodies[feature.target], after, (face) => onlyTarget.has(face));
+// result against the target before the step. `tools` are the bodies of the expanded entries (D82),
+// in their order. The faces only the target had before (the numbers no tool has) are old; a union
+// makes no face number, so every face of a loose piece has the number of some tool. A tool that
+// changed the target is named when a piece holds a number that this tool alone has among those
+// tools; where a piece holds no such number, every such tool with one of its numbers is named (the
+// limit: two tools that share all the numbers of a piece are both named, such as a tool that took
+// a copy of the other by a union with `keepTools`, or two copies a later cut gave one face). Where
+// no tool is named that way, every tool that changed the target is, so `refs` is never empty. `refs`
+// come in the order of `tools`, a copy by its body ID. Exported for its test.
+export function looseTools(target: Id, tools: readonly Id[], bodies: Readonly<Record<Id, Solid>>, after: Solid, idle: readonly Id[], kernel: SolidKernel): Issue | undefined {
+  const used = tools.filter((id) => !idle.includes(id));
+  const numbers = new Map(tools.map((id) => [id, new Set(bodies[id].faceIds)]));
+  const onlyTarget = new Set([...new Set(bodies[target].faceIds)].filter((face) => !tools.some((id) => (numbers.get(id) as Set<number>).has(face))));
+  const { pieces, unmeasured } = loosePieces(kernel, bodies[target], after, (face) => onlyTarget.has(face));
   if (!pieces.length) return undefined;
   const named = new Set<Id>();
   for (const piece of pieces) {
@@ -115,20 +152,20 @@ export function looseTools(feature: CombineFeature, bodies: Readonly<Record<Id, 
     const own = piece.faces.map(holders).filter((ids) => ids.length === 1).map(([id]) => id);
     for (const id of own.length ? own : piece.faces.flatMap(holders)) named.add(id);
   }
-  return notJoined(feature.tools.filter((id) => (named.size ? named.has(id) : used.includes(id))), pieces, unmeasured);
+  return notJoined(tools.filter((id) => (named.size ? named.has(id) : used.includes(id))), pieces, unmeasured);
 }
 
 export const combine: FeatureModule<CombineFeature> = {
   info: {
     title: 'Combine',
     summary:
-      'A boolean of finished bodies: the target is joined with the tools (`union`), has them subtracted (`difference`) or keeps what it shares with them (`intersection`), one tool after another. The target keeps its ID; with `keepTools: false` the tool bodies leave the model (there is no default). ' +
+      'A boolean of finished bodies: the target is joined with the tools (`union`), has them subtracted (`difference`) or keeps what it shares with them (`intersection`), one tool after another. The target keeps its ID; with `keepTools: false` the tool bodies leave the model (there is no default). An entry of `tools` is a body ID or `{ copiesOf: "<pattern>" }`, every copy of a pattern of a body whatever its count, without its source body. ' +
       'A difference may have a `clearance`: every tool is subtracted moved outwards by that much on every face (a pocket for a motor or a board shaped by the part itself); the faces of the pocket are then the faces of the tool with a copy tag of this feature.',
     fields: [{ path: 'clearance', spec: CLEARANCE, when: { path: 'operation', equals: 'difference' } }],
     bodies: 'none',
   },
   validate: combineFeature,
-  refs: (f) => [{ path: 'target', id: f.target, kind: 'body' }, ...f.tools.map((id): FeatureRef => ({ path: 'tools', id, kind: 'body' }))],
+  refs: (f) => [{ path: 'target', id: f.target, kind: 'body' }, ...bodyEntryRefs(f.tools, 'tools')],
   createsBody: () => false,
   namesFaces: false,
   producesTool: () => false,

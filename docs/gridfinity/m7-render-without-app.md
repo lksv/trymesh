@@ -4,6 +4,8 @@ Design of 2026-11-27 for the medium finding M7 of the Gridfinity session (backlo
 
 ## For the owner to confirm
 
+**Answered on 2026-11-28: alternative (2), the object over `node:zlib`, stays.** `pako` remains approved for the 3MF alone. The question as it was put:
+
 **The question: which compressor writes the PNG of a picture?** The PNG takes its compressor through the port `Deflater`, so the choice is one argument in `packages/mcp/src/main.ts` and nothing else in the code.
 
 | | (1) `pako`, the adapter the server already has (recommended) | (2) An adapter of the port over Node's built-in `node:zlib` |
@@ -232,4 +234,4 @@ A section by XZ through both bodies, 800 × 600, took 0.14 s through the operati
 - Case 9 is worded as measured: a short stub where a hidden curve meets a round silhouette (about 11 pixels at 800 × 600 on a cylinder in `iso`). Leaving the background out of the line test would remove it but hide the visible outline edges of round bodies, so the code stays.
 - Case 12 is worded by what sets the cost: the samples covered times the depth complexity (about 70 ms per layer of faces over a 1600 × 1600 picture, doubled with a cut; 100 plates seen face on 7.5 s, 16.3 s with a cut). No cap; a possible follow-up. The buffers of 1600 × 1600 are about 87 MB, not 70.
 - The sentence of `withoutApp` says that the picture is of the server's own document; the twin test draws once more after the app disconnects.
-- The open question of the compressor is listed under "Open questions" of `docs/decisions.md`.
+- The question of the compressor was listed under "Open questions" of `docs/decisions.md` until the owner answered it on 2026-11-28: `node:zlib` stays.

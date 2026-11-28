@@ -43,8 +43,8 @@ const deflater = createPakoDeflater();
 const engine = createEngine({ solver: await createPlanegcsSolver(), kernel: await createManifoldKernel(), deflater });
 // The compressor of the PNG of a picture the server draws without the app (D81): Node's own zlib,
 // for the picture only. Its stream may differ between versions of Node, so it is never given to
-// the engine, whose 3MF stays byte for byte the same. (Whether the picture takes `deflater`
-// instead is the owner's question of D81, open: the change is this argument of `serverView`.)
+// the engine, whose 3MF stays byte for byte the same. The owner chose it over a second use of
+// `deflater` (D81): `pako` stays approved for the 3MF alone.
 const pictureDeflater: Deflater = { deflate: (bytes) => deflateRawSync(bytes, { level: 6 }) };
 
 if (options.file !== undefined) {

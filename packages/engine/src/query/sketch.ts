@@ -15,8 +15,8 @@ export const SKETCH_CONTACTS_ARGS = {
   max: { kind: 'number', title: 'Most contacts', summary: 'The most contacts to list; `total` counts them all.', optional: true, spec: { title: 'Most contacts to list', unit: 'count', integer: true, min: { value: 1 }, default: 100 } },
 } as const satisfies ArgSpecs;
 
-// - `status`: `unavailable` when the sketch did not evaluate (suppressed, its plane broken); the
-//   other fields are then empty and `valid` false.
+// - `status`: `unavailable` when the sketch did not evaluate (suppressed, the condition of its
+//   suppression in error (D83), its plane broken); the other fields are then empty and `valid` false.
 // - `valid`: the profile of the sketch. A valid profile has no contact.
 // - `contacts`: at most `max`, in the order of the IDs of their curves and then along the first
 //   curve; `total` counts all of them. `fix` is what split without a curve does there.
@@ -45,9 +45,10 @@ declare module './spec' {
   }
 }
 
-// A sketch that did not evaluate (it is suppressed, or its plane is broken) has the diagnosis
-// `unavailable`; that is an answer, not an error. The diagnosis is kept by the evaluated sketch:
-// while neither the sketch nor the state before it changes, it is not computed again.
+// A sketch that did not evaluate (it is suppressed, the condition of its suppression is in error,
+// or its plane is broken) has the diagnosis `unavailable`; that is an answer, not an error. The
+// diagnosis is kept by the evaluated sketch: while neither the sketch nor the state before it
+// changes, it is not computed again.
 export const sketchDiagnosis: QuerySpec<typeof SKETCH_ARGS, SketchDiagnosis> = {
   geometry: 'none', // reads no geometry of bodies (D49)
   title: 'Diagnosis of a sketch',

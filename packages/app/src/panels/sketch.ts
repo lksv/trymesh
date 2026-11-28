@@ -33,7 +33,11 @@ function repointRow(host: SketchHost, m: SketchMode): HTMLElement[] {
 function sketchStatus(host: SketchHost, m: SketchMode): HTMLElement[] {
   const context = host.sketchContext();
   const result = host.view().evaluation.features[m.id];
-  if (!context) return [h('p', { className: 'issue error' }, result?.status === 'suppressed' ? 'The sketch is suppressed.' : 'The sketch cannot be shown: its plane is not available.'), ...host.issues(result)];
+  if (!context) {
+    // D83: a condition of the suppression in error leaves the sketch without a state, whatever its plane
+    const why = result?.status === 'suppressed' ? 'The sketch is suppressed.' : result?.fieldErrors?.suppressed ? 'The sketch cannot be shown: the condition of the suppression is in error; fix it in the model panel.' : 'The sketch cannot be shown: its plane is not available.';
+    return [h('p', { className: 'issue error' }, why), ...host.issues(result)];
+  }
   const r = context.result;
   const unsolved = result?.warnings.some((w) => w.code === 'sketchConflict') === true; // the degrees of freedom then say nothing
   const empty = Object.keys(context.feature.points).length + Object.keys(context.feature.curves).length === 0;

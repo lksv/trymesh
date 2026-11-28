@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Command, Engine, EngineState, ExtrudeFeature, PlaneFeature, SketchFeature } from '@trymesh/engine';
 import { XY, addExtrude, addSketch, circle, faceNames, newEngine, onFace, cap, rectLoop, rectangle, run, side, status, volume } from './kit';
 import { box, combine, cylinder as column } from './combine-kit';
+import { callTool } from '../../mcp/src/tools';
 
 const param = (name: string, expr: string): Command => ({ type: 'setParameter', name, expr });
 const extrudeBy = (id: string, sketch: string, curve: string, distance: number | string, start: number | string = 0): Command => ({
@@ -272,6 +273,40 @@ describe('variants of one part by switches (D83)', () => {
     expect(names).toContain('magnet/side/magnetCircle@magnetPocket:1');
     expect(names).toContain('screw/side/screwCircle@pockets:1');
     expect(faceNames(variant(engine, { lip: 1, magnets: 0, gz: 3, tabs: 1 }), 'bin').some((name) => name.includes('@magnetPocket'))).toBe(false);
+  });
+
+  it('the variants read as MODELLING tells the AI: execute setParameter, read bodies of get_model, set it back (review)', () => {
+    const engine = bin();
+    run(engine, { type: 'batch', commands: conditions() });
+    run(engine, suppress('lipCut', false), suppress('magnet', false)); // a forgotten cut and a forgotten maker
+    const saved = engine.save();
+    const tool = (name: string, args: Record<string, unknown> = {}): any => {
+      const outcome = callTool(engine, name, args);
+      if (!outcome.ok) throw new Error(outcome.error);
+      return outcome.result;
+    };
+    const bodies = (): { id: string; volume: number }[] => (tool('get_model').bodies as { id: string; volume: number }[]).map(({ id, volume }) => ({ id, volume }));
+    const variantBodies = (name: string, value: number): { id: string; volume: number }[] => {
+      const before = (tool('get_parameters').parameters as { name: string; expr: string }[]).find((p) => p.name === name)?.expr as string;
+      tool('execute', { command: param(name, String(value)) });
+      const read = bodies();
+      tool('execute', { command: param(name, before) });
+      return read;
+    };
+    const on = bodies();
+    const lipOff = variantBodies('lip', 0);
+    const magnetsOff = variantBodies('magnets', 0);
+    expect(on.map((b) => b.id)).toEqual(['bin', 'screw', 'magnet']);
+    // the magnet left over: the variant without magnets should have one body less
+    expect(magnetsOff.map((b) => b.id)).toEqual(['bin', 'screw', 'magnet']);
+    // the notch left in the variant without the lip: less than the volume that variant should have
+    const complete = bin();
+    run(complete, { type: 'batch', commands: conditions() });
+    const right = variant(complete, { lip: 0, magnets: 1, gz: 3, tabs: 1 });
+    expect(lipOff.find((b) => b.id === 'bin')?.volume).toBeLessThan(binVolume(right) - 1);
+    expect(bodiesOf(variant(complete, { lip: 1, magnets: 0, gz: 3, tabs: 1 }))).toEqual(['bin', 'screw']);
+    // set back, the document is what it was
+    expect(engine.save()).toBe(saved);
   });
 
   it('a forgotten cut and a forgotten maker of a tool body raise no issue; the bodies of the variants find them', () => {

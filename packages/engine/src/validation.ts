@@ -121,6 +121,7 @@ export class Fields {
   // The condition counts as read, so `expressions()` keeps it in every mode.
   flag(value: unknown, path: FieldPath, what: string): boolean {
     const given = has(this.given, path) ? this.given[path] : undefined;
+    for (const text of [value, given]) if (typeof text === 'string' && (text.trim() === 'true' || text.trim() === 'false')) fail(`${what}: send the boolean ${text.trim()}, not a string`);
     if (typeof value === 'string') {
       if (this.mode === 'load') fail(`${what}: true or false is expected; a condition belongs in expressions`);
       if (given !== undefined) fail(`${what}: the condition is given both in the field and in expressions`);
@@ -172,9 +173,11 @@ export class Fields {
   }
 }
 
-// The error of a condition: a number in its place gets the hint of `if`.
+// The error of a condition: a number in its place gets the hint of `if`. Only the error of the
+// kind of the whole expression (it has no position); a type error inside it keeps its own message
+// (`(on > 0) + 1 == 2`: "left side of +: a number is expected").
 const conditionError = (error: ExpressionError): ExpressionError =>
-  error.code === 'type' ? { ...error, message: 'a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0' } : error;
+  error.code === 'type' && error.position === undefined ? { ...error, message: 'a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0' } : error;
 
 // The number of a field without an expression.
 export function plain(value: number, spec: NumberSpec, what: string): number {

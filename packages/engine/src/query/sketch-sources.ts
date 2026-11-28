@@ -103,7 +103,7 @@ export const sketchSources: QuerySpec<typeof SKETCH_SOURCES_ARGS, SketchSourcesR
     const document = context.state.document;
     const index = document.features.findIndex((f) => f.id === sketch);
     const target = context.sketch(sketch);
-    if (!target) throw new QueryFailure('notAvailable', `the sketch "${sketch}" did not evaluate (suppressed, or its plane is broken): its plane is not known`, ['sketch']);
+    if (!target) throw new QueryFailure('notAvailable', `the sketch "${sketch}" did not evaluate (suppressed, the condition of its suppression in error, or its plane broken): its plane is not known`, ['sketch']);
     const earlier = document.features.slice(0, index).filter((f): f is SketchFeature => f.type === 'sketch');
     if (from !== undefined && !earlier.some((f) => f.id === from)) throw new QueryFailure('invalidArguments', `"${from}" is not a sketch before "${sketch}" on the timeline`, ['from']);
     const listed = from === undefined ? earlier : earlier.filter((f) => f.id === from);

@@ -1686,7 +1686,8 @@ describe('a condition of the suppression (D83)', () => {
     expect(ok(engine, 'describe_api')).toContain('combine, mirrors and projections in a sketch, variants by a switch.');
     expect(modelling).toContain('Variants of one part (with a lip and without, magnets or not)');
     expect(modelling).toContain('The condition is the switch of the group, never a constant.');
-    expect(modelling).toContain('compare `bodies` of get_model in each variant, their count and their volumes');
+    expect(modelling).toContain('step each switch through its values: execute setParameter, read `bodies` of get_model (their count and the volume of each), then set the parameter back');
+    expect(conventions).toContain('ends in brokenReference while it is off (a sketch that only projects from it, and a gear meshed with it, warn instead).');
     expect(modelling).toContain('If it must exist in every variant (a sketch whose regions the base body is made of), do not: take the reference out instead');
     expect(ok(engine, 'describe_api', { section: 'numeric-fields' })).toContain('One key of `expressions` is no numeric field: `suppressed`, the condition of the suppression, which the command setSuppressed sets and setField does not take.');
     // the warning with its comment in the types

@@ -487,6 +487,27 @@ describe('a condition of the suppression (D83)', () => {
     expect(added('tabs == 0').message).toMatch(/^addFeature\.feature\.suppressed: condition "tabs == 0"/);
   });
 
+  it('the hint of a number is for the kind of the whole condition only; a string true or false is refused as such (review)', () => {
+    const doc = withExtrusion();
+    // a type error inside the condition keeps its own message, as in a numeric field
+    for (const [condition, message] of [
+      ['if(lip, 1, 0) == 1', /argument of if \(for a number n as a switch write n != 0\): a comparison is expected/],
+      ['(lip > 0) + 1 == 2', /left side of \+: a number is expected/],
+      ['max(lip > 0, 1) == 1', /argument of max: a number is expected/],
+    ] as const) {
+      const error = rejected(doc, suppress('E1', condition));
+      expect(error.message).toMatch(message);
+      expect(error.message).not.toMatch(/the expression is a number; for a parameter n/);
+      expect(error.expression).toMatchObject({ path: 'suppressed', error: { code: 'type', position: expect.any(Number) } });
+    }
+    // the whole condition a number: the hint
+    expect(rejected(doc, suppress('E1', 'lip + 1')).message).toMatch(/condition "lip \+ 1": a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0/);
+    // the strings true and false
+    expect(rejected(doc, suppress('E1', 'true')).message).toBe('setSuppressed.suppressed: send the boolean true, not a string');
+    expect(rejected(doc, suppress('E1', ' false ')).message).toBe('setSuppressed.suppressed: send the boolean false, not a string');
+    expect(rejected(doc, { type: 'addFeature', feature: { ...extrude('E2', { type: 'distance', start: 0, distance: 1 }), suppressed: 'true' } }).message).toBe('addFeature.feature.suppressed: send the boolean true, not a string');
+  });
+
   it('setSuppressed in a batch after the setParameter its condition uses', () => {
     const doc = run(base(), { type: 'addFeature', feature: extrude('E1', { type: 'distance', start: 0, distance: 5 }) });
     const after = run(doc, { type: 'batch', commands: [param('tabs', '0'), suppress('E1', 'tabs == 0')] });

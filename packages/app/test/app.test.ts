@@ -1555,6 +1555,16 @@ describe('the app, driven as a user drives it', () => {
     h.press('panel', 'Unsuppress');
     h.type(shown(h, 'expr', '60'), '40', true);
     h.record('unsuppressed and the parameter back: the block is clean');
+    // a condition in error (review of D83): the note under the field, the sketch opened, the field emptied
+    outside(h, { type: 'setParameter', name: 'flag', expr: '0' });
+    h.type(h.field('Suppressed when'), 'flag == 1', true);
+    outside(h, { type: 'removeParameter', name: 'flag' });
+    h.record('the parameter of the condition removed: the sketch is in error, and a note says what emptying the field does');
+    doubleClick(h, 'Sketch 2');
+    h.record('the sketch opened while its condition is in error: the panel names the condition, not the plane');
+    h.press('toolbar', 'Finish sketch');
+    h.type(h.field('Suppressed when'), '', true);
+    h.record('emptied while in error: the last valid value takes over, the sketch is on again');
     h.press('toolbar', 'New');
     h.record('a new document');
     await matches(h, 'model');

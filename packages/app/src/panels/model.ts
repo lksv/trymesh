@@ -47,7 +47,7 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
         }),
         h('button', { textContent: 'Delete', onclick: () => host.run({ type: 'removeFeature', id: f.id }, `Deleted: ${f.name}. Dependent features stay and report an error.`) }),
       ),
-      suppressedWhen(host, f.id, f.suppressed, condition, result),
+      ...suppressedWhen(host, f.id, f.suppressed, condition, result),
     );
     out.push(...uiOf(f.type).summary(host, f, result));
     // the bodies the feature created, each with its properties, volume, size and its own export;
@@ -71,8 +71,9 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
 }
 
 // The condition of the suppression (D83): the field "Suppressed when" and its value now. A change
-// sends the text; an emptied field removes the condition and keeps the state the feature has.
-function suppressedWhen(host: PanelHost, id: string, suppressed: boolean, condition: string | undefined, result: FeatureResult | undefined): HTMLElement {
+// sends the text; an emptied field removes the condition and keeps the state the feature has, except
+// while the condition is in error: the last valid value then takes over, and a note says so.
+function suppressedWhen(host: PanelHost, id: string, suppressed: boolean, condition: string | undefined, result: FeatureResult | undefined): HTMLElement[] {
   const input = h('input', {
     className: 'expr',
     value: condition ?? '',
@@ -86,7 +87,9 @@ function suppressedWhen(host: PanelHost, id: string, suppressed: boolean, condit
   });
   const error = result?.fieldErrors?.suppressed;
   const now = condition === undefined ? '' : error ? `! ${error.message}` : result?.status === 'suppressed' ? 'holds' : 'does not hold';
-  return h('label', { title: 'The feature is suppressed while the condition over the parameters holds; empty for none' }, 'Suppressed when', input, h('small', { className: 'computed' }, now));
+  const field = h('label', { title: 'The feature is suppressed while the condition over the parameters holds; empty for none' }, 'Suppressed when', input, h('small', { className: 'computed' }, now));
+  if (condition === undefined || !error) return [field];
+  return [field, h('p', { className: 'hint' }, `Emptied while it is in error, the condition gives way to its last valid value: the feature is then ${suppressed ? 'suppressed' : 'not suppressed'}.`)];
 }
 
 // ---------------------------------------------------------------- collisions

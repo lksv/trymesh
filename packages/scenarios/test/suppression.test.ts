@@ -401,3 +401,124 @@ describe('what the warning does not catch (D83, "What stays uncaught")', () => {
     expect(off.evaluation.features.H.warnings.map((w) => w.code)).toEqual(['noEffect']);
   });
 });
+
+// The probes of the review of D83: the engine after every step against a fresh engine that loads
+// what it saves, a load of a stale stored boolean, a batch that flips a condition and adds a feature
+// on the flipped one, and a conditional sketch edited while it is off.
+describe('the review of D83: incremental against fresh', () => {
+  const issueOf = (issue: Issue) => ({ code: issue.code, refs: issue.refs, message: issue.message });
+  const picture = (state: EngineState) => ({
+    status: status(state),
+    issues: Object.fromEntries(Object.entries(state.evaluation.features).map(([id, result]) => [id, { error: result.error && issueOf(result.error), warnings: result.warnings.map(issueOf) }])),
+    volumes: Object.fromEntries(Object.entries(state.evaluation.bodies).map(([id, body]) => [id, Math.round(body.volume * 1e3) / 1e3])),
+  });
+  // the engine as it is, and a fresh one that loads its document, agree in everything they show
+  const sameAsFresh = (engine: Engine): void => {
+    const fresh = newEngine();
+    const loaded = fresh.load(engine.save());
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    expect(picture(fresh.getState())).toEqual(picture(engine.getState()));
+    expect(fresh.save()).toBe(engine.save());
+  };
+  const step = (engine: Engine, ...commands: Command[]): void => {
+    exec(engine, ...commands);
+    sameAsFresh(engine);
+  };
+
+  it('flips, a condition changed to another of the same value, a group of three, a move, a removal, by hand, undo and redo', () => {
+    const engine = newEngine();
+    plateWithBoss(engine);
+    exec(engine, ...cylinder('side', 50, 0, 3, 0, 5));
+    sameAsFresh(engine);
+    step(engine, suppress('boss', 'boss == 0'));
+    step(engine, param('boss', '0'));
+    step(engine, param('boss', '1'));
+    step(engine, suppress('boss', 'boss > 5')); // another condition, the same value
+    step(engine, suppress('top', 'boss > 5'), suppress('pin', 'boss > 5'));
+    step(engine, param('boss', '9'));
+    expect(status(engine.getState())).toMatchObject({ boss: 'suppressed', top: 'suppressed', pin: 'suppressed' });
+    step(engine, { type: 'moveFeature', id: 'sideSketch', index: 0 }, { type: 'moveFeature', id: 'side', index: 1 });
+    step(engine, suppress('pin', false)); // removed by false: the pin runs, on a sketch that is off
+    expect(status(engine.getState())).toMatchObject({ pin: 'error:brokenReference' });
+    step(engine, suppress('pin', true)); // suppressed by hand
+    expect(status(engine.getState())).toMatchObject({ pin: 'suppressed' });
+    step(engine, param('boss', '1'));
+    expect(status(engine.getState())).toMatchObject({ boss: 'ok', top: 'ok', pin: 'suppressed' });
+    step(engine, suppress('top', true));
+    for (const action of ['undo', 'undo', 'redo', 'undo', 'undo', 'redo'] as const) {
+      engine[action]();
+      sameAsFresh(engine);
+    }
+  });
+
+  it('a seeded random walk over conditions, parameters, undo and redo', () => {
+    const engine = newEngine();
+    plateWithBoss(engine);
+    let seed = 83;
+    const random = (n: number): number => ((seed = (seed * 1103515245 + 12345) % 2147483648), seed % n);
+    const conditions: (string | boolean)[] = ['boss == 0', 'boss > 5', 'boss < 3 || bh > 11', false, true];
+    for (let i = 0; i < 40; i++) {
+      const choice = random(4);
+      if (choice === 0) exec(engine, param('boss', String(random(10))));
+      else if (choice === 1) exec(engine, param('bh', String(8 + random(6))));
+      else if (choice === 2) exec(engine, suppress(['boss', 'top', 'pin'][random(3)], conditions[random(conditions.length)]));
+      else if (random(2) === 0) engine.undo();
+      else engine.redo();
+      sameAsFresh(engine);
+    }
+  });
+
+  it('a load of a stale stored boolean: rewritten, the status right, nothing to undo; with the condition in error the stored true stays', () => {
+    const engine = newEngine();
+    plateWithBoss(engine);
+    exec(engine, suppress('boss', 'boss == 0'));
+    const json = JSON.parse(engine.save());
+    const boss = json.features.find((f: { id: string }) => f.id === 'boss');
+    boss.suppressed = true; // stale: the condition does not hold
+    const fresh = newEngine();
+    const loaded = fresh.load(JSON.stringify(json));
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    expect(featureOf(loaded.state, 'boss').suppressed).toBe(false);
+    expect(status(loaded.state)).toMatchObject({ boss: 'ok', top: 'warning:unconditionalDependent', pin: 'ok' });
+    expect(loaded.state.canUndo).toBe(false);
+    // the condition in error: invalidExpression, and the stored true is kept
+    boss.expressions.suppressed = 'gone == 0';
+    const broken = newEngine().load(JSON.stringify(json));
+    if (!broken.ok) throw new Error(broken.error.message);
+    expect(status(broken.state)).toMatchObject({ boss: 'error:invalidExpression', top: 'error:brokenReference' });
+    expect(featureOf(broken.state, 'boss').suppressed).toBe(true);
+  });
+
+  it('a batch that flips a condition and adds a feature on the flipped one', () => {
+    const engine = newEngine();
+    plateWithBoss(engine);
+    exec(engine, suppress('boss', 'boss == 0'), param('boss', '0'));
+    const onTop = (id: Id): Command[] => sketchOn(id, onFace('base', cap('boss')));
+    step(engine, param('boss', '1'), ...onTop('more'));
+    expect(status(engine.getState())).toMatchObject({ boss: 'ok', more: 'warning:unconditionalDependent' });
+    step(engine, param('boss', '0'), ...onTop('again'));
+    expect(status(engine.getState())).toMatchObject({ boss: 'suppressed', more: 'error:brokenReference', again: 'error:brokenReference' });
+  });
+
+  it('a conditional sketch edited while it is off, then switched on: the solve writes back as for a fresh engine', () => {
+    const engine = newEngine();
+    plateWithBoss(engine);
+    step(engine, suppress('boss', 'boss == 0'), suppress('top', 'boss == 0'), suppress('pin', 'boss == 0'), param('boss', '0'));
+    step(
+      engine,
+      { type: 'addPoint', sketch: 'top', id: 'q2', x: 4.3, y: 0.2 },
+      { type: 'addCurve', sketch: 'top', id: 'pc2', curve: { type: 'circle', center: 'q2' }, radius: 1.3 },
+      { type: 'addConstraint', sketch: 'top', id: 'q2y', constraint: { type: 'verticalDistance', a: 'q', b: 'q2', value: 0, driving: true } },
+      { type: 'addConstraint', sketch: 'top', id: 'q2x', constraint: { type: 'horizontalDistance', a: 'q', b: 'q2', value: 'bh / 2', driving: true } },
+      { type: 'addConstraint', sketch: 'top', id: 'r2', constraint: { type: 'radius', curve: 'pc2', value: 1, driving: true } },
+    );
+    expect(status(engine.getState())).toMatchObject({ top: 'suppressed' });
+    step(engine, param('boss', '1'));
+    const state = engine.getState();
+    expect(status(state)).toMatchObject({ top: 'ok', pin: 'ok' });
+    const top = featureOf(state, 'top') as Extract<Feature, { type: 'sketch' }>;
+    expect(top.points.q2.x).toBeCloseTo(5, 6);
+    expect(top.radii.pc2).toBeCloseTo(1, 6);
+    expect(top.solved.inputs).not.toBe('');
+  });
+});

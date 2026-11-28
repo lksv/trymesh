@@ -237,6 +237,8 @@ export class Evaluator {
 // that name it, in the order of the references. Not transitive: a feature without a condition is
 // not in `switched`, so what follows it is not warned until it gets its own condition.
 function unconditionalDependent(feature: Feature, state: State): Issue | undefined {
+  // no condition so far: nothing to read (most models have none)
+  if (Object.keys(state.switched).length === 0) return undefined;
   const paths = new Map<Id, string[]>();
   for (const ref of specOf(feature).refs(feature)) {
     const target = refFeature(ref);

@@ -634,6 +634,12 @@ describe('the condition of a sketch survives its commands (D83)', () => {
     ['updateExternal', { type: 'updateExternal', sketch: 'S2', id: 'x1', ref: { type: 'edge', body: 'E1', edge: other, kind: 'line' } }],
     ['removeExternal', { type: 'removeExternal', sketch: 'S2', id: 'x1' }],
     ['setSketchPlane', { type: 'setSketchPlane', sketch: 'S2', plane: XY }],
+    ['addPoint', { type: 'addPoint', sketch: 'S2', id: 'u', x: 1, y: 1 }],
+    ['addCurve', { type: 'addCurve', sketch: 'S2', id: 'c', curve: { type: 'circle', center: 'r' }, radius: 2 }],
+    ['setCurvePoint', { type: 'batch', commands: [{ type: 'addPoint', sketch: 'S2', id: 'u', x: 1, y: 1 }, { type: 'setCurvePoint', sketch: 'S2', id: 'l', point: 'b', to: 'u' }] }],
+    ['dragPoint', { type: 'dragPoint', sketch: 'S2', point: 'r', x: 3, y: 3 }],
+    ['setConstruction', { type: 'setConstruction', sketch: 'S2', id: 'l', construction: true }],
+    ['renameFeature', { type: 'renameFeature', id: 'S2', name: 'Renamed' }],
   ];
   for (const [name, command] of commands) it(name, () => expect(condition(run(conditional(), command))).toBe('on == 0'));
   it('setConstraintValue', () => {

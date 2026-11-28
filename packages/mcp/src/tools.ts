@@ -781,7 +781,7 @@ function sketchDetail(engine: Engine, id: string): unknown {
   const advice: string[] = [];
   if (diagnosis.status === 'conflict') advice.push('The constraints are in conflict; remove or change one of the constraints in `conflicting`.');
   if (diagnosis.status === 'failed') advice.push('The sketch could not be solved; the positions of the points are far from a solution or the constraints cannot be satisfied.');
-  if (diagnosis.status === 'unavailable') advice.push('The sketch was not evaluated (it is suppressed or its plane does not exist); no diagnosis is available.');
+  if (diagnosis.status === 'unavailable') advice.push('The sketch was not evaluated (it is suppressed, the condition of its suppression is in error, or its plane does not exist); no diagnosis is available.');
   if (diagnosis.status === 'solved') {
     if (diagnosis.degreesOfFreedom === 0) advice.push('The sketch is fully constrained.');
     else {

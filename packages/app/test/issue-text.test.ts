@@ -27,7 +27,7 @@ describe('names for a human', () => {
 
   it('a face names its feature, its role and the copies it went through', () => {
     expect(faceLabel({ feature: 'plate', role: 'endCap' }, nameOf)).toBe('Plate – opposite cap');
-    // the cone of the chamfer of a hole, by its point like the bore (D77)
+    // the cone of the chamfer of a hole, by its point like the bore (D78)
     expect(faceLabel({ feature: 'hole', role: 'holeChamfer', point: 'p1', copy: [{ pattern: 'P', index: 2 }] }, nameOf)).toBe('Hole – chamfer of a hole (at p1), copy 2 of Pattern 5');
     expect(faceLabel({ feature: 'hole', role: 'side', curve: 'k', copy: [{ pattern: 'P', index: 2 }] }, nameOf)).toBe('Hole – side, copy 2 of Pattern 5');
     expect(faceLabel({ feature: 'hole', role: 'side', curve: 'k', copy: [{ pattern: 'P', index: 2 }, { pattern: 'Q', index: 1 }] }, nameOf)).toBe('Hole – side, copy 2 of Pattern 5, copy 1 of (Q)');
@@ -65,14 +65,14 @@ describe('the text of an issue', () => {
     expect(faceLabel({ feature: 'S', role: 'splitFace' }, (id) => (id === 'S' ? 'Split' : undefined))).toBe('Split – cut face of a split');
   });
 
-  it('added material apart from the body (notJoined, D78): the target, the tools of a union, the copies of a pattern', () => {
+  it('added material apart from the body (notJoined, D79): the target, the tools of a union, the copies of a pattern', () => {
     const message = 'The added material is not joined to the body. (1 piece of 125 mm³ around (12.5, 12.5, 13.5))';
     expect(text({ code: 'notJoined', message, refs: ['plate'] })).toBe(`${message} (Plate)`);
     expect(text({ code: 'notJoined', message, refs: ['P/2', 'hole'] })).toBe(`${message} (Pattern 5 / 2, Hole)`);
     expect(text({ code: 'notJoined', message, refs: [{ copy: 4, feature: 'hole', targets: ['plate'] }, { copy: 1001, feature: 'hole', targets: ['plate'] }] })).toBe(`${message} (copy 4 of Hole, copy 1001 of Hole)`);
   });
 
-  it('a feature without a condition on one with a condition (unconditionalDependent, D83): the features by their names, never as their bodies', () => {
+  it('a feature without a condition on one with a condition (unconditionalDependent, D84): the features by their names, never as their bodies', () => {
     const message = 'The feature refers to a feature that a condition can suppress and has no condition of its own. ("plate" at targets; "S1" at profile/sketch)';
     expect(text({ code: 'unconditionalDependent', message, refs: ['plate', 'S1'] })).toBe(`${message} (Plate, Sketch 1)`);
     // the extrusion `plate` made a body with a name of its own: the feature is named, not the body

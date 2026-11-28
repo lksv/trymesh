@@ -1,4 +1,4 @@
-// The picture of a model drawn without a renderer (D81): a z-buffer over the triangles of the
+// The picture of a model drawn without a renderer (D82): a z-buffer over the triangles of the
 // bodies, for the server, which has no app to draw with. A parallel view, as the app's: the camera
 // of a named view fitted to the bodies (`fittedCamera`), the light hanging on the camera, the
 // edges and the outlines of a cut as lines, the cut through the triangles sample by sample and its

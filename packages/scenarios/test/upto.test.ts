@@ -148,7 +148,7 @@ describe('an extent up to a plane', () => {
       feature: { id: 'P', name: 'P', suppressed: false, type: 'pattern', source: { type: 'features', features: ['post'] }, transform: { type: 'circular', axis: { kind: 'sketchPoint', sketch: 'T', point: 'origin' }, count: 2, span: { type: 'full' } } },
     });
     // the copy turned half a turn about (0, 0) stands beside A, apart from it, and warns notJoined
-    // (D78); it stays there, since its length is what the test pins (the plane is lower there)
+    // (D79); it stays there, since its length is what the test pins (the plane is lower there)
     expect(status(state)).toEqual({ ...Object.fromEntries(state.document.features.map((f) => [f.id, 'ok'])), P: 'warning:notJoined' });
     expect(state.evaluation.features.P.warnings[0].refs).toEqual([{ copy: 1, feature: 'post', targets: ['A'] }]);
     // the copy turned half a turn about (0, 0): its centre at x = −10, where the underside is at z = 19

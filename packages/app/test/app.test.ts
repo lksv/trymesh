@@ -335,7 +335,7 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'fillet');
   });
 
-  it('the offset of an outline (D80)', async () => {
+  it('the offset of an outline (D81)', async () => {
     const h = await start();
     // a rectangle from the origin, extruded
     h.press('toolbar', 'Sketch');
@@ -1030,7 +1030,7 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'hole');
   });
 
-  it('the chamfer at the mouth of a hole in the form: typed, the draft\'s across the kinds, none on a countersink, kept by the catalog, emptied (D77)', async () => {
+  it('the chamfer at the mouth of a hole in the form: typed, the draft\'s across the kinds, none on a countersink, kept by the catalog, emptied (D78)', async () => {
     const h = await start();
     const XY = { kind: 'base', plane: 'XY' } as const;
     const corners: [number, number][] = [[0, 0], [40, 0], [40, 30], [0, 30]];
@@ -1539,7 +1539,7 @@ describe('the app, driven as a user drives it', () => {
     h.press('toolbar', 'Sketch');
     h.press('panel', 'Cancel');
     h.record('waiting for a plane cancelled');
-    // ----- a condition of the suppression (D83)
+    // ----- a condition of the suppression (D84)
     h.row('Sketch 2').click();
     h.type(h.field('Suppressed when'), 'width', true);
     h.record('a number as the condition is refused, with the hint n != 0');
@@ -1555,7 +1555,7 @@ describe('the app, driven as a user drives it', () => {
     h.press('panel', 'Unsuppress');
     h.type(shown(h, 'expr', '60'), '40', true);
     h.record('unsuppressed and the parameter back: the block is clean');
-    // a condition in error (review of D83): the note under the field, the sketch opened, the field emptied
+    // a condition in error (review of D84): the note under the field, the sketch opened, the field emptied
     outside(h, { type: 'setParameter', name: 'flag', expr: '0' });
     h.type(h.field('Suppressed when'), 'flag == 1', true);
     outside(h, { type: 'removeParameter', name: 'flag' });
@@ -1570,7 +1570,7 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'model');
   });
 
-  it('a combine of finished bodies with a clearance, and a split of a body by a plane (D56); every copy of a pattern as a tool (D82)', async () => {
+  it('a combine of finished bodies with a clearance, and a split of a body by a plane (D56); every copy of a pattern as a tool (D83)', async () => {
     const h = await start();
     // two bodies built by commands: a plate and a block that stands in it
     const box = (id: string, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, name = id === 'plate' ? 'Plate' : 'Block'): Command[] => {
@@ -1622,7 +1622,7 @@ describe('the app, driven as a user drives it', () => {
     h.record('OK: the split is in the document, the part above the plate a body of its own');
     expect(Object.keys(h.engine.getState().evaluation.bodies)).toContain(h.engine.getState().document.features.find((f) => f.type === 'split')?.id);
 
-    // D82: a peg, a row of its copies and a split of the copy 1, by commands
+    // D83: a peg, a row of its copies and a split of the copy 1, by commands
     outside(h, {
       type: 'batch',
       commands: [
@@ -1703,7 +1703,7 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'trim');
   });
 
-  it('a partly invalid sketch (D79): the regions that stand filled, the faulty curves in red, the panel, the region a new extrusion chooses', async () => {
+  it('a partly invalid sketch (D80): the regions that stand filled, the faulty curves in red, the panel, the region a new extrusion chooses', async () => {
     const h = await start();
     h.press('toolbar', 'Sketch');
     h.press('panel', 'XY');

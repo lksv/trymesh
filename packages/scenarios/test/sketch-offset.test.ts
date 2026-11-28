@@ -1,4 +1,4 @@
-// The sketch tool `offset` (D80) against the real solver: the hold of the copy (every curve held by
+// The sketch tool `offset` (D81) against the real solver: the hold of the copy (every curve held by
 // its own source with oriented constraints, docs/gridfinity/m6-sketch-offset-tool.md as revised
 // after the review of the implementation) on every shape of the design's table of counts, on both
 // sides; the distance through 0 and past the fit; the limits of cases 24 and 27 pinned; the patch of

@@ -382,7 +382,7 @@ describe('an engine without adapters', () => {
 
   // A kit with a mesh body `m` (no kernel is needed to place it or to copy it), the pattern `p` of it
   // whose count is the parameter `n` (1), the union `K` of `m` with every copy of `p`, and the union
-  // `L` with every copy of the suppressed pattern `q` (D82).
+  // `L` with every copy of the suppressed pattern `q` (D83).
   it('a stored document with `{ copiesOf }` loads and recomputes inside an insertion, on its own patterns, not on those of the host', () => {
     const TETRA = storedMesh({ positions: Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10]), triangles: Uint32Array.from([0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2]) });
     const mesh = (id: string): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'mesh', mesh: 'tetra', placement: { frame: XY } } as never });

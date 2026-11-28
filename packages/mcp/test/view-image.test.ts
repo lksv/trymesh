@@ -370,7 +370,7 @@ describe('a picture on its way to a client', () => {
     await session.close();
   });
 
-  // the twin of the case above (D81): the server draws when no app is connected
+  // the twin of the case above (D82): the server draws when no app is connected
   it('a server with a view draws without an app: the same legend, `drawnBy: "server"`, no `current`; with an app connected the app draws', async () => {
     const own = serverView({});
     const drawn: ImageRequest[] = [];

@@ -1,6 +1,6 @@
 # M7: a picture of the model without the running app
 
-Design of 2026-11-27 for the medium finding M7 of the Gridfinity session (backlog row "A picture of the model without the app"); revised the same day after two independent reviews (`docs/gridfinity/reviews/fable-C.md`, `docs/gridfinity/reviews/opus-C.md`). Decision number: D81. State: implemented as D81 with the owner's alternative (2), the owner's answer open (section "Implementation" at the end). Line numbers are those of `HEAD` at `d9fa76d`.
+Design of 2026-11-27 for the medium finding M7 of the Gridfinity session (backlog row "A picture of the model without the app"); revised the same day after two independent reviews (`docs/gridfinity/reviews/fable-C.md`, `docs/gridfinity/reviews/opus-C.md`). Decision number: D82. State: implemented as D82 with the owner's alternative (2), the owner's answer open (section "Implementation" at the end). Line numbers are those of `HEAD` at `d9fa76d`.
 
 ## For the owner to confirm
 
@@ -15,7 +15,7 @@ Design of 2026-11-27 for the medium finding M7 of the Gridfinity session (backlo
 | The code in `main.ts` | `serverView({ deflater })`, with the deflater given to `createEngine` | `serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes, { level: 6 }) } })`, and an import of `node:zlib` |
 | The stream | The same bytes wherever it runs, the second guarantee of the port (`packages/engine/src/types.ts:1422`) | May differ between versions of Node (the zlib inside it), so it does not keep that guarantee: the object is for the picture only and is never given to the engine. No test pins the bytes of a picture |
 | Tests | Nothing new: the adapter has its own | Nothing new: `png.test.ts` inflates the PNG of each deflater it is given, one over `deflateRawSync` among them either way |
-| Docs | A note at D2, at D54 and in the list of `CLAUDE.md` (`:130`) that `pako` also compresses the PNG of a picture; the comment of `Deflater` names the second caller | None of those; D81 says that the picture is compressed by Node itself |
+| Docs | A note at D2, at D54 and in the list of `CLAUDE.md` (`:130`) that `pako` also compresses the PNG of a picture; the comment of `Deflater` names the second caller | None of those; D82 says that the picture is compressed by Node itself |
 
 The design recommends (1): one compressor in the server, nothing new to trust. The size of a picture should be about the same either way (both are zlib's DEFLATE at level 6; the sizes of section 7 were measured with `pako` only). If the item is implemented before the owner answers, (2) is the form that needs no answer, and the change to (1) afterwards is that one argument and the notes of the last row. The lists of approved libraries (`CLAUDE.md`, D2) are changed only after the owner says yes to (1).
 
@@ -152,7 +152,7 @@ The document, its schema, the engine (its `crc32` is exported already), the quer
 - `docs/ui/model.md`: "A picture taken by the AI" is drawn by the server when no app is connected.
 - `docs/onshape-import.md` (`:178`): "The MCP tool `view_image` needs the app connected to the bridge on port 4517 …" no longer holds; a session whose server does not hold the port gets its picture from its own server.
 - `CLAUDE.md` (`:65`), whatever the owner answers: the entry "Operations of the app are a registry … what only the running app can do" gets the exception, an operation with `withoutApp` is run by the server itself when no app is connected.
-- `docs/decisions.md`: D81, with the deviation from the backlog row and the limits (cases 7, 8, 9). `docs/backlog.md`: the row (`:24`) leaves the table.
+- `docs/decisions.md`: D82, with the deviation from the backlog row and the limits (cases 7, 8, 9). `docs/backlog.md`: the row (`:24`) leaves the table.
 - Only with the owner's answer (1) (top of this file): a note at D2 and D54 and the list of `CLAUDE.md` (`:130`) say that `pako` also compresses the PNG of a picture, and `docs/architecture/ports.md` names it as the second caller. With (2) `ports.md` says instead that the server has an adapter of its own over Node for the picture.
 
 ## 7. Risks and what to verify first
@@ -200,7 +200,7 @@ The second review (`docs/gridfinity/reviews/opus-C.md`, M7) had 6 minor findings
 
 ## Implementation
 
-Implemented on 2026-11-27 as D81, in the two commits of section 3: the move of part A (the tests and the snapshots of the app unchanged), then part B.
+Implemented on 2026-11-27 as D82, in the two commits of section 3: the move of part A (the tests and the snapshots of the app unchanged), then part B.
 
 **The owner's question is not answered.** The implementation takes alternative (2), which needs no approval: `packages/mcp/src/main.ts` writes an object over `deflateRawSync` of `node:zlib` (level 6) and gives it to `serverView` only; the engine keeps the `pako` adapter of D54, created once as `deflater` beside it. The change to (1) is the one argument (`serverView({ deflater })`) and the notes of the last row of the table at the top (D2, D54, the list of `CLAUDE.md`, `ports.md`); none of those was touched. `docs/architecture/ports.md` says that the server compresses the picture with an object of its own over Node.
 

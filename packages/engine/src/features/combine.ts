@@ -31,7 +31,7 @@ function combineFeature(o: Dict, what: string, context: ValidationContext): Comb
   return { ...feature, clearance: context.fields.number(o.clearance, 'clearance', CLEARANCE, `${what}.clearance`) };
 }
 
-// The boolean with one tool after another: the entries of `tools` expanded to bodies (D82), the
+// The boolean with one tool after another: the entries of `tools` expanded to bodies (D83), the
 // copies of an entry `{ copiesOf }` in the order of their numbers. With a clearance above 0 every
 // tool is moved outwards first; its moved faces get the names of the tool's faces with the copy tag
 // of this feature, `index` the place of the entry in `tools`, and enter the face table when the tool
@@ -99,7 +99,7 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
       // number reused from an earlier copy meets no number of the target in the kernel
       result = booleanOfBodies(deps.kernel, feature.operation, current, tool, faceNames.length + added.length, settings.chordTolerance);
     } catch (error) {
-      // a refused union, by the kernel or by a check of the result, gets the advice of D76
+      // a refused union, by the kernel or by a check of the result, gets the advice of D77
       return failed('kernelFailure', [id], (error instanceof Error ? error.message : String(error)) + (feature.operation === 'union' ? FLUSH_RIM_ADVICE : ''));
     }
     if (result.solid.triangles.length === 0) return failed('emptyResult', [feature.target, id]);
@@ -126,7 +126,7 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
   return { state: done({ status: warnings.length ? 'warning' : 'ok', warnings }, { bodies, faceNames, faceInfos, faceIds }) };
 }
 
-// Two descriptions of a face, field by field and to the bit (D82): both come from one description
+// Two descriptions of a face, field by field and to the bit (D83): both come from one description
 // moved by one clearance, so they are equal when the material lies on the same side.
 function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -135,8 +135,8 @@ function sameValue(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every((key) => has(b, key) && sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
 }
 
-// The warning `notJoined` of a union (D78), judged once after all tools: the loose pieces of the
-// result against the target before the step. `tools` are the bodies of the expanded entries (D82),
+// The warning `notJoined` of a union (D79), judged once after all tools: the loose pieces of the
+// result against the target before the step. `tools` are the bodies of the expanded entries (D83),
 // in their order. The faces only the target had before (the numbers no tool has) are old; a union
 // makes no face number, so every face of a loose piece has the number of some tool. A tool that
 // changed the target is named when a piece holds a number that this tool alone has among those

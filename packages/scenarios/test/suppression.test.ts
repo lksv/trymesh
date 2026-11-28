@@ -1,4 +1,4 @@
-// D83 in the recompute, against the real adapters: a feature suppressed by a condition over the
+// D84 in the recompute, against the real adapters: a feature suppressed by a condition over the
 // parameters (the flip, the write-back and undo, the memo, the error of a condition, a preview and
 // a state at a feature), and the warning `unconditionalDependent` (who gets it and when, one case
 // per kind of reference, the cases it does not catch). The engine's own tests have no kernel, so
@@ -51,7 +51,7 @@ function plateWithBoss(engine: Engine = newEngine()): EngineState {
   );
 }
 
-describe('a feature suppressed by a condition (D83)', () => {
+describe('a feature suppressed by a condition (D84)', () => {
   it('flips with a parameter; the boolean is written back in the undo step of the parameter; values publish no flag', () => {
     const engine = newEngine();
     plateWithBoss(engine);
@@ -152,7 +152,7 @@ describe('a feature suppressed by a condition (D83)', () => {
   });
 });
 
-describe('the warning unconditionalDependent (D83)', () => {
+describe('the warning unconditionalDependent (D84)', () => {
   it('on a feature without a condition that refers to one with a condition: while it is on, and not while it is off', () => {
     const engine = newEngine();
     plateWithBoss(engine);
@@ -216,7 +216,7 @@ describe('the warning unconditionalDependent (D83)', () => {
     for (const key of keys) expect(['status', 'error', 'warnings', 'bodies', 'plane', 'sketch', 'fieldErrors', 'values', 'facts']).toContain(key);
   });
 
-  it('two warnings on one feature: notJoined (D78) first, then this one, each once', () => {
+  it('two warnings on one feature: notJoined (D79) first, then this one, each once', () => {
     const engine = newEngine();
     exec(engine, param('lid', '1'), ...cylinder('base', 0, 0, 10, 0, 5), ...cylinder('lid', 30, 0, 5, 0, 5), suppress('lid', 'lid == 0'), combine('join', { operation: 'union', target: 'base', tools: ['lid'], keepTools: false }));
     const state = engine.getState();
@@ -333,13 +333,13 @@ const REF_KINDS: Record<RefKind, RefCase[] | 'none'> = {
   documentBody: 'none',
   copies: [
     {
-      what: 'every copy of a pattern as tools of a combine (D82)',
+      what: 'every copy of a pattern as tools of a combine (D83)',
       build: (engine) => (exec(engine, ...PLATE, ...cylinder('peg', 20, 0, 3, 5, 15), pattern('Y', { type: 'body', body: 'peg' }), suppress('Y', 'on == 0'), combine('X', { operation: 'union', target: 'base', tools: [{ copiesOf: 'Y' }], keepTools: false })), { x: 'X', y: 'Y', at: 'tools' }),
     },
   ],
 };
 
-describe('every kind of reference that leads to a feature carries the warning (D83)', () => {
+describe('every kind of reference that leads to a feature carries the warning (D84)', () => {
   for (const [kind, cases] of Object.entries(REF_KINDS) as [RefKind, RefCase[] | 'none'][]) {
     if (cases === 'none') {
       it(`${kind}: leads to no feature`, () => expect(refFeature({ path: 'p', id: 'a', kind })).toBeUndefined());
@@ -364,7 +364,7 @@ describe('every kind of reference that leads to a feature carries the warning (D
   }
 });
 
-describe('what the warning does not catch (D83, "What stays uncaught")', () => {
+describe('what the warning does not catch (D84, "What stays uncaught")', () => {
   it('(a) a cut of the base body that belongs to a switched group: no issue in any variant; the cut is made without the lip', () => {
     const engine = newEngine();
     exec(engine, param('lip', '1'), ...PLATE, ...cylinder('lipRing', 0, 0, 30, 10, 13, 'add', ['base']), suppress('lipRing', 'lip == 0'), ...cylinder('lipCut', 20, 0, 2, 5, 14, 'cut', ['base']));
@@ -402,10 +402,10 @@ describe('what the warning does not catch (D83, "What stays uncaught")', () => {
   });
 });
 
-// The probes of the review of D83: the engine after every step against a fresh engine that loads
+// The probes of the review of D84: the engine after every step against a fresh engine that loads
 // what it saves, a load of a stale stored boolean, a batch that flips a condition and adds a feature
 // on the flipped one, and a conditional sketch edited while it is off.
-describe('the review of D83: incremental against fresh', () => {
+describe('the review of D84: incremental against fresh', () => {
   const issueOf = (issue: Issue) => ({ code: issue.code, refs: issue.refs, message: issue.message });
   const picture = (state: EngineState) => ({
     status: status(state),

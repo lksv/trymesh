@@ -1,6 +1,6 @@
 # M8: the near-flush union of the kernel adapter: a reproduction and a diagnosis
 
-Design of 2026-11-27 for the medium finding M8 of the Gridfinity session (backlog row "A repair of the near-flush union of the kernel adapter", its note "medium, next: a minimal repro first"). Decision number: D76. State: reproduced and diagnosed by probes; implemented 2026-11-27 (tables b and c measured again by the implementer, section "Implementation" at the end). Revised 2026-11-27 after the independent review (`docs/gridfinity/reviews/fable-B.md`, section "Review" at the end), which repeated every table and found the first diagnosis one-sided. Line numbers are of `master` at `2478272`.
+Design of 2026-11-27 for the medium finding M8 of the Gridfinity session (backlog row "A repair of the near-flush union of the kernel adapter", its note "medium, next: a minimal repro first"). Decision number: D77. State: reproduced and diagnosed by probes; implemented 2026-11-27 (tables b and c measured again by the implementer, section "Implementation" at the end). Revised 2026-11-27 after the independent review (`docs/gridfinity/reviews/fable-B.md`, section "Review" at the end), which repeated every table and found the first diagnosis one-sided. Line numbers are of `master` at `2478272`.
 
 **Straightforward: yes, as what the item asks for** (a minimal reproduction pinned as a test, and a diagnosis). **No repair is part of it, and none is in sight that the measurements support.** Three things the owner should know, none of them a question for this point:
 
@@ -186,7 +186,7 @@ The positions: `IDENTITY` and 20 others, drawn from `randomFrame(rng(11))` until
 
 A row whose outcome a later build changes without a change of the adapter or of the polygons is replaced by a neighbour from table b, as the note above `SLIVERS` says.
 
-**`packages/scenarios/test/combine.test.ts`**, a `describe` "a known limit: a union at a round rim that two features divide differently (D76)": the features of level c.
+**`packages/scenarios/test/combine.test.ts`**, a `describe` "a known limit: a union at a round rim that two features divide differently (D77)": the features of level c.
 
 - W = 80, r = 1.15, the hole first, in the three forms (P joins B, B joins P, the add): `J` is `error: kernelFailure`, its message matches `/folded triangle|back to back|not a closed surface/` and ends with the clause of section 3; the model is as before `J` (`P` 4791.785 mm³, and `B` still a body in the two combines).
 - The same three with the join first: every feature `ok`, the body 5560.775 mm³ (the add: 5411.441) within 0.01, one piece.
@@ -199,8 +199,8 @@ No numbered scenario in `docs/requirements.md`. The app snapshots change only if
 - `docs/architecture/ports.md`, "Limits": under "Resolution", the ordinary case of it (two polygons of one circle at a flush rim, a sloped face of either operand), that it has no safe size, the roles, the crumbs a joined result may hold, the cure by order, and the pointer to the test. The sentence "From 0.05 mm up all tried positions passed" stays true and gets its counterpart: the chord tolerance puts the engine's own polygons below it.
 - `docs/architecture/combine.md`, known limits: the same in two lines, from the author's side, and the clause of the issue.
 - `docs/architecture/extrude.md`, "The tool: a stack of rings": that the count of a tapered ring differs from the count of a prism of the same circle, and what follows; the clause on an `add`.
-- `docs/decisions.md`: D76 in the table and in full: the diagnosis, the tables with both roles, that no repair was made and what the measurements say about each.
-- `docs/backlog.md`: the row "A repair of the near-flush union of the kernel adapter" rewritten: not "a few per cent" but "every union at a shared round rim that two features divide differently, where a face of either leaves the rim at a slope; no safe size"; the note "medium, next: a minimal repro first" replaced by the pointer to the tests and to D76; the crumbs beside the remnant and the band left as material; the repair rows of section 3 with their evidence as it is (equal counts partial, nested counts not a cure, the skirt without evidence, the restore as the open direction).
+- `docs/decisions.md`: D77 in the table and in full: the diagnosis, the tables with both roles, that no repair was made and what the measurements say about each.
+- `docs/backlog.md`: the row "A repair of the near-flush union of the kernel adapter" rewritten: not "a few per cent" but "every union at a shared round rim that two features divide differently, where a face of either leaves the rim at a slope; no safe size"; the note "medium, next: a minimal repro first" replaced by the pointer to the tests and to D77; the crumbs beside the remnant and the band left as material; the repair rows of section 3 with their evidence as it is (equal counts partial, nested counts not a cure, the skirt without evidence, the restore as the open direction).
 - `packages/mcp/src/api.ts`, `MODELLING` `:111`: the two sentences of section 3. `packages/engine/src/recompute/services.ts` and `features/combine.ts`: the clause.
 
 ## 7. Risks and what was verified first
@@ -231,7 +231,7 @@ Beyond the review, the rerun found that equal polygons are not safe either with 
 
 ## Implementation
 
-Implemented 2026-11-27 as the design says, with the number D76. The implementer ran table b again (all 20 rows, both ways, the same 21 positions) and table c (seven sizes, three forms, both orders) before pinning. Every number of table b and every cell of table c that the design had measured came out the same. New: the cells "not run" of table c for W = 40, r = 3, for W = 80, r = 3 and for W = 160, r = 1.15 (filled in above; the add at W = 40, r = 3 joins with the hole first), and test 7 the other way (it joins in every position).
+Implemented 2026-11-27 as the design says, with the number D77. The implementer ran table b again (all 20 rows, both ways, the same 21 positions) and table c (seven sizes, three forms, both orders) before pinning. Every number of table b and every cell of table c that the design had measured came out the same. New: the cells "not run" of table c for W = 40, r = 3, for W = 80, r = 3 and for W = 160, r = 1.15 (filled in above; the add at W = 40, r = 3 joins with the hole first), and test 7 the other way (it joins in every position).
 
 Four things differ from the text above (the last three after the review of the implementation):
 

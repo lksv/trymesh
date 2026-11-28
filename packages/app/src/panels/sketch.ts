@@ -34,7 +34,7 @@ function sketchStatus(host: SketchHost, m: SketchMode): HTMLElement[] {
   const context = host.sketchContext();
   const result = host.view().evaluation.features[m.id];
   if (!context) {
-    // D83: a condition of the suppression in error leaves the sketch without a state, whatever its plane
+    // D84: a condition of the suppression in error leaves the sketch without a state, whatever its plane
     const why = result?.status === 'suppressed' ? 'The sketch is suppressed.' : result?.fieldErrors?.suppressed ? 'The sketch cannot be shown: the condition of the suppression is in error; fix it in the model panel.' : 'The sketch cannot be shown: its plane is not available.';
     return [h('p', { className: 'issue error' }, why), ...host.issues(result)];
   }
@@ -59,7 +59,7 @@ function sketchStatus(host: SketchHost, m: SketchMode): HTMLElement[] {
   ];
 }
 
-// D79: a part of the profile is invalid; the regions that stand are filled and can be extruded, the
+// D80: a part of the profile is invalid; the regions that stand are filled and can be extruded, the
 // curves of the parts that make no valid loops are drawn in the colour of an error.
 const invalidText = (curves: number, regions: number): string =>
   `Part of the profile is invalid (${curves} ${curves === 1 ? 'curve' : 'curves'}); closed regions: ${regions}. The curves in red are the parts that make no valid loops (some of them cross, touch, lie on each other or have no length); the contacts below say which and where.`;

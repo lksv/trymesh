@@ -34,7 +34,7 @@ interface Remembered {
 // whose expression cannot be evaluated or gave a value out of range keeps the last valid number from
 // the document. The object is memoised by the original feature and the expression results, so its
 // identity (and with it the step cache) changes only when a value or an error changes.
-// `suppressed`: the value of the condition of the suppression (D83), when the feature has one and it
+// `suppressed`: the value of the condition of the suppression (D84), when the feature has one and it
 // evaluated; `feature.suppressed` then holds it. Not in `values`, which are numbers and are published.
 interface Resolution {
   feature: Feature;
@@ -99,7 +99,7 @@ export class Evaluator {
     const specs = new Map(fieldsOf(feature).map((field) => [field.path, field.spec]));
     const values: Record<FieldPath, number> = {};
     const errors: Record<FieldPath, ExpressionError> = {};
-    // the condition of the suppression (D83) first, so that its error leads `fieldErrors`
+    // the condition of the suppression (D84) first, so that its error leads `fieldErrors`
     let suppressed: boolean | undefined;
     if (has(feature.expressions, SUPPRESSED)) {
       const result = evaluateCheck(feature.expressions[SUPPRESSED], environment);
@@ -190,7 +190,7 @@ export class Evaluator {
     const spec = specOf(feature);
     // Expression values and errors belong to the feature result in every state, suppressed included.
     const fields = { ...(resolution.values && Object.keys(resolution.values).length ? { values: resolution.values } : {}), ...(errors ? { fieldErrors: errors } : {}) };
-    // D83: a feature with a condition is marked in the state, in every status; one without refers to
+    // D84: a feature with a condition is marked in the state, in every status; one without refers to
     // such a feature is warned (after the warnings of its module, once) while it has a result.
     const conditional = feature.expressions !== undefined && has(feature.expressions, SUPPRESSED);
     const dependent = conditional ? undefined : unconditionalDependent(feature, state);
@@ -202,7 +202,7 @@ export class Evaluator {
     };
     const failed: Failed = (code, refs, detail) => ({ state: done({ status: 'error', error: issue(code, refs, detail), warnings: [] }) });
     // A condition that cannot be evaluated is an error of every type, the sketch included: whether
-    // the feature exists at all is not guessed from a last value (D83).
+    // the feature exists at all is not guessed from a last value (D84).
     if (errors && has(errors, SUPPRESSED)) return failed('invalidExpression', Object.keys(errors));
     // A suppressed feature is an empty operation; what depends on it ends in an error.
     if (feature.suppressed) return { state: done({ status: 'suppressed', warnings: [] }) };
@@ -232,7 +232,7 @@ export class Evaluator {
 
 }
 
-// The warning `unconditionalDependent` (D83) of a feature without a condition: the features with
+// The warning `unconditionalDependent` (D84) of a feature without a condition: the features with
 // a condition (`state.switched`) its references lead to, each with the paths of the references
 // that name it, in the order of the references. Not transitive: a feature without a condition is
 // not in `switched`, so what follows it is not warned until it gets its own condition.

@@ -51,10 +51,10 @@ describe('the registry of operations of the app', () => {
     expect(apiText()).toContain('# Operations of the app');
   });
 
-  it('an operation that says what the server does without the app runs in the host { engine, view } with the arguments of its example (D81)', async () => {
+  it('an operation that says what the server does without the app runs in the host { engine, view } with the arguments of its example (D82)', async () => {
     const without = ENTRIES.filter(([, spec]) => spec.withoutApp !== undefined).map(([name]) => name);
     expect(without).toEqual(['view_image']);
-    // the picture is of the server's own document, which the AI is told (review of D81)
+    // the picture is of the server's own document, which the AI is told (review of D82)
     expect(HOST_OPERATIONS.view_image.withoutApp).toMatch(/^Without a connected app the server draws the picture itself, of the server's own document /);
     // the promise of the field: such an operation needs nothing of the app but the view
     for (const name of without) {
@@ -245,7 +245,7 @@ describe('an operation of the app', () => {
     expect(hostOperations().find((entry) => entry.query === 'get_selection')?.args).toEqual([]);
     expect(hostOperations().find((entry) => entry.query === 'view_image')?.args.map((arg) => arg.name).slice(-2)).toEqual(['at', 'after']);
     expect(await session.call('get_selection')).toEqual({ error: expect.stringMatching(/^notAvailable: get_selection: the operation runs in the app and no app is connected/) });
-    // a server with a view of its own still has no selection (D81)
+    // a server with a view of its own still has no selection (D82)
     const drawing = await connect({ view: serverView({}) });
     expect(await drawing.call('get_selection')).toEqual({ error: expect.stringMatching(/^notAvailable: get_selection: the operation runs in the app and no app is connected/) });
     expect((await drawing.client.listTools()).tools.find((entry) => entry.name === 'get_selection')?.description).toMatch(/It runs in the app: without a connected app it answers notAvailable\.$/);

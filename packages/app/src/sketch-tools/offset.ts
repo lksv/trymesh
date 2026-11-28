@@ -1,4 +1,4 @@
-// The tool Offset (D80): a click on a curve of a closed outline (lines, round corners, or a circle)
+// The tool Offset (D81): a click on a curve of a closed outline (lines, round corners, or a circle)
 // draws a copy of the outline held at the distance of the options, outside or inside it. The batch is sent as the engine's sketch tool
 // made it: the switch of construction curves does not apply, the copy follows its source.
 import { type Expr, sketchTool } from '@trymesh/engine';

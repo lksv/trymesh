@@ -1,4 +1,4 @@
-// A known limit, pinned (D76, docs/gridfinity/m8-flush-union-repro.md): a union of two bodies that
+// A known limit, pinned (D77, docs/gridfinity/m8-flush-union-repro.md): a union of two bodies that
 // meet flush at a round rim both have, the rim divided into different polygons by the two, and
 // a face of either that leaves the rim at a slope. The shifted flush face of the tool meets the
 // sloped face to the side of the rim, the two polygons cross each other many times around it, and
@@ -124,7 +124,7 @@ function expectRefusedOrSound(row: Row, target: Target, count = ALL): number {
   return refused;
 }
 
-suite('D76: a union at a round rim that the two operands divide differently', () => {
+suite('D77: a union at a round rim that the two operands divide differently', () => {
   // 1. Refused in every position. The first two rows are the counts the engine gives these circles
   // (a prism of r = 1.15 has 24 sides, a cone that starts on it and widens by 2 mm 40; for r = 5,
   // 50 and 59), both ways; the other two are the role with the sloped face in the target, where

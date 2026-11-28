@@ -23,7 +23,7 @@ export interface TrymeshServerOptions {
   reopenBridge?: () => Promise<{ bridge: Bridge } | { failure: BridgeFailure }>;
   file?: string; // the file the document of the own engine comes from
   operations?: HostOperationSet; // the operations of the app offered as tools; the registry by default (tests give their own)
-  // The server's own view (D81: `serverView`): with it, an operation that says what the server does
+  // The server's own view (D82: `serverView`): with it, an operation that says what the server does
   // without the app (`withoutApp`) runs in the host `{ engine, view }` when no app is connected.
   view?: ViewCapability;
 }
@@ -92,7 +92,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
       'The tools work on the own document of this server, and it does not try the port again by itself: once the port is free, session_status with `openBridge: true` takes it (only when the app should be bridged to this server, not to the session that had it).',
   });
   const operations: HostOperationSet = options.operations ?? HOST_OPERATIONS;
-  // the host of the server itself, for an operation that runs without the app (D81)
+  // the host of the server itself, for an operation that runs without the app (D82)
   const ownHost: Host | undefined = options.view ? { engine, view: options.view } : undefined;
   // (asked only of a name that is an operation, `isHostOperation`)
   const runsWithoutApp = (name: string): boolean => ownHost !== undefined && operations[name].withoutApp !== undefined;

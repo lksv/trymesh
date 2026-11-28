@@ -1,4 +1,4 @@
-// The loose pieces of the warning `notJoined` (D78) on meshes made by hand, with a kernel written by
+// The loose pieces of the warning `notJoined` (D79) on meshes made by hand, with a kernel written by
 // hand that counts the calls of its two methods apart: the test of the boxes, the verified
 // intersection, the intersection as computed only when that threw, the floor of the volume and the
 // faces of the body before. The real adapter is asked in packages/scenarios/test/not-joined.test.ts.
@@ -65,7 +65,7 @@ const lShape = together(cuboid([0, 0, 0], [30, 10, 10], 0), cuboid([0, 10, 0], [
 const lOld = (face: number): boolean => face < 12;
 const inCorner = cuboid([20, 20, 2], [28, 28, 8], 20);
 
-describe('the loose pieces of a body (D78)', () => {
+describe('the loose pieces of a body (D79)', () => {
   it('a new block apart from the body is loose by the boxes alone: no call of the kernel', () => {
     const { kernel, calls } = stub(EMPTY, EMPTY);
     const block = cuboid([20, 0, 0], [25, 5, 5], 10);
@@ -142,7 +142,7 @@ describe('the loose pieces of a body (D78)', () => {
   });
 });
 
-describe('the bound of the calls of the kernel (D78)', () => {
+describe('the bound of the calls of the kernel (D79)', () => {
   // 40 new blocks in a row inside the box of the L, in its open corner; the boxes clear none
   const row = Array.from({ length: 40 }, (_, i) => cuboid([20 + 0.2 * i, 20, 2], [20.1 + 0.2 * i, 28, 8], 20 + 6 * i));
 
@@ -192,7 +192,7 @@ describe('the bound of the calls of the kernel (D78)', () => {
   });
 });
 
-describe('the tools of a union named for a loose piece (D78)', () => {
+describe('the tools of a union named for a loose piece (D79)', () => {
   const feature: CombineFeature = { id: 'C', name: 'C', suppressed: false, type: 'combine', operation: 'union', target: 'T', tools: ['A', 'B', 'D'], keepTools: false };
   const bodies = { T: plate, A: cuboid([0, 20, 0], [10, 30, 10], 10), B: cuboid([40, 0, 0], [50, 10, 10], 20), D: cuboid([60, 0, 0], [70, 10, 10], 30) };
 
@@ -208,7 +208,7 @@ describe('the tools of a union named for a loose piece (D78)', () => {
   });
 });
 
-describe('what two solids share, for a loose piece (D78)', () => {
+describe('what two solids share, for a loose piece (D79)', () => {
   it('boxes that only touch are apart', () => {
     const { kernel, calls } = stub(cuboid([0, 0, 0], [1, 1, 1], 0));
     expect(sharesWith(kernel, plate, cuboid([10, 0, 0], [20, 10, 10], 10))).toBe(0);
@@ -230,7 +230,7 @@ describe('what two solids share, for a loose piece (D78)', () => {
   });
 });
 
-describe('the detail of the warning (D78)', () => {
+describe('the detail of the warning (D79)', () => {
   it('one piece: its volume and where it is, to four significant digits', () => {
     expect(notJoined(['plate'], [{ volume: 125, at: [12.5, 12.5, 13.5], faces: [] }]).message).toMatch(/\(1 piece of 125 mm³ around \(12\.5, 12\.5, 13\.5\)\)$/);
     expect(notJoined(['plate'], [{ volume: 1234.5678, at: [1 / 3, -0, 2], faces: [] }]).message).toMatch(/\(1 piece of 1235 mm³ around \(0\.3333, 0, 2\)\)$/);

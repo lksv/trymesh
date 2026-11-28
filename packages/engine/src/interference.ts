@@ -173,7 +173,7 @@ export function boxOfTriangles(s: Solid): BodyResult['bounds'] {
   return { min, max };
 }
 
-// The pieces of a body (D78): its closed shells (`pieceSolids`) of more than the threshold, each
+// The pieces of a body (D79): its closed shells (`pieceSolids`) of more than the threshold, each
 // with its volume. The wall of a closed cavity has a negative volume and a crumb the kernel left in
 // a sound result next to none; neither is a piece. `pieces` of the query `body` counts them, and
 // the warning `notJoined` judges them.
@@ -183,7 +183,7 @@ export function bodyPieces(solid: Solid): { solid: Solid; volume: number }[] {
     .filter((piece) => piece.volume > INTERFERENCE_THRESHOLD);
 }
 
-// The volume two solids share, for the check of a loose piece of the warning `notJoined` (D78),
+// The volume two solids share, for the check of a loose piece of the warning `notJoined` (D79),
 // measured as the collisions measure a pair: boxes of their triangles that do not overlap share
 // nothing, with no call of the kernel; else the verified intersection of the kernel (the absolute
 // value of its volume); and only when that throws, the intersection as computed (D50), the volume

@@ -1,5 +1,5 @@
 // Detection of profiles and regions, reference dimensions, the input of the solver; the regions
-// that stand when a part of the sketch is faulty (D79, docs/gridfinity/m3-region-per-loop.md).
+// that stand when a part of the sketch is faulty (D80, docs/gridfinity/m3-region-per-loop.md).
 import { describe, expect, it } from 'vitest';
 import type { Command, Constraint, Curve, Document, SketchFeature } from '../src/types';
 import { applyCommand, emptyDocument, emptySketch } from '../src/document';
@@ -226,10 +226,10 @@ describe('reference dimensions and the input of the solver', () => {
   });
 });
 
-// D79: validity per part of the sketch. `judge` gives the profile with the partial result and the
+// D80: validity per part of the sketch. `judge` gives the profile with the partial result and the
 // profile without it (what the sketch tools and master compute); `radii` overrides the radii of the
 // sketch (a radius of 0, which the commands refuse).
-describe('the regions that stand (D79)', () => {
+describe('the regions that stand (D80)', () => {
   const judge = (s: SketchFeature, tolerance = 0.01, radii: Record<string, number> = {}) => {
     const g = { ...geometry(s), radii: { ...s.radii, ...radii } };
     const args = [sketchCurves(s, {}), pointJoins(s, g), g, tolerance] as const;
@@ -432,7 +432,7 @@ describe('the regions that stand (D79)', () => {
     expect(summary(judge(sketch({ ...notched, ...inside.points }, [...chain(ids), ...inside.curves])))).toEqual({ valid: false, standing: [], curves: ['x', 'y'], lost: [ids.map((_, i) => `e${i}`).sort().join(',')] });
   });
 
-  it('a faulty part that could not be a hole (an open chain with a line of no length) still loses the region it lies in: conservative, a decision of D79', () => {
+  it('a faulty part that could not be a hole (an open chain with a line of no length) still loses the region it lies in: conservative, a decision of D80', () => {
     const s = sketch({ ...RECT, o1: [10, 10], o2: [20, 10], o3: [20, 10] }, [...RECT_LINES, ['open', line('o1', 'o2')], ['zero', line('o2', 'o3')]]);
     expect(summary(judge(s))).toEqual({ valid: false, standing: [], curves: ['open', 'zero'], lost: ['l1,l2,l3,l4'] });
   });

@@ -225,7 +225,7 @@ describe('sketch tools', () => {
       execute(engine, sketch('s'));
       // the fillet needs a corner: its example names the corner the example of the rectangle leaves
       if (entry.tool === 'fillet') ok(engine, 'sketch_tool', { sketch: 's', tool: 'rectangle', input: catalog[0].example });
-      // the offset (D80) copies the outline of the rectangle of the example, by its first line
+      // the offset (D81) copies the outline of the rectangle of the example, by its first line
       if (entry.tool === 'offset') ok(engine, 'sketch_tool', { sketch: 's', tool: 'rectangle', input: catalog[0].example });
       // trim, extend and split (D65) need a rectangle and a line across its right side
       if (entry.tool === 'trim' || entry.tool === 'extend' || entry.tool === 'split') {
@@ -282,7 +282,7 @@ describe('sketch tools', () => {
       { name: 'repair', description: 'one of "on", "off"', required: false },
     ]);
     expect(text).toContain('A tool may also change what is drawn: the fillet re-points two lines (setCurvePoint)');
-    // D80: the index names the offset, and so do the texts of the profile offset and of the wall
+    // D81: the index names the offset, and so do the texts of the profile offset and of the wall
     expect(apiIndex()).toContain('The tools of sketch_tool that draw (rectangle, polygon, fillet, offset, projectSketch)');
     expect(text).toContain('the offset draws a copy of a closed outline held at a distance from it and adds the region of the copy to every feature that reads the region the copy lies in');
     expect(text).toContain('This field is the robust way to a wall, a cavity or a clearance from one outline: use it whenever the second loop is not needed in the sketch itself. The sketch tool `offset` is for the case that needs it there');
@@ -840,7 +840,7 @@ describe('the model, bodies and commands', () => {
     expect(model.features.find((f: { id: string }) => f.id === 'cycloidalDisc').facts).toMatchObject({ lobes: 11, outerDiameter: expect.closeTo(47, 9) });
   });
 
-  it('an add apart from its target (D78): the warning notJoined with the target in refs, and pieces in get_body', () => {
+  it('an add apart from its target (D79): the warning notJoined with the target in refs, and pieces in get_body', () => {
     const engine = newEngine();
     rectangle(engine, true);
     const block = (id: string, start: number, operation: 'new' | 'add'): Command => ({
@@ -856,7 +856,7 @@ describe('the model, bodies and commands', () => {
     expect(ok(engine, 'get_body', { body: 'plate', at: 'plate' }).pieces).toBe(1);
   });
 
-  it('every copy of a pattern as a tool (D82): execute takes `{ copiesOf }`; a loose copy is named by its body ID; describe_api tells it', () => {
+  it('every copy of a pattern as a tool (D83): execute takes `{ copiesOf }`; a loose copy is named by its body ID; describe_api tells it', () => {
     const engine = newEngine();
     rectangle(engine, true);
     const block = (id: string, start: number): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['ab', 'bc', 'cd', 'da'] }] }, extent: { type: 'distance', start, distance: 5 }, operation: 'new' } as never });
@@ -871,7 +871,7 @@ describe('the model, bodies and commands', () => {
     expect(modelling).toContain('Copies that are tools of a combine are named there by `{ copiesOf: "<pattern>" }`, not one by one');
     expect(modelling).toContain('An entry of `tools` is a body ID or `{ copiesOf: "<pattern>" }`: every copy of a pattern of a body, whatever its count, without the source body.');
     expect(modelling).toContain('index: <the place of the entry in tools, from 1; the copies of one copiesOf share it');
-    // the new sentences come before those of D78 and D76 in the combine paragraph
+    // the new sentences come before those of D79 and D77 in the combine paragraph
     expect(modelling.indexOf('`copiesOf` is for a union or a difference')).toBeLessThan(modelling.indexOf('warns `notJoined` with that tool in `refs`'));
     expect(ok(engine, 'describe_api', { type: 'BodyEntry' })).toContain('export type BodyEntry = Id | CopiesRef;');
     expect(ok(engine, 'describe_api', { type: 'CombineFeature' })).toContain('tools: BodyEntry[];');
@@ -1586,9 +1586,9 @@ describe('edges, one feature of get_model, and the facts in the answer of execut
   });
 });
 
-// D79: a sketch of which a part makes no valid loops: a square that stands, and two crossing lines
+// D80: a sketch of which a part makes no valid loops: a square that stands, and two crossing lines
 // apart from it; an extrusion over the square is built.
-describe('a partly invalid sketch (D79)', () => {
+describe('a partly invalid sketch (D80)', () => {
   function partly(): Engine {
     const engine = newEngine();
     const at = (id: string, x: number, y: number): Command => ({ type: 'addPoint', sketch: 's', id, x, y });
@@ -1640,8 +1640,8 @@ describe('a partly invalid sketch (D79)', () => {
   });
 });
 
-// D83: a feature switched by a parameter through a condition in `suppressed`.
-describe('a condition of the suppression (D83)', () => {
+// D84: a feature switched by a parameter through a condition in `suppressed`.
+describe('a condition of the suppression (D84)', () => {
   // the rectangle 40 × 30 extruded, and a sketch on its top
   function switched(engine: Engine = newEngine()): Engine {
     rectangle(engine, true);
@@ -1675,7 +1675,7 @@ describe('a condition of the suppression (D83)', () => {
     const engine = newEngine();
     const command: string = ok(engine, 'describe_api', { command: 'setSuppressed' });
     expect(command).toContain("| { type: 'setSuppressed'; id: Id; suppressed: boolean | Expr }");
-    expect(command).toContain('// The suppression of a feature (D83). A boolean suppresses the feature or not by hand and removes');
+    expect(command).toContain('// The suppression of a feature (D84). A boolean suppresses the feature or not by hand and removes');
     expect(command).toContain('condition the feature has, sent again, changes nothing. setField and updateFeature do not set it.');
     const conventions: string = ok(engine, 'describe_api', { section: 'conventions' });
     expect(conventions).toContain('and so may `suppressed` (false; it also takes a condition, see Parameters)');

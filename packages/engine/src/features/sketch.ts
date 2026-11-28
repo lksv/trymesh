@@ -257,7 +257,7 @@ function step(feature: SketchFeature, { state, settings, deps, done, failed, dra
   const { curves, joins, derived } = world;
   geometry = world.geometry;
   for (const failure of derived.warnings) warnings.push(issue(failure.code, failure.refs, failure.detail));
-  // with what stands of an invalid profile (D79): the regions of the parts no fault reaches
+  // with what stands of an invalid profile (D80): the regions of the parts no fault reaches
   const profile = profileOf([...curves.values()], joins, geometry, settings.chordTolerance, BROAD_PHASE, { partial: true });
   // the result lists no hidden point (the far points of the axes)
   const hidden = new Set([...(AXES_GEOMETRY.hidden ?? []), ...Object.values(resolved).flatMap((reference) => reference.geometry.hidden ?? []), ...Object.values(derived.entries).flatMap((entry) => entry.hidden ?? [])]);

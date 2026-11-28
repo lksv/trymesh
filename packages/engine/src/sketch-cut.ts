@@ -2162,7 +2162,7 @@ function extendSpec(world: World, input: ExtendInput, repairOfSketch = true): Cu
   const target = curveOf(world, reach.target) as SketchCurve;
   // in a profile that was valid, an extension that would leave a contact no tool can cut is refused
   // (owner, answer 10); in a profile that is not, when the curve the refusal names or the extended
-  // curve is sound (D79: not in a part that makes no valid loops, so the outline it bounds stands
+  // curve is sound (D80: not in a part that makes no valid loops, so the outline it bounds stands
   // and the extension would make it faulty; a dangling curve is in the part it is joined to; a
   // result without the list knows no curve to be sound)
   const sound = (id: Id): boolean => world.result.valid || (world.result.invalidCurves !== undefined && !world.result.invalidCurves.includes(id));
@@ -2247,7 +2247,7 @@ function loopHas(p: Vec2, loop: Region['outer'], margin: number): boolean | unde
   return polygonHas(p, loop.xy);
 }
 // true, false, or undefined when a loop without exact curves cannot tell. Exported for the region a
-// copy of the sketch tool `offset` lies in (D80).
+// copy of the sketch tool `offset` lies in (D81).
 export function regionHas(p: Vec2, region: Region, margin: number): boolean | undefined {
   const outer = loopHas(p, region.outer, margin);
   if (outer !== true) return outer;
@@ -2465,7 +2465,7 @@ function patchFeatures(world: World, plan: Plan, spec: CutSpec, changes: CurveCh
   const changedOrGone = new Set<Id>([...changes.changed, ...changes.removed, ...Object.keys(changes.pieces)]);
   // a curve the batch changed or removed, or a copy of one (D68)
   const touched = (id: Id): boolean => changedOrGone.has(id) || (id.includes('/') && piecesOf(changes, afterSketch, id) !== undefined);
-  const regionsBefore = world.result.valid ? world.result.regions.map((r) => r.ref) : []; // D79: an invalid sketch lists the regions that stand; the tools go on as if it listed none
+  const regionsBefore = world.result.valid ? world.result.regions.map((r) => r.ref) : []; // D80: an invalid sketch lists the regions that stand; the tools go on as if it listed none
   const madeValid = !world.result.valid && profileAfter.valid;
   const asItWas = new Map<string, Region | undefined>();
   const wasOf = (region: RegionRef): Region | undefined => {
@@ -3156,7 +3156,7 @@ interface ContactPlaces {
   degenerate: Id[];
   tight?: TightPlace;
 }
-// `tight` (D79): `alone` looks for the tight place only when the profile is not valid and there is no
+// `tight` (D80): `alone` looks for the tight place only when the profile is not valid and there is no
 // contact, no lying pair and no degenerate curve (what split without a curve refuses with); `always`
 // whenever the profile is not valid, among the parts that are sound otherwise (the query).
 export function contactPlaces(world: Pick<SketchWorld, 'curves' | 'geometry' | 'joins'>, valid: boolean, chord: number, tight: 'alone' | 'always' = 'alone'): ContactPlaces {

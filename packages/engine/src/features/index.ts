@@ -34,11 +34,11 @@ export const specOf = (f: Feature): FeatureModule<Feature> => FEATURE_TYPES[f.ty
 
 // The bodies a feature names (its targets, its tools, the body it splits), by body ID.
 export const bodyRefs = (f: Feature): Id[] => [...new Set(specOf(f).refs(f).filter((ref) => ref.kind === 'body').map((ref) => ref.id))];
-// Does the feature make numbered copies of a body that `{ copiesOf }` stands for (D82)? The app asks
+// Does the feature make numbered copies of a body that `{ copiesOf }` stands for (D83)? The app asks
 // it instead of looking into the source of a pattern.
 export const copiesBody = (f: Feature): boolean => specOf(f).copiesBody?.(f) ?? false;
 // Does the feature name the body: by its ID (`bodyRefs`), or as one of the numbered copies of
-// a pattern it names by `{ copiesOf }` (D82)?
+// a pattern it names by `{ copiesOf }` (D83)?
 export function namesBody(f: Feature, body: Id): boolean {
   if (bodyRefs(f).includes(body)) return true;
   const { feature, local } = bodyOwner(body);

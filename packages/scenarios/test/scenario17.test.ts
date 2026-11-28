@@ -34,7 +34,7 @@ const near = (value: number | undefined, expected: number, tolerance: number): v
 const nameKey = (name: FaceName): string => JSON.stringify(Object.entries(name).sort(([a], [b]) => (a < b ? -1 : 1)));
 const sameName = (a: FaceName, b: FaceName): boolean => nameKey(a) === nameKey(b);
 // The feature `pin` of f stands in the void of a hole apart from its box on purpose, so it warns
-// `notJoined` with the box in refs (D78), and that is its one issue; every other feature is `ok`.
+// `notJoined` with the box in refs (D79), and that is its one issue; every other feature is `ok`.
 const expectAllOk = (state: EngineState): void => {
   for (const feature of state.document.features) {
     const result = state.evaluation.features[feature.id];

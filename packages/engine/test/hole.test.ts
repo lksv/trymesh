@@ -179,7 +179,7 @@ describe('the hole feature in the document', () => {
   });
 });
 
-describe('the chamfer at the mouth of a hole in the document (D77)', () => {
+describe('the chamfer at the mouth of a hole in the document (D78)', () => {
   const COUNTERSINK = { type: 'countersink', diameter: 3.4, headDiameter: 6, angle: 'deg(90)' } as const;
   const NUT = { type: 'nutPocket', diameter: 3.4, acrossFlats: 5.5, headDepth: 2.4, rotation: 0 } as const;
   const paths = (doc: Document, id: string): string[] => fieldsOf(feature(doc, id)).map((field) => field.path);

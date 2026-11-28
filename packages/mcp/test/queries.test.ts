@@ -275,7 +275,7 @@ describe('the consistency of the queries (D73)', () => {
   });
 });
 
-describe('the query sketchRegions on a partly invalid sketch (D79)', () => {
+describe('the query sketchRegions on a partly invalid sketch (D80)', () => {
   it('lists the regions that stand, numbered among them, with the curves that make none', () => {
     const engine = newEngine();
     const at = (id: string, x: number, y: number): Command => ({ type: 'addPoint', sketch: 's', id, x, y });

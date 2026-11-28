@@ -406,7 +406,7 @@ function existing<T extends { name: string }>(list: T[], name: unknown, what: st
 // stopped being a driving dimension cease to exist; `changes` sets (a string) or removes (null) the
 // expression of one address.
 // The expressions of an entry of `external` are kept while the entry is there and its kind reads
-// their address (`external/<id>/…`, D68), and the condition of the suppression always (D83).
+// their address (`external/<id>/…`, D68), and the condition of the suppression always (D84).
 function withConstraints(s: SketchFeature, constraints: Record<Id, Constraint>, changes: Record<FieldPath, Expr | null> = {}): SketchFeature {
   const { expressions: old, ...rest } = s;
   const read = new Map<Id, Set<FieldPath>>();
@@ -416,7 +416,7 @@ function withConstraints(s: SketchFeature, constraints: Record<Id, Constraint>, 
     return (read.get(id) as Set<FieldPath>).has(path);
   };
   const kept = Object.entries({ ...old, ...changes }).filter(([path, expr]) => {
-    // the condition of the suppression of the sketch (D83) is no expression of its content
+    // the condition of the suppression of the sketch (D84) is no expression of its content
     if (path === SUPPRESSED) return expr !== null;
     const [group, id] = path.split('/');
     if (expr !== null && group === 'external') return entryReads(id, path);
@@ -568,7 +568,7 @@ export function applyCommand(doc: Document, command: Command): Document {
     }
 
     case 'setSuppressed': {
-      // D83: a string is the condition, evaluated at once through the reader of a new feature (so the
+      // D84: a string is the condition, evaluated at once through the reader of a new feature (so the
       // refusals are those of addFeature); a boolean sets the field and removes the condition. The
       // condition the feature has, sent again, changes nothing and is not evaluated.
       const index = indexOf(doc, cmd.id, 'setSuppressed');

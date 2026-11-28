@@ -354,7 +354,7 @@ describe('a gear tool in a pattern of features (D35, point 4)', () => {
     let state = run(engine, extrude('boss', gearProfile('p', { teeth: 'Zp' }), 8, 2, 'add', ['housing']));
     // The boss stands on the mouth of the pocket of the same outline, so it touches the housing
     // only along the rim of the pocket: a piece apart, and the boss and every copy of it warn
-    // notJoined (D78). It stays there: the volumes below pin the pocket and the boss apart.
+    // notJoined (D79). It stays there: the volumes below pin the pocket and the boss apart.
     const apart = (at: EngineState, copies: boolean): void => {
       expect(status(at)).toEqual({ ...Object.fromEntries(at.document.features.map((f) => [f.id, 'ok'])), boss: 'warning:notJoined', ...(copies ? { P: 'warning:notJoined' } : {}) });
       expect(at.evaluation.features.boss.warnings[0].refs).toEqual(['housing']);

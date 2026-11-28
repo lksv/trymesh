@@ -508,11 +508,11 @@ describe('the features over the sketch', () => {
   });
 });
 
-// D79: the cut tools stay pinned on a sketch of which a part is faulty. `stepResultOf` is the result
+// D80: the cut tools stay pinned on a sketch of which a part is faulty. `stepResultOf` is the result
 // the step publishes now (the regions that stand, `invalidCurves`); `resultOf` the one of master (no
 // regions when invalid). The tools give the same answer over both, except the named refusals of
 // extend for a curve of an outline that stands.
-describe('a partly invalid sketch (D79)', () => {
+describe('a partly invalid sketch (D80)', () => {
   function stepResultOf(doc: Document): SketchResult {
     const sketch = sketchOf(doc);
     const geometry = { points: { origin: { x: 0, y: 0 }, ...sketch.points }, radii: { ...sketch.radii } };
@@ -642,7 +642,7 @@ describe('a partly invalid sketch (D79)', () => {
       });
     }
 
-    it('the review of D79: a line joined at a corner of a standing outline, extended onto a faulty spline, is refused; its part would be lost', () => {
+    it('the review of D80: a line joined at a corner of a standing outline, extended onto a faulty spline, is refused; its part would be lost', () => {
       // the rectangle under E, a line dl from its corner r3 outwards along y = 30, a spline beyond it
       // crossed by cr below that line
       // (so invalidCurves is [cr, sp]), and a target line tg beyond the spline

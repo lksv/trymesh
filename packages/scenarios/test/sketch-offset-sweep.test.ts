@@ -1,4 +1,4 @@
-// The sweep of the sketch tool `offset` (D80; docs/gridfinity/m6-sketch-offset-tool.md, section 7):
+// The sweep of the sketch tool `offset` (D81; docs/gridfinity/m6-sketch-offset-tool.md, section 7):
 // 16 shapes, both sides, their base distances and from each base one large step of the outline, of
 // the distance, or of both, judged against the truth (the same step of the outline in 16 parts
 // without the copy). The requirement: after a step the copy is right, or the sketch says that it is
@@ -8,7 +8,7 @@
 //
 // What a failure of each assertion means:
 // - `silent` not empty: a trial ended valid, ok and wrong without an arc of the source turned
-//   over. That is the fault D80 exists to prevent; it is a bug of the hold, never a count to update.
+//   over. That is the fault D81 exists to prevent; it is a bug of the hold, never a count to update.
 // - fewer `right` than pinned, or more visible ones: the path of the solver changed (it depends on
 //   the order of the entities and commands). Look at the trials that moved; a right trial that now
 //   ends in a conflict is a loss, though not a silent one.

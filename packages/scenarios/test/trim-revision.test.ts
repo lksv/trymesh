@@ -20,7 +20,7 @@ function cut<K extends CutTool>(engine: Engine, name: K, input: SketchToolInputs
   return made.ids as CutIds;
 }
 // The world a tool builds from the sketch and its result gives the profile of the step: checked
-// after every batch of a tool in this file. The step publishes the regions that stand (D79), which
+// after every batch of a tool in this file. The step publishes the regions that stand (D80), which
 // the profile gives when the partial result is asked for.
 function expectWorldAsStep(state: EngineState, sketch: Id): void {
   const result = state.evaluation.features[sketch].sketch as SketchResult;

@@ -520,7 +520,7 @@ export class App implements SketchHost, SceneHost {
         'div',
         {
           className: ['row', status, f.id === this.selectedFeature ? 'selected' : '', f.id === editing ? 'editing' : '', index >= markerIndex ? 'later' : '', this.hidden.has(f.id) ? 'hidden' : ''].join(' '),
-          // the condition of the suppression (D83) after the issues
+          // the condition of the suppression (D84) after the issues
           title: [issue, f.expressions?.suppressed === undefined ? '' : `Suppressed when ${f.expressions.suppressed}`].filter((text) => text !== '').join(' '),
           onclick: () => {
             if (busy) return;

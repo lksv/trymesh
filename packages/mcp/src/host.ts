@@ -3,7 +3,7 @@
 // and the operation is asynchronous. It is described like a query (`ArgSpecs`) and offered as a
 // tool of its own, named by its key here. It runs in a host: the app's, or, when no app is
 // connected and the operation says what the server does then (`withoutApp`), the server's own
-// (`{ engine, view }`, D81: the picture); any other operation then answers `notAvailable`. (A tool
+// (`{ engine, view }`, D82: the picture); any other operation then answers `notAvailable`. (A tool
 // per operation, unlike the queries: two operations exist. If they multiply they get one general
 // tool.)
 //
@@ -39,7 +39,7 @@ export interface HostOperation<S> {
   // description of the tool and describe_api end with it). Absent: `notAvailable`. Set only when
   // the operation runs with the server's host, `{ engine, view }`: the compiler does not check it,
   // so an operation that needs another member of `AppHost` (such as `selection`) must not set it,
-  // and a test runs every operation that sets it in that host (D81).
+  // and a test runs every operation that sets it in that host (D82).
   withoutApp?: string;
   // Answers like a query: `ok: false` with a code for what the caller can do something about.
   // `state` is the state the call asks about (`at` and `after` on the path, 5b): the arguments were

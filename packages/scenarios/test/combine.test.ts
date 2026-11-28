@@ -336,13 +336,13 @@ describe('an imported body as the target, a tool or the body of a split (D55)', 
   });
 });
 
-// D76 (docs/gridfinity/m8-flush-union-repro.md): a plate W × 30 × 2 (z 8 to 10) with a round hole of
+// D77 (docs/gridfinity/m8-flush-union-repro.md): a plate W × 30 × 2 (z 8 to 10) with a round hole of
 // the radius r, and under it, flush, a block 20 × 20 × 2 with a conical hole of 45° that ends in the
 // same circle at the contact. The engine divides the circle into 24 sides in the prism of the hole
 // and 40 in the tapered cut, whose largest ring has the radius r + 2: two polygons of one rim, and
 // the union is refused by the adapter (packages/kernel-manifold/test/flush-rim.test.ts). Joined
 // first, with the hole cut through both afterwards, it is one body.
-describe('a known limit: a union at a round rim that two features divide differently (D76)', () => {
+describe('a known limit: a union at a round rim that two features divide differently (D77)', () => {
   type Form = 'P joins B' | 'B joins P' | 'add';
   const FORMS: Form[] = ['P joins B', 'B joins P', 'add'];
   // the block as one extrusion that adds to P: the square with the circle as its hole, from z 8
@@ -412,7 +412,7 @@ describe('a known limit: a union at a round rim that two features divide differe
   });
 });
 
-// ---------------------------------------------------------------- every copy of a pattern as a tool (D82)
+// ---------------------------------------------------------------- every copy of a pattern as a tool (D83)
 
 // A pattern of a body along X: `count` places (an expression or a number), `spacing` apart.
 const row = (id: Id, body: Id, count: number | string, spacing: number, index?: number): Command => ({
@@ -436,7 +436,7 @@ const tagged = (state: EngineState, body: Id, combineId: Id): string[] =>
   state.evaluation.bodies[body].faces.map((face) => state.evaluation.faceNames[face.id]).filter((name) => name.copy?.some((tag) => tag.pattern === combineId)).map((name) => faceKey(name)).sort();
 const timesNamed = (state: EngineState, name: FaceName): number => state.evaluation.faceNames.filter((other) => faceKey(other) === faceKey(name)).length;
 
-describe('every copy of a pattern as a tool of a combine (D82)', () => {
+describe('every copy of a pattern as a tool of a combine (D83)', () => {
   it('measured first: a face a later cut gives two copies has one number and equal moved surfaces, planar and round', () => {
     // a round cut and a slot over the copies 1 and 2: their faces lie on both copies under one number
     const { state } = compartments([...cylinder('round', 60, 15, 8, 10, 30, 'cut', ['cutters/1', 'cutters/2']), ...box('slot', 30, 13, 90, 17, 15, 30, 'cut', ['cutters/1', 'cutters/2'])]);
@@ -486,7 +486,7 @@ describe('every copy of a pattern as a tool of a combine (D82)', () => {
     }
   });
 
-  it('the grid, row by row; a spoke joined with its own copies; a copy that does not touch is named by its ID (D78)', () => {
+  it('the grid, row by row; a spoke joined with its own copies; a copy that does not touch is named by its ID (D79)', () => {
     const grid = built(...box('block', 0, 0, 70, 70, 0, 20), ...box('cutter', 5, 5, 25, 25, 5, 25), {
       type: 'addFeature',
       feature: { id: 'g', name: 'g', suppressed: false, type: 'pattern', source: { type: 'body', body: 'cutter' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 2, span: { type: 'spacing', spacing: 30 }, second: { direction: { kind: 'base', axis: 'Y' }, count: 2, span: { type: 'spacing', spacing: 30 } } } },
@@ -626,7 +626,7 @@ describe('every copy of a pattern as a tool of a combine (D82)', () => {
     expect(volumeOf(listed, 'bin')).toBeCloseTo(130 * 30 * 20 - 30.4 * 20.4 * 15.2, 2);
   });
 
-  // ---------------------------------------------------------------- the probes of the review of D82
+  // ---------------------------------------------------------------- the probes of the review of D83
 
   it('features on the pocket of copy 1 follow the count, with a clearance and without: ok, brokenReference at 1, ok again at 3', () => {
     for (const clearance of [undefined, 0.2]) {

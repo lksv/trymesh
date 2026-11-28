@@ -1,4 +1,4 @@
-// The view of the server (D81): the capability `ViewCapability` without an app, so that the
+// The view of the server (D82): the capability `ViewCapability` without an app, so that the
 // operation `view_image` answers when no app is connected. The same request gives the same
 // legend, colours, edges and cut as the app's (`pictureModel`), drawn by `rasterPicture` and
 // written as a PNG by `pngOf`. Only the camera of the user (`current`) is not there.

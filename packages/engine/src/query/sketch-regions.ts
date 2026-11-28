@@ -20,7 +20,7 @@ export const SKETCH_REGIONS_ARGS = {
 // before its first region, however long its loop.
 export const REGION_PAGE_IDS = 2000;
 
-// - `index`: the place of the region among the regions listed (those that stand, D79), whatever the
+// - `index`: the place of the region among the regions listed (those that stand, D80), whatever the
 //   filter and the page; get_sketch gives it the same place.
 // - `ref`: the reference of the region as a command takes it, whole.
 // - `area`: mm², less the holes; `box`: of the outer loop [x0, y0, x1, y1], in the sketch.
@@ -34,7 +34,7 @@ export interface RegionRow {
   holeLoops?: Id[][];
 }
 // - `status`: `unavailable` when the sketch did not evaluate; `invalid` when some curves make no
-//   valid loops: `regions` are those that stand (D79), and `invalidCurves` lists the curves of the
+//   valid loops: `regions` are those that stand (D80), and `invalidCurves` lists the curves of the
 //   parts that make none (the query sketchContacts says why).
 // - `total`: the regions that match (`curve`, `index`), in their order in the sketch; `from`: how
 //   many of them were passed over.
@@ -85,7 +85,7 @@ export const sketchRegions: QuerySpec<typeof SKETCH_REGIONS_ARGS, SketchRegionsR
     const state = context.sketch(sketch);
     const result = context.state.evaluation.features[sketch]?.sketch;
     if (!state || !result) return { status: 'unavailable', total: 0, from, regions: [] };
-    // the regions that stand (D79), in the order of the result
+    // the regions that stand (D80), in the order of the result
     const profile = standingRegions(state.profile);
     // the IDs of the holes from the kept profile, one per edge, made unique
     const holeIds = (i: number): Id[][] => profile[i].holes.map((loop) => loopIds(loop.curves));

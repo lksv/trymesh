@@ -391,7 +391,7 @@ describe('bodies and faces of copies', () => {
   });
 });
 
-describe('the reference kind `copies` (D82)', () => {
+describe('the reference kind `copies` (D83)', () => {
   it('a pattern of a body before the referring feature, whatever its kind of transform; nothing else', () => {
     const doc = run(base(), add(pattern('Q', { type: 'body', body: 'A' }, { count: 3 })), add(pattern('P')), add({ ...pattern('M', { type: 'body', body: 'A' }), transform: { type: 'mirror', plane: XY } } as never));
     const ref = (id: string, before?: number) => () => requireRef(doc, before ?? doc.features.length, { id, kind: 'copies' }, 'tools[0].copiesOf');

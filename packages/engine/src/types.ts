@@ -241,7 +241,7 @@ export interface FeatureBase {
   id: Id;
   name: string;
   // A suppressed feature is an empty operation; what refers to it ends in brokenReference. With
-  // a condition in `expressions.suppressed` (D83) the field is the last value of the condition, which
+  // a condition in `expressions.suppressed` (D84) the field is the last value of the condition, which
   // the engine rewrites after a recompute like a number: the feature is suppressed while the
   // condition holds.
   suppressed: boolean;
@@ -250,7 +250,7 @@ export interface FeatureBase {
   // must be the address of an existing numeric field (see fieldsOf): removing a constraint or
   // changing a variant removes the expression, and a reference dimension has none. In a command the
   // expression is written straight into the field as a string (see Input).
-  // One key is no numeric field: `suppressed`, the condition of the suppression (D83), a comparison
+  // One key is no numeric field: `suppressed`, the condition of the suppression (D84), a comparison
   // as in a check (`"lip == 0"`). The command setSuppressed sets it; setField does not take it.
   expressions?: Record<FieldPath, Expr>;
 }
@@ -807,7 +807,7 @@ export interface HoleFeature extends FeatureBase {
   label?: string;
 }
 
-// One entry of a list of bodies (D82): a body by its ID, or every copy a pattern of a body made.
+// One entry of a list of bodies (D83): a body by its ID, or every copy a pattern of a body made.
 export type BodyEntry = Id | CopiesRef;
 // Every copy of a pattern of a body (`<pattern>/<number>`), whatever its count: the copies the
 // pattern made in this recompute, in the order of their numbers. The source body of the pattern is
@@ -864,7 +864,7 @@ export interface CopiesRef {
 //   (a later cut over two of them) keeps one name and one number in the pocket. Such a face with
 //   the material on opposite sides on two copies (a copy carved by another with `keepTools`) would
 //   move to two surfaces under one name: `invalidClearance` with the copy and the face; list those
-//   copies by their IDs instead (a known limit, D82).
+//   copies by their IDs instead (a known limit, D83).
 // - Errors: `brokenReference`, `emptyResult` (nothing of the target would be left; for an
 //   intersection: the target and a tool share nothing), `invalidClearance`, `kernelFailure` (the
 //   kernel refused, or its result did not pass the checks of the engine: its volume against the
@@ -1366,7 +1366,7 @@ export type FaceName = (
   | { feature: Id; role: 'splitFace' } // the face a split cuts, on both bodies (D56)
   | { feature: Id; role: 'chamfer'; edge: number } // the face of a chamfer of the edge at that place of `edges`, from 0 (D63)
   | { feature: Id; role: 'fillet'; edge: number } // the face of a fillet of the edge at that place of `edges`, from 0 (D63)
-  | { feature: Id; role: 'holeChamfer'; point: Id } // the cone of the chamfer at the mouth of a hole, at the point (D77)
+  | { feature: Id; role: 'holeChamfer'; point: Id } // the cone of the chamfer at the mouth of a hole, at the point (D78)
 ) & { copy?: CopyTag[] };
 
 // `pattern` names the feature that made the copy: a pattern, or a combine with a clearance, whose
@@ -1747,7 +1747,7 @@ export interface Issue {
 // (a slot, two pins, the tips of a C), a vertex cannot follow its faces, a face has material on
 // both sides, a face has no description; or the clearance is too small to be told from none (under
 // ten precisions of the coordinates, or not more than twice the chord tolerance on a tool with
-// round faces), with no faces in `refs`. Also (D82): a face that several copies of one entry
+// round faces), with no faces in `refs`. Also (D83): a face that several copies of one entry
 // `{ copiesOf }` share has the material on opposite sides on two of them (a copy carved by another
 // with `keepTools`), so the clearance would move it to two surfaces under one name; `refs` are the
 // copy and the face, and the cure is to list those copies by their IDs, each with its own index.
@@ -1880,7 +1880,7 @@ export type WarningCode =
   // whose copies would stand in one place (no copies at all). The rest of the sketch is solved and
   // its profile found with the copies that could be made.
   | 'brokenCopies'
-  // The material a feature added is not joined to the body (D78): after the feature a piece of the
+  // The material a feature added is not joined to the body (D79): after the feature a piece of the
   // body (above 0.001 mm³) holds nothing of the body as it was before it. It touches it nowhere, or
   // only along an edge or at a point, so the body is in separate pieces.
   // - An extrusion and a revolve with the operation `add`: `refs` is the target.
@@ -1893,7 +1893,7 @@ export type WarningCode =
   // how many pieces a body is in at the end (or at a feature, with `at`). Not reported: a new body
   // of several regions, a cut that takes a body apart, a tool that holds the body whole.
   | 'notJoined'
-  // The feature refers to a feature with a condition in `expressions.suppressed` (D83) and has none
+  // The feature refers to a feature with a condition in `expressions.suppressed` (D84) and has none
   // of its own, so it loses that reference while the feature is switched off. Reported while the
   // features it refers to are on; while one is off this feature is in `brokenReference` (a sketch
   // that projects from it and a gear meshed with it only warn there, and keep this warning).
@@ -1940,7 +1940,7 @@ export interface SketchResult {
   // false: some curves make no valid loops (they cross or touch away from common points, have no
   // length, or are closer than the division of arcs can tell apart); the query `sketchContacts` says
   // where and why, and the sketch tool `split` without a curve repairs what can be cut. Validity is
-  // judged per part of the sketch (curves connected through joined ends, D79): a fault in one part
+  // judged per part of the sketch (curves connected through joined ends, D80): a fault in one part
   // does not take the regions of another.
   valid: boolean;
   // The regions that stand, for drawing and selection: all of them when `valid`; otherwise those no
@@ -2062,7 +2062,7 @@ export type CommandResult =
 //   value such as a projected curve) holds no field that takes an expression and is taken as it is
 //   (the index of a copy in a face name is a number, never an expression).
 // - The curves of an imported outline and the options it was read with hold numbers only (D72).
-// - `suppressed` of a feature takes a boolean or a condition as a string (D83), a comparison as in
+// - `suppressed` of a feature takes a boolean or a condition as a string (D84), a comparison as in
 //   a check (`"lip == 0"`); the engine evaluates it, fills in the boolean and stores the condition
 //   in `expressions.suppressed`. A number in its place is an invalid command (for a parameter n as
 //   a switch write `"n != 0"`).
@@ -2079,7 +2079,7 @@ export type Input<T> = T extends number
           : T;
 
 // A new feature in addFeature (D73): its input form, in which `name` (the ID when left out) and
-// `suppressed` (false; or a condition, D83) may be left out, and a sketch may leave out what starts empty (`points`,
+// `suppressed` (false; or a condition, D84) may be left out, and a sketch may leave out what starts empty (`points`,
 // `radii`, `curves`, `constraints`, `external`, `solved`): `{ id: 's1', type: 'sketch', plane: {
 // kind: 'base', plane: 'XY' } }` is a new sketch. The stored feature has every field.
 export type NewFeature = Input<Feature> extends infer F
@@ -2096,7 +2096,7 @@ export type Command =
   | { type: 'removeFeature'; id: Id }
   | { type: 'moveFeature'; id: Id; index: number }
   | { type: 'renameFeature'; id: Id; name: string }
-  // The suppression of a feature (D83). A boolean suppresses the feature or not by hand and removes
+  // The suppression of a feature (D84). A boolean suppresses the feature or not by hand and removes
   // its condition. A string is the condition, a comparison as in a check (`"lip == 0"`): it is
   // evaluated at once against the parameters (an error, a number in its place or an unknown name is
   // an invalid command), the field gets its value and the recompute follows the parameters. The

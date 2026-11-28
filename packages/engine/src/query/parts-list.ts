@@ -102,7 +102,7 @@ declare module './spec' {
 // their axes they reach.
 // - A hole is there when its bore, its head or the cone of its chamfer (`holeBore`, `holeHead`,
 //   `holeChamfer`: a cylinder or a cone, so a face with an axis) is a face of one of `bodies`. A thin
-//   flange may hold only the cone of a chamfer (D77); the cone is keyed by the point and the copy
+//   flange may hold only the cone of a chamfer (D78); the cone is keyed by the point and the copy
 //   tags as the bore is, so it joins the same cut and a hole is counted once.
 // - A cut is what one build of a hole feature left in the bodies of one placement: the faces of
 //   that feature with the same point and the same copy tags, in whichever bodies they are. One

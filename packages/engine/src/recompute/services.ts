@@ -12,7 +12,7 @@ import { type Applied, type BuiltTool, type Done, type Failed, type Model, type 
 // record.
 export const lookup = <T>(record: Record<Id, T>, id: Id): T | undefined => (has(record, id) ? record[id] : undefined);
 
-// The bodies a list of entries stands for in a state (D82), each with the place of its entry in the
+// The bodies a list of entries stands for in a state (D83), each with the place of its entry in the
 // list from 1: a body entry is the body; `{ copiesOf: p }` is every copy the pattern made
 // (`state.copies[p]`), in the order of their numbers, none for a count of 1. Missing: a body that
 // is not in the state, a pattern without copies in the state (removed, suppressed, in error, or a
@@ -71,7 +71,7 @@ export const MESSAGE: Record<IssueCode, string> = {
   unconditionalDependent:
     'The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition.',
 };
-// Appended to the detail of a kernelFailure of a union (a combine) and of an add (D76). Its usual
+// Appended to the detail of a kernelFailure of a union (a combine) and of an add (D77). Its usual
 // cause: the two bodies meet flush at a round rim that two features divided into different polygons
 // (a hole, a tapered cut, an offset outline), and a face of one leaves the rim at a slope; the
 // crescents between the polygons are below the resolution of the adapter. Joining first and cutting
@@ -157,7 +157,7 @@ export function applyTool(recipe: ToolRecipe, model: Model, kernel: SolidKernel,
   const bodies = { ...model.bodies };
   const unchanged: Id[] = [];
   let tool: BuiltTool;
-  let joining = false; // the boolean of an add is running: its failure gets the advice of D76
+  let joining = false; // the boolean of an add is running: its failure gets the advice of D77
   try {
     tool = recipe.build(recipe.targets.map((target) => model.bodies[target]), first, placement);
     if (placement && mirrors(placement.transform)) tool = { ...tool, solid: turnedOver(tool.solid) };
@@ -210,7 +210,7 @@ export function isImported(solid: Solid, faceInfos: readonly FaceInfo[]): boolea
 // The result of a feature that applied its tool to its targets (an extrusion that adds or cuts,
 // a hole), from what `applyTool` answered. The recipe is stored even when nothing changed: a copy
 // in a pattern can hit what the original missed. An add that changed its target is judged for
-// loose pieces (`notJoined`, D78); an add has one target, so it is never both warnings.
+// loose pieces (`notJoined`, D79); an add has one target, so it is never both warnings.
 export function toolResult(id: Id, recipe: ToolRecipe, applied: Applied, state: State, done: Done, failed: Failed, kernel: SolidKernel): Step {
   if (!applied.ok) return failed(applied.code, applied.refs, applied.detail);
   const tools = { ...state.tools, [id]: recipe };
@@ -228,7 +228,7 @@ export function toolResult(id: Id, recipe: ToolRecipe, applied: Applied, state: 
   return { state: done({ status: warnings.length ? 'warning' : 'ok', warnings }, { ...applied.model, tools }) };
 }
 
-// A loose piece of a body after a step that added material to it (D78): its volume, the middle of
+// A loose piece of a body after a step that added material to it (D79): its volume, the middle of
 // its box and its face numbers.
 export interface LoosePiece {
   volume: number;
@@ -236,7 +236,7 @@ export interface LoosePiece {
   faces: number[];
 }
 
-// The most pieces of one body that `loosePieces` asks the kernel about in one step (D78). A piece
+// The most pieces of one body that `loosePieces` asks the kernel about in one step (D79). A piece
 // the boxes do not clear costs one intersection with the body, about 30 ms on a body of 23 000
 // triangles; a grid of 99 loose copies in a pocket took 2.9 s at every recompute of its pattern.
 // The pieces beyond the bound are not measured and the detail says so; the warning stays.

@@ -52,7 +52,7 @@ export function onlyFields(o: Dict, fields: readonly string[], what: string, own
   for (const key of Object.keys(o)) if (o[key] !== undefined && !fields.includes(key)) fail(`${what}.${key}: ${owner} has no such field`);
 }
 
-// The address of the condition of the suppression in `expressions` (D83): the one key there that
+// The address of the condition of the suppression in `expressions` (D84): the one key there that
 // is no numeric field.
 export const SUPPRESSED = 'suppressed';
 
@@ -113,7 +113,7 @@ export class Fields {
     return this.add(path, spec, plain(number, spec, what), given);
   }
 
-  // A boolean that may have a condition (D83, the only one: `suppressed`), with the modes of `number`:
+  // A boolean that may have a condition (D84, the only one: `suppressed`), with the modes of `number`:
   // - load: a boolean; the condition in `expressions` is checked for syntax and kind;
   // - add: a condition in the field, or one in `expressions` beside a boolean, is evaluated and
   //   gives the value; one that cannot be evaluated is an invalid command;
@@ -246,7 +246,7 @@ export const faceRefs = (face: FaceName, path: string): FeatureRef[] => [
 ];
 
 // A list of bodies whose entries are a body by its ID or every copy of a pattern of a body,
-// `{ copiesOf: "<pattern>" }` (D82): non-empty, no body and no pattern twice, and no body that is
+// `{ copiesOf: "<pattern>" }` (D83): non-empty, no body and no pattern twice, and no body that is
 // a copy of a pattern the list names as a whole. The copies of a pattern are its bodies
 // `<pattern>/<number>`; the owner of an ID is the part before its first slash, as `bodyOwner` says.
 export function bodyEntries(context: RefContext, v: unknown, what: string): BodyEntry[] {
@@ -299,7 +299,7 @@ export function edgeName(v: unknown, what: string): EdgeName {
 // - `parameter` is a reference to a parameter (`id` its name) of the stored document `document`
 //   (D62): a value an insertion sets. It names no feature.
 // - `copies` is a reference to a feature that makes numbered copies of a body (`copiesBody` of the
-//   registry: a pattern of a body), by an entry `{ copiesOf }` of a list of bodies (D82).
+//   registry: a pattern of a body), by an entry `{ copiesOf }` of a list of bodies (D83).
 export type RefKind = 'plane' | 'sketch' | 'body' | 'faceSource' | 'entity' | 'generated' | 'tool' | 'pattern' | 'mesh' | 'document' | 'insertion' | 'parameter' | 'documentBody' | 'copies';
 export interface FeatureRef {
   path: string;

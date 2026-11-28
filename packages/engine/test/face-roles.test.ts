@@ -49,7 +49,7 @@ describe('roles of faces', () => {
     expect(faceKey({ feature: 'H', role: 'holeSeat', copy: [{ pattern: 'P', index: 1 }] })).toBe('H/holeSeat/@P:1');
   });
 
-  it('the cone of the chamfer of a hole (D77): named by its point, keyed and labelled like the bore', () => {
+  it('the cone of the chamfer of a hole (D78): named by its point, keyed and labelled like the bore', () => {
     const cone: FaceName = { feature: 'H', role: 'holeChamfer', point: 'p1' };
     expect(faceName(cone, 'face')).toEqual(cone);
     expect(faceKey(cone)).toBe('H/holeChamfer/p1');

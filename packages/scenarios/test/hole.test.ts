@@ -2,7 +2,7 @@
 // shapes at one point and at several, the volumes against the formulas, the surfaces and the edges,
 // sketches on a seat and on a flat, the names of the faces, "through all" with a head against the
 // reach of the targets, a pattern of a hole, and the refusals of the recompute; the chamfer at the
-// mouth (D77).
+// mouth (D78).
 import { describe, expect, it } from 'vitest';
 import type { Command, EdgeName, Engine, EngineState, FaceName, HoleExtent, HoleFeature, HoleShape, Id, Input, Surface } from '@trymesh/engine';
 import { XY, addExtrude, addSketch, batch, dimension, expectAllOk, faceNames, newEngine, onFace, rectLoop, rectangle, run, status, volume } from './kit';
@@ -335,7 +335,7 @@ const chamferedCounterbore = (): number => {
   return frustum(n, 3.5, 3, 0.5) + polygon(n, 3) * 2.5 + polygon(n, 1.7) * 7;
 };
 
-describe('a hole: the chamfer at the mouth (D77)', () => {
+describe('a hole: the chamfer at the mouth (D78)', () => {
   it('a plain hole: a cone of 45° from the mouth into the bore, its surface, both rims circles a sketch projects', () => {
     const engine = plate();
     const state = run(engine, hole('H', ['p1', 'p2'], { type: 'plain', diameter: 3.4, chamfer: 0.8 }, THROUGH));
@@ -472,7 +472,7 @@ describe('a hole: the chamfer at the mouth (D77)', () => {
   });
 });
 
-describe('a hole: the chamfer at the mouth, after the review of D77', () => {
+describe('a hole: the chamfer at the mouth, after the review of D78', () => {
   const CHAMFERED_PLAIN: Shape = { type: 'plain', diameter: 3.4, chamfer: 0.8 };
   const hardware = (engine: Engine, state?: EngineState): [string, number][] => {
     const outcome = engine.query('partsList', {}, state ? { state } : {});

@@ -1,4 +1,4 @@
-// The warning `notJoined` (D78) against the real adapters: added material that touches its target
+// The warning `notJoined` (D79) against the real adapters: added material that touches its target
 // nowhere, or only along an edge or at a point, judged once at the end of the step of an add, a
 // revolve, a pattern of features and a combine `union`; the rows of the tables of
 // docs/gridfinity/m5-disconnected-add.md, and the regression of the Gridfinity bin.
@@ -29,7 +29,7 @@ const linear = (id: Id, features: Id[], count: number, spacing: number): Command
   feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'features', features }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count, span: { type: 'spacing', spacing } } },
 });
 
-describe('an add and its target (D78)', () => {
+describe('an add and its target (D79)', () => {
   it('beside the plate: notJoined with the target in refs, the piece, its volume and where it is', () => {
     const { engine, state } = withPlate(added(50, 0, 60, 10, 0, 10));
     expect(status(state).B).toBe('warning:notJoined');
@@ -115,7 +115,7 @@ describe('an add and its target (D78)', () => {
   });
 });
 
-describe('a pattern of features (D78): judged once after all copies', () => {
+describe('a pattern of features (D79): judged once after all copies', () => {
   // a boss 6 × 6 on the plate, its copies 10 apart along X: copy 4 (x 42 to 48) is off the plate
   const boss = (): Command => added(2, 2, 8, 8, 10, 15, 'K');
 
@@ -149,7 +149,7 @@ describe('a pattern of features (D78): judged once after all copies', () => {
   });
 });
 
-describe('a combine union (D78): judged once after all tools', () => {
+describe('a combine union (D79): judged once after all tools', () => {
   it.each([true, false])('a tool apart from the target, keepTools %s: notJoined with the tool', (keepTools) => {
     const { state } = withPlate(batch(...box('T', 50, 0, 60, 10, 0, 10)), combine('C', { operation: 'union', target: 'P', tools: ['T'], keepTools }));
     expect(status(state).C).toBe('warning:notJoined');
@@ -199,7 +199,7 @@ describe('a combine union (D78): judged once after all tools', () => {
   });
 });
 
-describe('the Gridfinity regression (D78): three stacked feet under a bin', () => {
+describe('the Gridfinity regression (D79): three stacked feet under a bin', () => {
   // A bin from z 4.75 up and two sets of feet in three layers under it (the layers of the saved
   // bin's foot: 0 to 0.8, 0.8 to 2.6, 2.6 to 4.75), the second set a pattern of the first.
   const bin = (): Engine => {
@@ -235,8 +235,8 @@ describe('the Gridfinity regression (D78): three stacked feet under a bin', () =
   });
 });
 
-// The cases of the independent review of D78, pinned: those most likely to become false alarms.
-describe('the probes of the review (D78)', () => {
+// The cases of the independent review of D79, pinned: those most likely to become false alarms.
+describe('the probes of the review (D79)', () => {
   const grid = (id: Id, features: Id[], count: number, spacing: number): Command => ({
     type: 'addFeature',
     feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'features', features }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count, span: { type: 'spacing', spacing }, second: { direction: { kind: 'base', axis: 'Y' }, count, span: { type: 'spacing', spacing } } } },

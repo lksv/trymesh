@@ -418,8 +418,8 @@ describe('a fixed point and equal radius (D35, point 6)', () => {
 });
 
 
-// D83: `suppressed` takes a condition, a check expression, stored in `expressions.suppressed`.
-describe('a condition of the suppression (D83)', () => {
+// D84: `suppressed` takes a condition, a check expression, stored in `expressions.suppressed`.
+describe('a condition of the suppression (D84)', () => {
   const lip = (doc: Document, value: string) => run(doc, param('lip', value));
   const withExtrusion = (): Document => run(lip(base(), '1'), { type: 'addFeature', feature: extrude('E1', { type: 'distance', start: 0, distance: 'h' }) });
   const suppress = (id: string, suppressed: boolean | string): Command => ({ type: 'setSuppressed', id, suppressed });

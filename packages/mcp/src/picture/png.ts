@@ -1,4 +1,4 @@
-// A PNG of rows of RGB bytes (D81), for the picture the server draws. The image data is compressed
+// A PNG of rows of RGB bytes (D82), for the picture the server draws. The image data is compressed
 // by a `Deflater` the caller gives (the port of D54: a raw DEFLATE stream); without one, or when it
 // fails, the data goes into stored blocks, which every reader takes: a picture is never lost to
 // the compressor, it is only larger.

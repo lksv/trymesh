@@ -306,10 +306,10 @@ describe('chamfers and fillets of edges and inserted documents', () => {
 });
 
 
-// D83: a part with a variant inserted. The condition of a feature inside is evaluated with the values
+// D84: a part with a variant inserted. The condition of a feature inside is evaluated with the values
 // of the insertion; nothing is written back into the stored document; the warning
 // unconditionalDependent of a feature inside is not carried up.
-describe('an inserted part with a variant (D83)', () => {
+describe('an inserted part with a variant (D84)', () => {
   // the ring, and a pin beside it while `pin` is not 0; a sketch on the top of the pin without a
   // condition (warned in the part)
   function pinnedPart(): Document {

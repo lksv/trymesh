@@ -608,9 +608,9 @@ describe('setCurvePoint (D52)', () => {
   });
 });
 
-// D83: the condition of the suppression of a sketch is an entry of its `expressions` that no sketch
+// D84: the condition of the suppression of a sketch is an entry of its `expressions` that no sketch
 // command may drop: withConstraints rebuilds them by known prefixes, and keeps it.
-describe('the condition of a sketch survives its commands (D83)', () => {
+describe('the condition of a sketch survives its commands (D84)', () => {
   const edge = { a: { feature: 'E1', role: 'side', curve: 'l2' }, b: { feature: 'E1', role: 'endCap' } } as const;
   const other = { a: { feature: 'E1', role: 'side', curve: 'l3' }, b: { feature: 'E1', role: 'endCap' } } as const;
   const conditional = (): Document =>

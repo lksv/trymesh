@@ -132,7 +132,7 @@ describe('the query body', () => {
     expect(teeth).not.toHaveProperty('meshNormal');
     expect(edgeOf(description, cap('G'), side('G', 'teeth'))).toMatchObject({ kind: 'other' });
   });
-  it('pieces (D78): 1 for a block, 2 after an add apart, 1 with a closed cavity; the same with the filters', () => {
+  it('pieces (D79): 1 for a block, 2 after an add apart, 1 with a closed cavity; the same with the filters', () => {
     const engine = plate();
     expect(describeBody(engine, 'E1').pieces).toBe(1);
     // a closed cavity: its wall is a shell with a negative volume, not a piece

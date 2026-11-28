@@ -40,7 +40,7 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
         h('button', { textContent: 'Edit feature', className: 'primary', onclick: () => host.edit(f.id) }),
         h('button', {
           textContent: f.suppressed ? 'Unsuppress' : 'Suppress',
-          // a boolean would remove the condition (D83): while one is set the parameter switches the feature
+          // a boolean would remove the condition (D84): while one is set the parameter switches the feature
           disabled: condition !== undefined,
           title: condition !== undefined ? 'Switched by its condition: change the parameter, or empty the condition to switch by hand' : '',
           onclick: () => host.run({ type: 'setSuppressed', id: f.id, suppressed: !f.suppressed }),
@@ -70,7 +70,7 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
   return out;
 }
 
-// The condition of the suppression (D83): the field "Suppressed when" and its value now. A change
+// The condition of the suppression (D84): the field "Suppressed when" and its value now. A change
 // sends the text; an emptied field removes the condition and keeps the state the feature has, except
 // while the condition is in error: the last valid value then takes over, and a note says so.
 function suppressedWhen(host: PanelHost, id: string, suppressed: boolean, condition: string | undefined, result: FeatureResult | undefined): HTMLElement[] {

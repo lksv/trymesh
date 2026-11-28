@@ -1,4 +1,4 @@
-// The sketch tool `offset` (D80) without adapters: the batches over a sketch whose solved positions
+// The sketch tool `offset` (D81) without adapters: the batches over a sketch whose solved positions
 // are the positions of its points (a hand-made result). The design is
 // docs/gridfinity/m6-sketch-offset-tool.md; the cases with the solver are in
 // packages/scenarios/test/sketch-offset.test.ts.
@@ -305,14 +305,14 @@ describe('what is refused', () => {
     expect(refusal(read, { curve: 'ra', distance: 1 }, invalid)).toBe('the profile of the sketch "S" is invalid (the curves of its faulty parts: "cross", "ra", "rb", "rc", "rd"), so the features over it ("E") cannot be kept as they are: repair it first (the query sketchContacts says where)');
   });
 
-  it('D79: where the outline stands in a partly invalid sketch, a copy that would spoil it is refused; where it is faulty, only its own crossing counts', () => {
+  it('D80: where the outline stands in a partly invalid sketch, a copy that would spoil it is refused; where it is faulty, only its own crossing counts', () => {
     // two lines crossing far from the rectangle make a faulty part of their own
     const stray: Record<Id, [number, number]> = { x1: [100, 0], x2: [110, 10], x3: [100, 10], x4: [110, 0] };
     const doc = build({ ...RECT, ...stray, c: [70, 20] }, { ...RECT_LINES, s1: line('x1', 'x2'), s2: line('x3', 'x4'), ci: [{ type: 'circle', center: 'c' }, 5] });
     const partly = { valid: false, invalidCurves: ['s1', 's2'] };
     expect(refusal(doc, { curve: 'ra', distance: 6 }, partly)).toBe('The offset of 6 mm to the outside makes the copy touch or cross "ci", which forms regions: the profile of the sketch would be invalid there. Give a smaller distance.');
     expect(offset(doc, { curve: 'ra', distance: 4 }, partly).ids.curves).toHaveLength(4);
-    // the rectangle itself faulty (a result before D79 has no list): the copy against its source alone
+    // the rectangle itself faulty (a result before D80 has no list): the copy against its source alone
     expect(offset(doc, { curve: 'ra', distance: 6 }, { valid: false }).ids.curves).toHaveLength(4);
   });
 });

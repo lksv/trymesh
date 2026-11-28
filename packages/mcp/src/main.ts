@@ -41,10 +41,10 @@ if (!(port >= 0 && port <= 65535)) fail(`port "${portText}" is not a number from
 // The compressor of the engine (D54: the 3MF), which keeps the same stream wherever it runs.
 const deflater = createPakoDeflater();
 const engine = createEngine({ solver: await createPlanegcsSolver(), kernel: await createManifoldKernel(), deflater });
-// The compressor of the PNG of a picture the server draws without the app (D81): Node's own zlib,
+// The compressor of the PNG of a picture the server draws without the app (D82): Node's own zlib,
 // for the picture only. Its stream may differ between versions of Node, so it is never given to
 // the engine, whose 3MF stays byte for byte the same. The owner chose it over a second use of
-// `deflater` (D81): `pako` stays approved for the 3MF alone.
+// `deflater` (D82): `pako` stays approved for the 3MF alone.
 const pictureDeflater: Deflater = { deflate: (bytes) => deflateRawSync(bytes, { level: 6 }) };
 
 if (options.file !== undefined) {

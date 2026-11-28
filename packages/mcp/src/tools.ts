@@ -174,7 +174,7 @@ function featureStatus(result: FeatureResult | undefined): Record<string, unknow
     // change (noEffect) or would remove (emptyResult), the fields with a bad expression, the target
     // of an add, the tools of a union or the `{ copy, feature, targets }` of a pattern whose added
     // material is a loose piece (notJoined), the features with a condition that a feature without
-    // one refers to (unconditionalDependent, D83).
+    // one refers to (unconditionalDependent, D84).
     ...(result.error ? { error: issueInfo(result.error) } : {}),
     ...(result.warnings.length > 0 ? { warnings: result.warnings.map(issueInfo) } : {}),
     // expression errors by field: field address → reason
@@ -299,7 +299,7 @@ function sketchBrief(result: FeatureResult | undefined): Record<string, unknown>
   const sketch = result?.sketch;
   if (!sketch) return {};
   const solved = !result.warnings.some((warning) => warning.code === 'sketchConflict');
-  // D79: an invalid profile still has the regions that stand; `invalidCurves` counts the curves of the parts that make none
+  // D80: an invalid profile still has the regions that stand; `invalidCurves` counts the curves of the parts that make none
   return { solved, ...(solved ? { degreesOfFreedom: sketch.degreesOfFreedom } : { conflicting: sketch.conflicting }), profileValid: sketch.valid, regions: sketch.regions.length, ...(sketch.valid ? {} : { invalidCurves: sketch.invalidCurves?.length ?? 0 }) };
 }
 
@@ -701,7 +701,7 @@ function outlineDetail(engine: Engine, feature: SketchFeature, entry: Id): Recor
 
 // The rows of get_sketch's regions, capped: at most SKETCH_SHOWN.regions rows and the count of the
 // rest; an outer loop of more than SKETCH_SHOWN.loop IDs printed as its count, its first IDs, the
-// entries they are under, its index among the regions listed (those that stand, D79), and the call
+// entries they are under, its index among the regions listed (those that stand, D80), and the call
 // of sketchRegions that gives it.
 export const SKETCH_SHOWN = { regions: 50, loop: 20 } as const;
 

@@ -7,7 +7,7 @@ Part of [ui.md](../ui.md); how to read the tables is said there. The forms of th
 | Function | Command / call | Reads |
 |---|---|---|
 | Choose the operation, the target and the tools | UI logic; a click on a body in the view | `bodies` before the feature |
-| Every copy of a pattern of a body as one tool (D82) | UI logic: `{ copiesOf }` in `tools` | `copiesBody` of the engine, `bodies` of the pattern before the feature |
+| Every copy of a pattern of a body as one tool (D83) | UI logic: `{ copiesOf }` in `tools` | `copiesBody` of the engine, `bodies` of the pattern before the feature |
 | Keep the tools or use them up | UI logic | |
 | A clearance for a difference | UI logic; a field with an expression | `FEATURE_TYPE_INFO.combine.fields` |
 | Preview while the values change | `preview(addFeature)` | |
@@ -34,8 +34,8 @@ A selected combine highlights the faces of its pockets (those with its tag); the
 | Choose which part becomes the new body | UI logic | |
 | Preview, confirm, change | `preview(addFeature)`, `addFeature` (split), `updateFeature` | |
 
-The button *Split* opens the form (after *Combine*). A new split takes the body selected in the view or the latest one, the plane XY until another is picked, and the part behind the plane as the new body; the pick of the plane is armed when the form opens. A click on a body in the view while *Pick* is not armed makes it the body (the form asks the view for a face; until the review of D82 it asked for nothing then, and the click did nothing). Top to bottom: **Body** (a select), **Plane** (its text and the button *Pick*, which arms the pick again; a face the split itself makes is refused), **New body** (*The part in front of the plane*, *The part behind the plane*). A plane that does not cut the body is shown as the problem of the preview.
+The button *Split* opens the form (after *Combine*). A new split takes the body selected in the view or the latest one, the plane XY until another is picked, and the part behind the plane as the new body; the pick of the plane is armed when the form opens. A click on a body in the view while *Pick* is not armed makes it the body (the form asks the view for a face; until the review of D83 it asked for nothing then, and the click did nothing). Top to bottom: **Body** (a select), **Plane** (its text and the button *Pick*, which arms the pick again; a face the split itself makes is refused), **New body** (*The part in front of the plane*, *The part behind the plane*). A plane that does not cut the body is shown as the problem of the preview.
 
-A selected split highlights its cut face; the model panel says the body, the plane and the new body, and lists the later features that still name only the body (they reach the part that kept the ID), also a combine that names the body as a copy of its pattern by `{ copiesOf }` (`namesBody` of the engine, D82). The split has a body of its own, so its eye on the timeline is enabled.
+A selected split highlights its cut face; the model panel says the body, the plane and the new body, and lists the later features that still name only the body (they reach the part that kept the ID), also a combine that names the body as a copy of its pattern by `{ copiesOf }` (`namesBody` of the engine, D83). The split has a body of its own, so its eye on the timeline is enabled.
 
-**Implementation status**: implemented (D56, branch `d36/3d`; every copy of a pattern, D82, branch `gridfinity/medium`), covered by `packages/app/test/app.test.ts` (snapshot `combine-split.txt`) and `packages/app/test/issue-text.test.ts`.
+**Implementation status**: implemented (D56, branch `d36/3d`; every copy of a pattern, D83, branch `gridfinity/medium`), covered by `packages/app/test/app.test.ts` (snapshot `combine-split.txt`) and `packages/app/test/issue-text.test.ts`.

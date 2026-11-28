@@ -1,4 +1,4 @@
-// The PNG of the server's picture (D81): the chunks with their checksums, the image data as a zlib
+// The PNG of the server's picture (D82): the chunks with their checksums, the image data as a zlib
 // stream that Node's zlib inflates back to the rows, with every kind of deflater and without one.
 import { crc32 as zlibCrc32, deflateRawSync, deflateSync, inflateRawSync, inflateSync } from 'node:zlib';
 import { createPakoDeflater } from '@trymesh/deflate-pako';

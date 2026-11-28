@@ -1,4 +1,4 @@
-// The rasteriser of the server's picture (D81): the floor of the shade against the names of the
+// The rasteriser of the server's picture (D82): the floor of the shade against the names of the
 // palette, the faces, the edges, the cut and its fill, a transform. Pixels are compared, never the
 // bytes of a whole picture.
 import type { Solid, Vec3 } from '@trymesh/engine';
@@ -112,7 +112,7 @@ describe('faces', () => {
     expect(pixel(rgb, 100, 50 + 30, 50)).toEqual(times(PALETTE[0].color, shadeOf([0, 0, 1])));
   });
 
-  it('faces of two bodies in one plane: the body drawn first wins the overlap, in one colour (review of D81)', () => {
+  it('faces of two bodies in one plane: the body drawn first wins the overlap, in one colour (review of D82)', () => {
     const [first, second] = [box([-10, -5, 0], [4, 5, 5]), box([-4, -5, 0], [10, 5, 5])];
     for (const [a, b] of [[0, 1], [1, 0]]) {
       const { rgb } = rasterPicture(model([{ solid: a === 0 ? first : second, color: PALETTE[a].color }, { solid: a === 0 ? second : first, color: PALETTE[b].color }]), TOP, 200, 100);
@@ -147,7 +147,7 @@ describe('faces', () => {
   });
 });
 
-describe('the orientation of a picture (review of D81)', () => {
+describe('the orientation of a picture (review of D82)', () => {
   // A plate with a block off its centre towards +X, +Y and +Z, reaching past the plate in X and Y,
   // so that every named view shows the block on one side of the plate and above or below it.
   const plate = box([-10, -10, 0], [10, 10, 2]);

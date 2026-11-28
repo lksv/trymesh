@@ -1,6 +1,6 @@
 # M2: a chamfer at the mouth of a hole
 
-Design of 2026-11-27 for the medium finding M2 of the Gridfinity session (backlog row "A chamfer at the mouth of a hole"). Decision number: D77. State: implemented 2026-11-27 (section "Implementation" at the end); revised before that, on 2026-11-27, after two independent reviews (`docs/gridfinity/reviews/fable-B.md` and `opus-B.md`, section "Review" at the end). Line numbers are of the branch `gridfinity/medium` at `d9fa76d`.
+Design of 2026-11-27 for the medium finding M2 of the Gridfinity session (backlog row "A chamfer at the mouth of a hole"). Decision number: D78. State: implemented 2026-11-27 (section "Implementation" at the end); revised before that, on 2026-11-27, after two independent reviews (`docs/gridfinity/reviews/fable-B.md` and `opus-B.md`, section "Review" at the end). Line numbers are of the branch `gridfinity/medium` at `d9fa76d`.
 
 **Straightforward: yes.** The chamfer is a field of the shape of the hole, not an edge blend on its rim (decided here, reasons in section 3). Two deviations from the wording of the backlog row, both decided here, no question for the owner:
 
@@ -177,7 +177,7 @@ No numbered scenario of its own: the chamfer joins the scenario of the hole.
 - `docs/architecture/hole.md`: the type, the document rules (the optional field), the checks, the table of sections, the surface, the limits (the far end, the fixed angle, no nut pocket).
 - `docs/architecture/naming.md`: the role `holeChamfer`.
 - `docs/ui/hole.md`: the field, the kind change, the catalog fill.
-- `docs/decisions.md`: D77 in the table and in full (the field against the edge blend, 45° only, why not on a countersink, why `hardwareHole` is unchanged).
+- `docs/decisions.md`: D78 in the table and in full (the field against the edge blend, 45° only, why not on a countersink, why `hardwareHole` is unchanged).
 - `packages/mcp/src/api.ts`, `MODELLING` (the paragraphs at `:74` and `:76`), and the summaries of the hole and of `hardwareHole`: the sentences of section 3, "MCP".
 - `docs/backlog.md`: the row "A chamfer at the mouth of a hole" goes; the row "Blends that follow the copies of a pattern" keeps its sentence that the chamfer of a hole is covered.
 
@@ -207,7 +207,7 @@ The second review (`docs/gridfinity/reviews/opus-B.md`) found two wording points
 
 ## Implementation
 
-Implemented on 2026-11-27 as D77, as designed. What the design left open, the simplest choice consistent with the hole code, and what was measured:
+Implemented on 2026-11-27 as D78, as designed. What the design left open, the simplest choice consistent with the hole code, and what was measured:
 
 - **The texts of check 1** follow the texts the step already has for a head, with the numbers in the same places: "the chamfer is 0.003 mm, not more than the resolution of the kernel at the size of this model is 0.004 mm", "the chamfer is 3 mm deep and the head 3 mm: the chamfer has to be shallower than the head" (within `δ`: "… the head below the chamfer has to be longer than 0.004 mm, …"), and the same for a plain hole with "the hole" and "the bore below the chamfer". The design's sample "the chamfer of 3 mm is not shallower than the head, 2.4 mm deep" says the same thing in another order. The checks run after those of the head, so a head that is already wrong is reported first.
 - **The refusal on a countersink or a nut pocket** keeps the generic clause in front of the reason: "shape.chamfer: a hole of the type countersink has no such field; a countersink has no chamfer: its mouth is a cone already (headDiameter and angle)". It is tested before `onlyFields`, from a table `NO_CHAMFER` by kind.

@@ -1,4 +1,4 @@
-// The sketch tool `offset` (D80): a copy of a closed outline held at a distance from it by
+// The sketch tool `offset` (D81): a copy of a closed outline held at a distance from it by
 // constraints, as one batch of existing commands. The features that read the region the copy lies
 // in get the region of the copy in the same batch, so their bodies stay as they were. The design is
 // docs/gridfinity/m6-sketch-offset-tool.md (the hold as revised after the review of the
@@ -60,7 +60,7 @@ const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slic
 
 type Open = Exclude<OutlineCurve, { type: 'circle' }>;
 
-// The offset (D80). `d`: the value of `distance`, above 0, checked by the caller.
+// The offset (D81). `d`: the value of `distance`, above 0, checked by the caller.
 export function offsetTool(context: SketchToolCall, input: OffsetInput, d: number, newId: NewId): SketchToolResult {
   const { sketch, result, document } = context;
   const id = sketch.id;
@@ -326,7 +326,7 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
   }
   const patched: Id[] = [];
   if (!construction) {
-    // D79: the faults of the part that holds the outline. Where the outline stands (the profile is
+    // D80: the faults of the part that holds the outline. Where the outline stands (the profile is
     // valid, or the outline is no curve of a faulty part), a copy that would make a curve of the
     // outline or of the copy faulty is refused; where the outline is in a faulty part already, the
     // test of the copy against its source (above) is the only one.

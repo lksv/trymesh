@@ -1,4 +1,4 @@
-// The view of the server (D81) with the real adapters: `view_image` run in the host
+// The view of the server (D82) with the real adapters: `view_image` run in the host
 // `{ engine, view: serverView() }`, its PNG decoded and read pixel by pixel. A plate with a hole
 // from the top, its section from the front, the state before the hole, and a pose by `after`.
 import { deflateRawSync, inflateSync } from 'node:zlib';

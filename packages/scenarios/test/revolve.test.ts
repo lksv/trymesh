@@ -59,7 +59,7 @@ const errorOf = (engine: Engine, command: Command, id: Id) => {
   return result.state.evaluation.features[id];
 };
 // The tool taken by the kernel as the operand of a union with a box far away. The box is apart
-// from the body on purpose, so the add warns `notJoined` with the body in refs (D78), and that is
+// from the body on purpose, so the add warns `notJoined` with the body in refs (D79), and that is
 // its one issue: an error would mean the kernel refused the body.
 function takenByKernel(engine: Engine, body: Id): boolean {
   const state = run(engine, addSketch(`far_${body}`, XY), rectangle(`far_${body}`, `q${body}`, 500, 500, 5, 5, null), addExtrude(`box_${body}`, `far_${body}`, [rectLoop(`q${body}`)], 5, 'add', body));

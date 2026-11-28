@@ -92,10 +92,10 @@ describe('the schema of the document', () => {
   });
 });
 
-describe('the condition of the suppression needs no step (D83)', () => {
-  // The condition lives in `expressions.suppressed`. A build before D83 refuses such a document on
+describe('the condition of the suppression needs no step (D84)', () => {
+  // The condition lives in `expressions.suppressed`. A build before D84 refuses such a document on
   // load ("features[0].expressions: \"suppressed\" is not a numeric field of this feature", measured
-  // when D83 was implemented), so it never drops the condition without a word, and by the rule of
+  // when D84 was implemented), so it never drops the condition without a word, and by the rule of
   // schema.ts no step is needed.
   it('a document with a condition loads at the version of today', () => {
     expect(SCHEMA_VERSION).toBe(10);

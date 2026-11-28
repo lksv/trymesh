@@ -89,7 +89,7 @@ describe('the feature combine (D56)', () => {
   });
 });
 
-describe('every copy of a pattern as a tool: `{ copiesOf }` (D82)', () => {
+describe('every copy of a pattern as a tool: `{ copiesOf }` (D83)', () => {
   const pattern = (id: string, source: object): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'pattern', source, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 3, span: { type: 'full' } } } as never });
   // the pattern of a body P (of B), the pattern of features F (of the cut C), the body D after them
   const withPatterns = (): Document => run(base(), pattern('P', { type: 'body', body: 'B' }), pattern('F', { type: 'features', features: ['C'] }), add(extrude('D')));

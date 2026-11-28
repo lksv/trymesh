@@ -92,7 +92,7 @@ export const edgeLabel = (name: EdgeName, nameOf: NameOf, typeOf?: TypeOf): stri
 // Issues whose string refs are bodies and features (the targets a cut missed or would remove,
 // a missing target or source). Other issues keep their refs to themselves (constraints, field paths).
 // A combine names its tool in an invalidClearance (then the faces) and in a kernelFailure (D56).
-// A loose piece names the target of an add or the tools of a union (notJoined, D78).
+// A loose piece names the target of an add or the tools of a union (notJoined, D79).
 const NAMED: readonly IssueCode[] = ['noEffect', 'emptyResult', 'brokenReference', 'invalidClearance', 'kernelFailure', 'notJoined'];
 
 // The message of the engine with what the issue is about appended. A pattern names the copy that
@@ -105,7 +105,7 @@ export function issueText(issue: Issue, nameOf: NameOf, bodyNameOf?: BodyNameOf,
       if (typeof feature === 'string') return [`${featureName(feature, nameOf)}: ${String(code)}`];
       if (typeof check === 'string') return [`the check "${check}"${typeof inside === 'string' ? ` of ${featureName(inside, nameOf)}` : ''} fails`];
     }
-    // the features with a condition (D83) by their names, never as their bodies
+    // the features with a condition (D84) by their names, never as their bodies
     if (issue.code === 'unconditionalDependent' && typeof ref === 'string') return [featureName(ref, nameOf)];
     if (isCopy(ref)) return [`copy ${ref.copy} of ${refName(ref.feature, nameOf)}`];
     if (issue.code === 'invalidClearance' && isFace(ref)) return [faceLabel(ref, nameOf, typeOf)];

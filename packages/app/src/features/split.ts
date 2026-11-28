@@ -59,7 +59,7 @@ const form: FeatureForm<SplitFeature, Extra> = {
   command: splitCommand,
   panel: splitPanel,
   // a face of a body otherwise, so that a click on a body reaches `click` with its pick (without it the
-  // app handed the click over bare and nothing happened, from D56 until the review of D82)
+  // app handed the click over bare and nothing happened, from D56 until the review of D83)
   picks: (m) => (m.extra.picking ? { faces: true, planes: true } : { faces: true }),
   // While "Pick" is armed a click takes a plane or a planar face; otherwise a click on a body picks the body.
   click(m, _event, pick, host) {
@@ -83,7 +83,7 @@ const form: FeatureForm<SplitFeature, Extra> = {
 // kept the ID only.
 function stillOnBody(host: PanelHost, f: SplitFeature): Feature[] {
   const after = host.doc.features.slice(host.doc.features.findIndex((other) => other.id === f.id) + 1);
-  // by its ID or as a copy of a pattern the feature names as a whole (`{ copiesOf }`, D82)
+  // by its ID or as a copy of a pattern the feature names as a whole (`{ copiesOf }`, D83)
   const names = (other: Feature, id: Id): boolean => namesBody(other, id);
   return after.filter((other) => names(other, f.body) && !names(other, f.id));
 }

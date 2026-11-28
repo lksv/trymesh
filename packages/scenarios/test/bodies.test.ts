@@ -392,7 +392,7 @@ describe('interference of bodies', () => {
     run(engine, addSketch('S2', XY), rectangle('S2', 'w', -0.5, -31, 1, 1, null), circle('S2', 'p', 10, 0, 4));
     const cubes = run(engine, span('PIN', 'S2', [['p']], 0, 100), span('PCUBE', 'S2', [rectLoop('w')], 0, 1, 'add', ['PIN']), turned('PP', 'PIN', 2));
     // the two cubes stand apart from the plate and the pin on purpose (the pin turned by the pattern
-    // brings its cube onto the cube of the plate), so each add warns notJoined (D78)
+    // brings its cube onto the cube of the plate), so each add warns notJoined (D79)
     expect(status(cubes)).toEqual({ ...Object.fromEntries(cubes.document.features.map((f) => [f.id, 'ok'])), CUBE: 'warning:notJoined', PCUBE: 'warning:notJoined' });
     expect([cubes.evaluation.features.CUBE.warnings[0].refs, cubes.evaluation.features.PCUBE.warnings[0].refs]).toEqual([['PLATE'], ['PIN']]);
     report = engine.interference({ bodies: ['PLATE', 'PP/1'] });

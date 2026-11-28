@@ -16,14 +16,14 @@ export const SKETCH_CONTACTS_ARGS = {
 } as const satisfies ArgSpecs;
 
 // - `status`: `unavailable` when the sketch did not evaluate (suppressed, the condition of its
-//   suppression in error (D83), its plane broken); the other fields are then empty and `valid` false.
+//   suppression in error (D84), its plane broken); the other fields are then empty and `valid` false.
 // - `valid`: the profile of the sketch. A valid profile has no contact.
 // - `contacts`: at most `max`, in the order of the IDs of their curves and then along the first
 //   curve; `total` counts all of them. `fix` is what split without a curve does there.
 // - `lying`: pairs that lie on each other along a stretch or on one circle; `degenerate`: curves of
 //   no length; `tight`: the curves around a region thinner than the chord tolerance, or whose
 //   polygons cross, whenever the profile is invalid and a part of it that has no other fault has
-//   such a place (D79: beside contacts of another part too); `reason`: why the profile is invalid
+//   such a place (D80: beside contacts of another part too); `reason`: why the profile is invalid
 //   when a cut cannot repair it, the text split without a curve refuses with (in the query it may
 //   end at the tight place where contacts exist).
 export interface SketchContactsResult {
@@ -91,7 +91,7 @@ export const sketchContacts: QuerySpec<typeof SKETCH_CONTACTS_ARGS, SketchContac
     if (!state) return { status: 'unavailable', valid: false, contacts: [], total: 0, lying: [], degenerate: [] };
     const document = context.state.document;
     const chord = document.settings.chordTolerance;
-    // the tight place whenever the profile is not valid (D79): a polygon fault of one part beside a contact of another
+    // the tight place whenever the profile is not valid (D80): a polygon fault of one part beside a contact of another
     const places = context.memo([state], `places ${chord}`, () => contactPlaces(state, state.profile.valid, chord, 'always'));
     const answer = context.memo([state, document], 'contacts', () => sketchContactsOf(places, state.curves, document, state.feature, state.profile.valid));
     return { status: 'ok', valid: state.profile.valid, contacts: answer.contacts.slice(0, max), total: answer.contacts.length, lying: answer.lying, degenerate: answer.degenerate, ...(answer.tight ? { tight: answer.tight } : {}), ...(answer.reason ? { reason: answer.reason } : {}) };

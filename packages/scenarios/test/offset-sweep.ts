@@ -1,4 +1,4 @@
-// The sweep of the sketch tool `offset` (D80; docs/gridfinity/m6-sketch-offset-tool.md, section 7):
+// The sweep of the sketch tool `offset` (D81; docs/gridfinity/m6-sketch-offset-tool.md, section 7):
 // every shape of offset-kit.ts, both sides, its base distances, and from each base one large step
 // (of the outline, of the distance, or both), judged against the truth: the same step of the outline
 // taken in 16 equal parts in a sketch without the copy.

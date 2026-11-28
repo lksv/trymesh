@@ -4,7 +4,7 @@
 // - What the host gives to it is one capability of a view (`AppHost.view`): a picture of a given
 //   model from a given camera at a given size. The app's view draws it off the screen through
 //   three.js; with no app connected the server's own view draws it (`serverView` of
-//   `picture/server-view.ts`, D81), with the same legend, edges and cut and without the camera of
+//   `picture/server-view.ts`, D82), with the same legend, edges and cut and without the camera of
 //   a user.
 // - The operation turns its arguments into a request for that capability: the state, the bodies,
 //   the camera, and the cut of the model, which it takes from the query `section`. So a picture
@@ -86,13 +86,13 @@ export interface RenderedImage {
   // `sharedWith`: the other drawn bodies of the same colour by name, which the picture does not tell apart.
   bodies: { body: Id; color: string; colorName: string; cutColor?: string; colorFrom?: 'model' | 'palette'; sharedWith?: Id[] }[];
   cutAway: Id[];
-  // `server`: drawn by the server's own view because no app is connected (D81); the answer says
+  // `server`: drawn by the server's own view because no app is connected (D82); the answer says
   // so. A picture of the app says nothing.
   drawnBy?: 'server';
 }
 export interface ViewCapability {
   image(request: ImageRequest): Promise<RenderedImage>;
-  // A view without a user (the server's, D81): it has no camera `current`, and the operation
+  // A view without a user (the server's, D82): it has no camera `current`, and the operation
   // refuses that view before anything is drawn.
   noUserCamera?: true;
 }

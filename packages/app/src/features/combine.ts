@@ -1,6 +1,6 @@
 // The combine in the app (D56): its form (the operation, the target, the tools, whether they stay,
 // the clearance of a difference), its summary and the faces of its pockets. A tool may be every copy
-// of a pattern of a body, `{ copiesOf }` (D82).
+// of a pattern of a body, `{ copiesOf }` (D83).
 import { type BodyEntry, type Command, type CombineFeature, type Id, type Input, bodyOwner, copiesBody } from '@trymesh/engine';
 import { h } from '../dom';
 import type { PanelHost } from '../host';
@@ -16,7 +16,7 @@ const SHORT: Record<CombineFeature['operation'], string> = { union: 'Union', dif
 
 // The bodies of the model before the feature.
 const bodiesBefore = (host: PanelHost, index: number): Id[] => Object.keys(host.stateBefore(index).evaluation.bodies);
-// The patterns of a body before the feature, whose copies an entry `{ copiesOf }` stands for (D82).
+// The patterns of a body before the feature, whose copies an entry `{ copiesOf }` stands for (D83).
 const patternsBefore = (host: PanelHost, index: number): Id[] => host.doc.features.slice(0, index).filter(copiesBody).map((f) => f.id);
 // The pattern whose copies the entries name as a whole, when the body is one of them.
 const setOf = (tools: readonly BodyEntry[], body: Id): Id | undefined => tools.find((tool): tool is { copiesOf: Id } => typeof tool !== 'string' && tool.copiesOf === bodyOwner(body).feature)?.copiesOf;
@@ -112,10 +112,10 @@ const form: FeatureForm<CombineFeature, Extra> = {
   incomplete: (draft) => draft.target === '' || draft.tools.length === 0,
   panel: combinePanel,
   // the view picks a face of a body: without an answer here the app handed the click over without a
-  // pick, and a click on a body did nothing (found by D82)
+  // pick, and a click on a body did nothing (found by D83)
   picks: () => ({ faces: true }),
   // a click on a body: the first one of a new combine sets the target, the others toggle a tool; a
-  // copy of a pattern the tools name as a whole stays among them (D82)
+  // copy of a pattern the tools name as a whole stays among them (D83)
   click(m, _event, pick, host) {
     if (!pick || pick.kind === 'plane' || !bodiesBefore(host, m.index).includes(pick.body)) return;
     const body = pick.body;

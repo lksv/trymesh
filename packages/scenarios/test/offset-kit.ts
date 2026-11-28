@@ -1,4 +1,4 @@
-// The shapes of the sweep of the sketch tool `offset` (D80; docs/gridfinity/m6-sketch-offset-tool.md,
+// The shapes of the sweep of the sketch tool `offset` (D81; docs/gridfinity/m6-sketch-offset-tool.md,
 // section 7): each fully constrained in the sketch `S`, its sizes and its place parameters of the
 // document, with the steps of the outline the sweep takes from its base. Shared by the tests of the
 // scheme (sketch-offset.test.ts) and the sweep (sketch-offset-sweep.test.ts).

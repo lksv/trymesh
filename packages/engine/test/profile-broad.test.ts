@@ -166,10 +166,10 @@ describe('the broad phase of the profile (D68)', () => {
     expect(holes).toBeGreaterThan(20);
   });
 
-  // D79: with the partial result every pair is tested (the loop no longer stops at the first that
+  // D80: with the partial result every pair is tested (the loop no longer stops at the first that
   // fails) and the faces of the sound parts are asked for the samples of the faulty ones: the same
   // answer with the broad phase as with the double loop.
-  it('gives the partial result of the double loop on random sketches (D79)', () => {
+  it('gives the partial result of the double loop on random sketches (D80)', () => {
     const rng = random(79);
     let [partial, standing, lost] = [0, 0, 0];
     const withPartial = (c: Case, broad?: BroadPhase) => {
@@ -196,11 +196,11 @@ describe('the broad phase of the profile (D68)', () => {
     expect(lost).toBeGreaterThan(10);
   });
 
-  // The oracle of the review of D79, on random sketches: the regions that stand are the regions of
+  // The oracle of the review of D80, on random sketches: the regions that stand are the regions of
   // the sketch without the faulty curves, less those lost to a faulty part inside them, and that
   // sketch is valid; and no point of a faulty curve with extent lies inside a region that stands
   // (tested on its polygons, away from their edges by twice the chord tolerance).
-  it('the regions that stand are those of the sketch without the faulty curves, and hold no faulty curve (D79)', () => {
+  it('the regions that stand are those of the sketch without the faulty curves, and hold no faulty curve (D80)', () => {
     const rng = random(791);
     const insidePolygon = (p: [number, number], xy: number[]): boolean => {
       let odd = false;
@@ -262,7 +262,7 @@ describe('the broad phase of the profile (D68)', () => {
           const start = Math.atan2(a[1] - o[1], a[0] - o[0]);
           const sweep = (((Math.atan2(b[1] - o[1], b[0] - o[0]) - start) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
           // as the profile reads an arc: on the circle of its start, also where the sketch is not solved
-          // and its end lies off that circle (a known limit of D79)
+          // and its end lies off that circle (a known limit of D80)
           const on = (angle: number): [number, number] => [o[0] + r * Math.cos(angle), o[1] + r * Math.sin(angle)];
           if (r > LENGTH_TOLERANCE && Math.hypot(b[0] - a[0], b[1] - a[1]) > LENGTH_TOLERANCE) points = [a, on(start + sweep), on(start + sweep / 2)];
         }

@@ -426,7 +426,7 @@ export interface QueryDescription {
   summary: string;
   args: { name: string; description: string; required: boolean }[];
   returns: string;
-  // of an operation of the app: what the server does for it without a connected app (D81)
+  // of an operation of the app: what the server does for it without a connected app (D82)
   withoutApp?: string;
 }
 export function queryCatalog(): QueryDescription[] {

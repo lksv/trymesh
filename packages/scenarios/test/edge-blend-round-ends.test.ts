@@ -58,7 +58,7 @@ function run(engine: Engine, ...commands: Command[]): Engine {
   }
   return engine;
 }
-// A pin or post apart from the body warns `notJoined` with the body in refs (D78), and that is its
+// A pin or post apart from the body warns `notJoined` with the body in refs (D79), and that is its
 // one issue; one that reaches into the wall of the hole is `ok`.
 function expectApart(engine: Engine, id: Id, apart: boolean): Engine {
   const result = engine.getState().evaluation.features[id];

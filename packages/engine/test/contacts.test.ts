@@ -3,7 +3,7 @@
 // and circles on a coarse grid, where shared ends, tangencies, overlaps and ends at one place are
 // common. Every pair the profile rejects has a point to cut at, two ends to join, or lies on the
 // other; every point lies on both curves. And the tight place beside a contact of another part
-// (D79).
+// (D80).
 import { describe, expect, it } from 'vitest';
 import { contactPlaces } from '../src/sketch-cut';
 import { type SketchCurve, type SketchGeometry, curveContacts, curvesTouch, profileProblem } from '../src/sketch';
@@ -132,9 +132,9 @@ describe('contacts as points to cut at', () => {
   });
 });
 
-// D79: a sliver (an arc and its chord, a region thinner than the chord tolerance) and two crossing
+// D80: a sliver (an arc and its chord, a region thinner than the chord tolerance) and two crossing
 // lines elsewhere, apart from each other.
-describe('the tight place beside a contact of another part (D79)', () => {
+describe('the tight place beside a contact of another part (D80)', () => {
   const points: SketchGeometry['points'] = {
     c: { x: 0, y: 0 },
     s: { x: 100 * Math.cos(-0.01), y: 100 * Math.sin(-0.01) },

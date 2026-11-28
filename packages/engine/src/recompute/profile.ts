@@ -16,7 +16,7 @@ export function profile(id: Id, source: ProfileSource, state: State, chordTolera
   if (!sketch) return { code: 'brokenReference', refs: [source.sketch] };
   if (source.type === 'generated') return generated(id, source, sketch, state, chordTolerance);
   if (source.type === 'wall') return wall(source, sketch, chordTolerance);
-  // D79: the regions that stand; a fault in another part of the sketch does not reach them
+  // D80: the regions that stand; a fault in another part of the sketch does not reach them
   const { partial } = sketch.profile;
   if (!sketch.profile.valid && !partial) return { code: 'invalidProfile', refs: [source.sketch] };
   const standing = standingRegions(sketch.profile);

@@ -1,6 +1,6 @@
 # Review C, second round: M6 and M7
 
-This was a read-only review. I created no file in the worktree and ran no tests; I read the code with `git show HEAD:`. HEAD moved to `3b3b08b` (M8, which took **D76**) while I was reading. That commit only reworded one line of `MODELLING` in `api.ts`, so the line numbers the designs cite in `api.ts` (`:619/:621/:634/:635`) still hold.
+This was a read-only review. I created no file in the worktree and ran no tests; I read the code with `git show HEAD:`. HEAD moved to `3b3b08b` (M8, which took **D77**) while I was reading. That commit only reworded one line of `MODELLING` in `api.ts`, so the line numbers the designs cite in `api.ts` (`:619/:621/:634/:635`) still hold.
 
 ---
 
@@ -54,7 +54,7 @@ I worked through the constraint scheme myself, and it is sound:
 9. **The first review's point 5 is taken.** `ring` is now in `ids`, and its definition for both sides is correct (for `inside` the ring keeps the source's region name).
 
 10. **Housekeeping.**
-    - D76 is taken by M8; keep `D7x` until the merge.
+    - D77 is taken by M8; keep `D7x` until the merge.
     - Section 5 should state that the wall's refusal texts stay word for word after the chain builder is moved out (the noun becomes a parameter), or "the tests of the wall pass unchanged" cannot hold.
 
 ### The choices in the design's "Review" section

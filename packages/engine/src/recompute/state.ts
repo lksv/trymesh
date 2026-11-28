@@ -24,12 +24,12 @@ export interface State {
   planes: Record<Id, Frame>; // evaluated own planes
   sketches: Record<Id, SketchState>;
   tools: Record<Id, ToolRecipe>; // recipes of the tools of extrusions with the operation add and cut
-  // Per pattern of a body that ran (D82): its copies in the order of their numbers, what it reports
+  // Per pattern of a body that ran (D83): its copies in the order of their numbers, what it reports
   // in `bodies` (empty for a count of 1). Set by the step of the pattern; a pattern of features, one
   // in error and a suppressed one have no entry. What an entry `{ copiesOf }` of a list of bodies
   // stands for (`bodiesOf` of recompute/services.ts). An insertion brings no entry of its document.
   copies: Record<Id, Id[]>;
-  // The features so far with a condition in `expressions.suppressed` (D83), whatever it gives and
+  // The features so far with a condition in `expressions.suppressed` (D84), whatever it gives and
   // whatever their status: what refers to one of them and has no condition of its own carries the
   // warning `unconditionalDependent`. Set by the shared step of the evaluator, read by it only.
   switched: Record<Id, true>;

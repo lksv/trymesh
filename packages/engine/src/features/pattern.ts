@@ -112,7 +112,7 @@ function step(feature: PatternFeature, { state, deps, done, failed }: StepContex
       model.bodies[id] = transformSolid(transform, solid, (face) => renumbered.get(face) as number);
       created.push(id);
     }
-    // the copies an entry `{ copiesOf }` of a list of bodies stands for (D82)
+    // the copies an entry `{ copiesOf }` of a list of bodies stands for (D83)
     return { state: done({ status: 'ok', warnings: [], bodies: created }, { ...model, copies: { ...state.copies, [feature.id]: created } }) };
   }
 
@@ -154,7 +154,7 @@ interface Application {
   feature: Id;
 }
 
-// The warning `notJoined` of a pattern of features (D78), judged once after all copies: for every
+// The warning `notJoined` of a pattern of features (D79), judged once after all copies: for every
 // target an adding application changed, the loose pieces of the body against the body before the
 // pattern (every face a copy made has a number from `state.faceNames.length` on). A piece names the
 // applications by its faces (the source in `feature`, the copy in the tag of this pattern), only
@@ -314,7 +314,7 @@ export const pattern: FeatureModule<PatternFeature> = {
   // Copies are numbered from 1. Whether the copy with that number exists shows in the recompute:
   // the count may be an expression. A mirror has the one copy 1, which the document tells.
   createsBody: (f, local) => f.source.type === 'body' && local !== undefined && (f.transform.type === 'mirror' ? local === '1' : /^[1-9][0-9]*$/.test(local)),
-  // `{ copiesOf }` stands for the copies of a pattern of a body (D82)
+  // `{ copiesOf }` stands for the copies of a pattern of a body (D83)
   copiesBody: (f) => f.source.type === 'body',
   // a copy takes after the body it was copied from (body properties, D48)
   bodySource: (f) => (f.source.type === 'body' ? f.source.body : undefined),

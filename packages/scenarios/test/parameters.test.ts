@@ -174,11 +174,11 @@ describe('parameters in the recompute', () => {
   });
 });
 
-// D83: a reduced model of the switches of a Gridfinity bin. Three switches: `lip`, `magnets`, and
+// D84: a reduced model of the switches of a Gridfinity bin. Three switches: `lip`, `magnets`, and
 // the tab by the derived parameter `tabOn = if(gz >= 3 && tabs != 0, 1, 0)` (a switch of two terms
 // written once); the top of the lip by `if`. Every feature of a group gets the condition of its
 // switch; the variants are stepped through and compared by their bodies.
-describe('variants of one part by switches (D83)', () => {
+describe('variants of one part by switches (D84)', () => {
   const suppress = (id: string, suppressed: boolean | string): Command => ({ type: 'setSuppressed', id, suppressed });
   const setField = (feature: string, path: string, value: string): Command => ({ type: 'setField', feature, path, value });
   const linear = (id: string, features: string[]): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'features', features }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 2, span: { type: 'spacing', spacing: 24 } } } as never });
@@ -325,10 +325,10 @@ describe('variants of one part by switches (D83)', () => {
   });
 });
 
-// D83: a sketch whose regions the base body is made of, that also projects an edge of an optional
+// D84: a sketch whose regions the base body is made of, that also projects an edge of an optional
 // boss. The warning has two cures; here the second is right: the projection goes into a sketch of
 // its own with the condition, and the base body keeps no condition.
-describe('a base sketch that projects from an optional boss (D83)', () => {
+describe('a base sketch that projects from an optional boss (D84)', () => {
   it('warned while the boss is on, warned with brokenProjection while it is off; cured by a sketch of its own for the projection', () => {
     const engine = newEngine();
     const rim = { a: side('boss', 'bossCircle'), b: cap('boss') };

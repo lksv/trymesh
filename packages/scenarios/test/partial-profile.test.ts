@@ -1,4 +1,4 @@
-// The regions of a sketch stand apart from a fault elsewhere in it (D79, docs/gridfinity/
+// The regions of a sketch stand apart from a fault elsewhere in it (D80, docs/gridfinity/
 // m3-region-per-loop.md, "Tests the implementation owes"), against the real solver and kernel: the
 // Gridfinity bin at `scoopW = 0` as a reduced model (the scoop and the label tab in one sketch),
 // a plate with a slot that degenerates and a round hole of no extent, and the cut tools on a feature
@@ -199,7 +199,7 @@ describe('the cut tools on a feature that is alive again (the scoop faulty, the 
   });
 });
 
-describe('the review of D79: a fault that comes and goes by a parameter, beside the readers of the sketch', () => {
+describe('the review of D80: a fault that comes and goes by a parameter, beside the readers of the sketch', () => {
   // The sketch s holds a triangle whose apex is at the height `h` (at 0 it collapses onto its base:
   // its lines lie on each other), a tab added into a base body, a pattern of the tab, a point of a
   // hole into the base; the sketch t projects the tab and extrudes it as a body of its own.

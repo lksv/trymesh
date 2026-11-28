@@ -116,7 +116,9 @@ describe('every copy of a pattern as a tool: `{ copiesOf }` (D82)', () => {
     const doc = withPatterns();
     invalid(doc, add(combine('K', { tools: [{ copiesOf: 'P' }, { copiesOf: 'P' }] })), /tools: the copies of a pattern are listed twice/);
     invalid(doc, add(combine('K', { tools: ['P/1', { copiesOf: 'P' }] })), /tools: "P\/1" is among the copies of "P", which the list names as a whole/);
-    invalid(doc, add(combine('K', { target: 'P/2', tools: [{ copiesOf: 'P' }] })), /tools: the target "P\/2" is one of the copies of "P", which the tools name as a whole/);
+    invalid(doc, add(combine('K', { target: 'P/2', tools: [{ copiesOf: 'P' }] })), /feature\.target: the target "P\/2" is one of the copies of "P", which the tools name as a whole/);
+    // a patch that changes the target names the target
+    invalid(run(doc, add(combine('K', { tools: [{ copiesOf: 'P' }] }))), update('K', { target: 'P/1' }), /updateFeature\.patch\.target: the target "P\/1"/);
     invalid(doc, add(combine('K', { tools: [{ copiesOf: 'F' }] })), /tools\[0\]\.copiesOf: feature "F" is not a pattern of a body/);
     invalid(doc, add(combine('K', { tools: [{ copiesOf: 'B' }] })), /feature "B" is not a pattern of a body/);
     invalid(doc, add(combine('K', { tools: [{ copiesOf: 'X' }] })), /feature "X" does not exist/);

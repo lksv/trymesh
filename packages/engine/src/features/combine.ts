@@ -23,7 +23,7 @@ function combineFeature(o: Dict, what: string, context: ValidationContext): Comb
   const tools = bodyEntries(context, o.tools, `${what}.tools`);
   if (tools.includes(target)) fail(`${what}.tools: the target "${target}" is not its own tool`);
   // such a combine lists the other copies one by one
-  if (amongCopies(tools, target)) fail(`${what}.tools: the target "${target}" is one of the copies of "${target.slice(0, target.indexOf('/'))}", which the tools name as a whole`);
+  if (amongCopies(tools, target)) fail(`${what}.target: the target "${target}" is one of the copies of "${target.slice(0, target.indexOf('/'))}", which the tools name as a whole`);
   if (o.keepTools === undefined) fail(`${what}.keepTools: say whether the tool bodies stay (true) or leave the model (false); there is no default`);
   const feature: CombineFeature = { ...base(o, what), type: 'combine', operation, target, tools, keepTools: boolean(o.keepTools, `${what}.keepTools`) };
   if (o.clearance === undefined) return feature;
@@ -57,7 +57,7 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
   let current = state.bodies[feature.target];
   const idle: Id[] = [];
   // per entry: the number of a face on the tool → the number its moved face got in the table
-  let shared = new Map<number, number>();
+  let shared = new Map<number, { number: number; copy: Id }>();
   let entry = 0;
   for (const { id, place } of tools) {
     if (place !== entry) [shared, entry] = [new Map(), place];
@@ -82,9 +82,14 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
           added.push({ face, name: { ...state.faceNames[face], copy: [...(state.faceNames[face].copy ?? []), { pattern: feature.id, index: place }] }, info });
           continue;
         }
-        // one name, one number: the surface must be the one the number already describes
-        if (!sameValue(faceInfos[known], info)) return failed('kernelFailure', [id], `the face ${faceKey(state.faceNames[face])}, shared by copies of one entry, is moved to another surface on this copy than on an earlier one`);
-        number.set(face, known);
+        // one name, one number: the surface must be the one the number already describes. A face
+        // with the material on opposite sides on two copies moves to two surfaces, which one name
+        // cannot stand for: refused as a clearance the entry cannot take, not a fault of the kernel
+        if (!sameValue(faceInfos[known.number], info)) {
+          const set = (feature.tools[place - 1] as { copiesOf: Id }).copiesOf;
+          return failed('invalidClearance', [id, state.faceNames[face]], `the face ${faceKey(state.faceNames[face])} lies on the copies "${known.copy}" and "${id}" of "${set}" with the material on opposite sides, so the clearance moves it to two surfaces, and one name of the pocket cannot stand for both; list these copies by their IDs in tools; each then has its own index`);
+        }
+        number.set(face, known.number);
       }
       tool = { ...moved.solid, faceIds: moved.solid.faceIds.map((face) => number.get(face) as number) };
     }
@@ -104,7 +109,7 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
     }
     current = result.solid;
     for (const face of added) {
-      shared.set(face.face, faceNames.length);
+      shared.set(face.face, { number: faceNames.length, copy: id });
       faceIds.set(faceKey(face.name), faceNames.length);
       faceNames.push(face.name);
       faceInfos.push(face.info);

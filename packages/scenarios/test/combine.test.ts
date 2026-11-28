@@ -8,6 +8,7 @@ import { FLUSH_RIM_ADVICE } from '../../engine/src/recompute/services';
 import { pieceSolids } from '../../engine/src/solid';
 import { batch, box, codeOf, combine, cylinder, faceNumber, hasFace, infosOf, onFace, plane, prism, sketchOn, solidOf, split, surfaceOf, volumeOf } from './combine-kit';
 import { faceBox, newEngine, run, status } from './kit';
+import { chamfer, edge } from './blend-kit';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 
 const port = await createManifoldKernel();
@@ -610,12 +611,86 @@ describe('every copy of a pattern as a tool of a combine (D82)', () => {
     expect(pocket.filter((name) => name.copy?.some((tag) => tag.pattern === 'cutters' && tag.index === 1))).toEqual([]);
   });
 
-  it('a face two copies share with the material on opposite sides moves to two surfaces: kernelFailure, not a silent keep', () => {
+  it('a face two copies share with the material on opposite sides would move to two surfaces: invalidClearance with the cure; listed by IDs it is ok', () => {
     // copies 10 mm apart overlap; the copy 1 less the copy 2 has the side of the copy 2 as its own end, facing the other way
     const { engine } = compartments([row('close', 'cutter', 3, 10), combine('carve', { operation: 'difference', target: 'close/1', tools: ['close/2'], keepTools: true })]);
+    const side: FaceName = { feature: 'cutter', role: 'side', curve: 'cutterL3', copy: [{ pattern: 'close', index: 2 }] };
     const state = done(engine.preview(combine('pockets', { operation: 'difference', target: 'bin', tools: [{ copiesOf: 'close' }], keepTools: false, clearance: 0.2 })));
-    expect(state.evaluation.features.pockets.error).toMatchObject({ code: 'kernelFailure', refs: ['close/2'] });
-    expect(state.evaluation.features.pockets.error?.message).toMatch(/cutter\/side\/cutterL3\/@close:2, shared by copies of one entry, is moved to another surface/);
+    expect(state.evaluation.features.pockets.error).toMatchObject({ code: 'invalidClearance', refs: ['close/2', side] });
+    expect(state.evaluation.features.pockets.error?.message).toMatch(/the face cutter\/side\/cutterL3\/@close:2 lies on the copies "close\/1" and "close\/2" of "close" with the material on opposite sides.*list these copies by their IDs in tools; each then has its own index/);
     expect(Object.keys(state.evaluation.bodies).sort()).toEqual(['bin', 'close/1', 'close/2', 'cutter', 'cutters/1', 'cutters/2']);
+    // the same copies listed by their IDs: each has its own index, so two names for the two surfaces
+    const listed = done(engine.preview(combine('pockets', { operation: 'difference', target: 'bin', tools: ['close/1', 'close/2'], keepTools: false, clearance: 0.2 })));
+    expect(listed.evaluation.features.pockets.status).toBe('ok');
+    // the two moved copies overlap: one pocket from x 14.8 to 45.2
+    expect(volumeOf(listed, 'bin')).toBeCloseTo(130 * 30 * 20 - 30.4 * 20.4 * 15.2, 2);
+  });
+
+  // ---------------------------------------------------------------- the probes of the review of D82
+
+  it('features on the pocket of copy 1 follow the count, with a clearance and without: ok, brokenReference at 1, ok again at 3', () => {
+    for (const clearance of [undefined, 0.2]) {
+      const tags = (copy: number) => [{ pattern: 'cutters', index: copy }, ...(clearance ? [{ pattern: 'pockets', index: 2 }] : [])];
+      const floor: FaceName = { feature: 'cutter', role: 'startCap', copy: tags(1) };
+      const wall: FaceName = { feature: 'cutter', role: 'side', curve: 'cutterL0', copy: tags(1) };
+      const { engine } = compartments(
+        [
+          combine('pockets', { ...POCKETS, ...(clearance ? { clearance } : {}) }),
+          ...sketchOn('onFloor', onFace('bin', floor)),
+          // a drain hole from the floor of the pocket down by 2
+          ...cylinder('drain', 45, 15, 3, 0, 1, 'cut', ['bin']).map((command) => (command.type === 'addFeature' && command.feature.id === 'drain' ? ({ ...command, feature: { ...command.feature, extent: { type: 'distance', start: 0, distance: -2, from: onFace('bin', floor) } } } as Command) : command)),
+          chamfer('edgeBreak', 'bin', [edge(floor, wall)], 0.5),
+        ],
+        160,
+      );
+      const later = (state: EngineState) => [status(state).onFloor, status(state).drain, status(state).edgeBreak];
+      for (const count of [3, 4, 2, 5, 1, 3]) {
+        const state = run(engine, { type: 'setParameter', name: 'divx', expr: String(count) });
+        expect(status(state).pockets, `count ${count}, clearance ${clearance}`).toBe('ok');
+        expect(later(state), `count ${count}, clearance ${clearance}`).toEqual(count === 1 ? ['error:brokenReference', 'error:brokenReference', 'error:brokenReference'] : ['ok', 'ok', 'ok']);
+      }
+    }
+  });
+
+  it('a circular pattern with faces a hub cut and a slot gave two copies, and a clearance: ok, no face key twice, the volume of the copies listed by ID', () => {
+    const ring = (tools: Parameters<typeof combine>[1]['tools']) =>
+      done(
+        newEngine().preview(
+          batch(
+            ...box('plate', -30, -30, 30, 30, 0, 22),
+            ...box('tooth', 0, -3, 20, 3, 5, 25),
+            { type: 'addFeature', feature: { id: 'ring', name: 'ring', suppressed: false, type: 'pattern', source: { type: 'body', body: 'tooth' }, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count: 4, span: { type: 'full' } } } },
+            ...cylinder('hub', 0, 0, 2, 0, 30, 'cut', ['ring/1', 'ring/2']),
+            ...box('slot', -25, -25, 25, 25, 20, 30, 'cut', ['ring/1', 'ring/2']),
+            combine('pockets', { operation: 'difference', target: 'plate', tools, keepTools: false, clearance: 0.2 }),
+          ),
+        ),
+      );
+    const set = ring(['tooth', { copiesOf: 'ring' }]);
+    expect(status(set).pockets).toBe('ok');
+    const keys = set.evaluation.faceNames.map((name) => faceKey(name));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(timesNamed(set, { feature: 'hub', role: 'side', curve: 'hubCircle', copy: [{ pattern: 'pockets', index: 2 }] })).toBe(1);
+    expect(volumeOf(set, 'plate')).toBeCloseTo(volumeOf(ring(['tooth', 'ring/1', 'ring/2', 'ring/3']), 'plate'), 4);
+  });
+
+  it('a copy split before the combine: the half that kept the ID is in the set, the split half stays a body (as documented)', () => {
+    const { state } = compartments([plane('x45', 'YZ', 45), split('half', { body: 'cutters/1', plane: { kind: 'plane', feature: 'x45' }, side: 'forward' }), combine('pockets', POCKETS)]);
+    expect(status(state).pockets).toBe('ok');
+    expect(Object.keys(state.evaluation.bodies).sort()).toEqual(['bin', 'half']);
+    // the half of copy 1 beyond x = 45 is not subtracted
+    expect(volumeOf(state, 'bin')).toBeCloseTo(130 * 30 * 20 - 3 * 6000 + 3000, 3);
+  });
+
+  it('an insertion with `{ copiesOf }` on the real kernel: two counts, and a host pattern with the same ID stays its own', () => {
+    const shop = newEngine();
+    run(shop, batch({ type: 'setParameter', name: 'n', expr: '3' }, ...box('bin', 0, 0, 130, 30, 0, 20), ...box('cutter', 5, 5, 25, 25, 5, 25), row('p', 'cutter', 'n', 30), combine('K', { operation: 'difference', target: 'bin', tools: ['cutter', { copiesOf: 'p' }], keepTools: false })));
+    const kit = JSON.parse(shop.save());
+    const insertion = (id: Id, n: number): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'insert', document: 'kit', placement: { frame: { kind: 'base', plane: 'XY' } }, parameters: { n } } as never });
+    const state = run(newEngine(), batch(...box('peg', 0, 0, 5, 5, 30, 35), row('p', 'peg', 3, 10), { type: 'addDocument', id: 'kit', document: kit }, insertion('a', 2), insertion('b', 4)));
+    expect(status(state)).toMatchObject({ p: 'ok', a: 'ok', b: 'ok' });
+    expect(Object.keys(state.evaluation.bodies).sort()).toEqual(['a/bin', 'b/bin', 'p/1', 'p/2', 'peg']);
+    expect(volumeOf(state, 'a/bin')).toBeCloseTo(130 * 30 * 20 - 2 * 6000, 3);
+    expect(volumeOf(state, 'b/bin')).toBeCloseTo(130 * 30 * 20 - 4 * 6000, 3);
   });
 });

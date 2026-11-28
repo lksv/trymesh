@@ -75,7 +75,7 @@ function combinePanel(m: CombineMode, host: PanelHost): HTMLElement[] {
       ...[...patterns, ...sets.filter((pattern) => !patterns.includes(pattern))]
         .filter((pattern) => target === '' || bodyOwner(target).feature !== pattern)
         .map((pattern) =>
-          h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: sets.includes(pattern), onchange: () => toggleSet(pattern) }), patterns.includes(pattern) ? `All copies of ${host.nameOf(pattern)} (${now(pattern)} now)` : `All copies of ${pattern} (missing)`),
+          h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: sets.includes(pattern), onchange: () => toggleSet(pattern) }), patterns.includes(pattern) ? `All copies of ${host.nameOf(pattern)} (${now(pattern)} now)` : `All copies of ${host.nameOf(pattern)} (missing)`),
         ),
       ...listed
         .filter((body) => body !== target && setOf(tools, body) === undefined)

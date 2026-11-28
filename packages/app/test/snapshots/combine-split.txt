@@ -331,7 +331,7 @@
   panel:
     +     input value="0.0001"
     -     input value="0.3"
-    + p#draft-problem.issue.error: "The tool cannot be moved outwards by the clearance without a change of its shape. (a clearance of 0.0001 mm is under ten precisions of the coordinates (0.00020 mm), which cannot be told from none) (Block)"
+    + p#draft-problem.issue.error: "The tool cannot be moved outwards by the clearance without a change of its shape, or a face its copies share would move to two surfaces under one name. (a clearance of 0.0001 mm is under ten precisions of the coordinates (0.00020 mm), which cannot be told from none) (Block)"
     - p#draft-problem.issue.warning
   view: 1 scene(s) set
   scene:
@@ -356,7 +356,7 @@
     -     small.computed data-field="clearance" data-unit="mm"
     - p.hint: "With a clearance every face of a tool is moved outwards by it before the tool is subtracted; the faces of the pocket are named after the faces of the tool."
     + p#draft-problem.issue.warning
-    - p#draft-problem.issue.error: "The tool cannot be moved outwards by the clearance without a change of its shape. (a clearance of 0.0001 mm is under ten precisions of the coordinates (0.00020 mm), which cannot be told from none) (Block)"
+    - p#draft-problem.issue.error: "The tool cannot be moved outwards by the clearance without a change of its shape, or a face its copies share would move to two surfaces under one name. (a clearance of 0.0001 mm is under ten precisions of the coordinates (0.00020 mm), which cannot be told from none) (Block)"
   view: 2 scene(s) set
   scene:
     + line #26303c width 1.5: 216 numbers, sum 11810
@@ -680,7 +680,50 @@
     + face plate #1 #0ea5e9 opacity 0.3
   view: mark at [35, 25, 10]
 
-=== 11. OK: the split is in the document, the part above the plate a body of its own
+=== 11. a click on the plate with Pick no longer armed: the plate is the body (its own top does not cut it)
+  engine: getState("c1")
+  engine: preview({"type":"addFeature","feature":{"id":"s1","name":"Split 1","suppressed":false,"type":"split","body":"plate","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}},"side":"backward"},"index":5}, "s1") -> ok
+  engine: getState("c1")
+  panel:
+    +   select value="plate"
+    +     option selected value="plate": "Plate"
+    +     option value="block": "Block"
+    -   select value="block"
+    -     option value="plate": "Plate"
+    -     option selected value="block": "Block"
+    + p#draft-problem.issue.error: "The operation would remove the whole body. (the plane does not cut the body: one part would be nothing) (Plate)"
+    - p#draft-problem.issue.warning
+  view: 1 scene(s) set
+  scene:
+    + bodies: plate, block
+    + line #26303c width 1.5: 216 numbers, sum 11261.4
+    - bodies: plate, block, s1
+    - line #26303c width 1.5: 288 numbers, sum 15181.4
+
+=== 12. a click on the top of the block: the block is the body again
+  engine: getState("c1")
+  engine: preview({"type":"addFeature","feature":{"id":"s1","name":"Split 1","suppressed":false,"type":"split","body":"block","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}},"side":"backward"},"index":5}, "s1") -> ok
+  engine: getState("c1")
+  panel:
+    +   select value="block"
+    +     option value="plate": "Plate"
+    +     option selected value="block": "Block"
+    -   select value="plate"
+    -     option selected value="plate": "Plate"
+    -     option value="block": "Block"
+    + p#draft-problem.issue.warning
+    - p#draft-problem.issue.error: "The operation would remove the whole body. (the plane does not cut the body: one part would be nothing) (Plate)"
+  view: 2 scene(s) set
+  scene:
+    + bodies: plate, block, s1
+    + line #26303c width 1.5: 288 numbers, sum 15181.4
+    - bodies: plate, block
+    - line #26303c width 1.5: 216 numbers, sum 11261.4
+    + face block #7 #0ea5e9 opacity 0.3
+    - face plate #1 #0ea5e9 opacity 0.3
+  view: mark at [15, 15, 15]
+
+=== 13. OK: the split is in the document, the part above the plate a body of its own
   engine: preview({"type":"addFeature","feature":{"id":"s1","name":"Split 1","suppressed":false,"type":"split","body":"block","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}},"side":"forward"},"index":5}, "s1") -> ok
   engine: getState("c1")  (x2)
   engine: execute({"type":"addFeature","feature":{"id":"s1","name":"Split 1","suppressed":false,"type":"split","body":"block","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}},"side":"forward"},"index":5}) -> ok
@@ -819,9 +862,9 @@
   scene:
     + line #26303c width 1.5: 288 numbers, sum 15106.4
     - line #26303c width 1.5: 288 numbers, sum 15181.4
-    - face plate #1 #0ea5e9 opacity 0.3
+    - face block #7 #0ea5e9 opacity 0.3
 
-=== 12. a peg, a row of its copies, the copy 1 split at the top of the plate
+=== 14. a peg, a row of its copies, the copy 1 split at the top of the plate
   engine: execute({"type":"batch","commands":[{"type":"addFeature","feature":{"id":"pegS","name":"peg sketch","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}},{"type":"addPoint","sketch":"pegS","id":"pegp0","x":2,"y":22},{"type":"addConstraint","sketch":"pegS","id":"pegf0","constraint":{"type":"fixed","point":"pegp0","x":2,"y":22}},{"type":"addPoint","sketch":"pegS","id":"pegp1","x":6,"y":22},{"type":"addConstraint","sketch":"pegS","id":"pegf1","constraint":{"type":"fixed","point":"pegp1","x":6,"y":22}},{"type":"addPoint","sketch":"pegS","id":"pegp2","x":6,"y":26},{"type":"addConstraint","sketch":"pegS","id":"pegf2","constraint":{"type":"fixed","point":"pegp2","x":6,"y":26}},{"type":"addPoint","sketch":"pegS","id":"pegp3","x":2,"y":26},{"type":"addConstraint","sketch":"pegS","id":"pegf3","constraint":{"type":"fixed","point":"pegp3","x":2,"y":26}},{"type":"addCurve","sketch":"pegS","id":"pegl0","curve":{"type":"line","a":"pegp0","b":"pegp1"}},{"type":"addCurve","sketch":"pegS","id":"pegl1","curve":{"type":"line","a":"pegp1","b":"pegp2"}},{"type":"addCurve","sketch":"pegS","id":"pegl2","curve":{"type":"line","a":"pegp2","b":"pegp3"}},{"type":"addCurve","sketch":"pegS","id":"pegl3","curve":{"type":"line","a":"pegp3","b":"pegp0"}},{"type":"addFeature","feature":{"id":"peg","name":"Peg","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"pegS","regions":[{"outerLoop":["pegl0","pegl1","pegl2","pegl3"]}]},"extent":{"type":"distance","start":5,"distance":10},"operation":"new"}},{"type":"addFeature","feature":{"id":"pegs","name":"Pegs","suppressed":false,"type":"pattern","source":{"type":"body","body":"peg"},"transform":{"type":"linear","direction":{"kind":"base","axis":"X"},"count":3,"span":{"type":"spacing","spacing":10}}}},{"type":"addFeature","feature":{"id":"cut","name":"Cut peg","suppressed":false,"type":"split","body":"pegs/1","plane":{"kind":"face","body":"plate","face":{"feature":"plate","role":"endCap"}},"side":"forward"}}]}) -> ok
   features: plateS, plate, blockS, block, c1, s1, pegS, peg, pegs, cut
   feature pegS:
@@ -881,7 +924,7 @@
     - line #26303c width 1.5: 288 numbers, sum 15106.4
     + line #5b7aa8 width 1.5: 24 numbers, sum 878
 
-=== 13. every copy of the row as one tool: the checkboxes of the copies are gone
+=== 15. every copy of the row as one tool: the checkboxes of the copies are gone
   engine: getState("cut")  (x7)
   engine: preview({"type":"addFeature","feature":{"id":"c2","name":"Combine 2","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":[{"copiesOf":"pegs"}],"keepTools":true},"index":10}, "c2") -> ok
   engine: getState("cut")  (x2)
@@ -1078,7 +1121,7 @@
     + line #26303c width 1.5: 720 numbers, sum 43050.4
     - line #26303c width 1.5: 576 numbers, sum 33585.4
 
-=== 14. and the peg itself, listed by its ID
+=== 16. and the peg itself, listed by its ID
   engine: preview({"type":"addFeature","feature":{"id":"c2","name":"Combine 2","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":[{"copiesOf":"pegs"},"peg"],"keepTools":true},"index":10}, "c2") -> ok
   engine: getState("cut")  (x2)
   panel:
@@ -1089,7 +1132,7 @@
     + line #26303c width 1.5: 792 numbers, sum 45998.4
     - line #26303c width 1.5: 720 numbers, sum 43050.4
 
-=== 15. a click on a copy of the row: it is among all copies, nothing changes
+=== 17. a click on a copy of the row: it is among all copies, nothing changes
   engine: getState("cut")
   status: Pegs / 2 is among all copies of Pegs.
   view: 1 scene(s) set
@@ -1097,7 +1140,7 @@
     + face pegs/2 #32 #0ea5e9 opacity 0.3
   view: mark at [23.4, 25.2, 15]
 
-=== 16. OK: the combine with every copy of the row
+=== 18. OK: the combine with every copy of the row
   engine: getState("cut")  (x2)
   engine: execute({"type":"addFeature","feature":{"id":"c2","name":"Combine 2","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":[{"copiesOf":"pegs"},"peg"],"keepTools":true},"index":10}) -> ok
   features: plateS, plate, blockS, block, c1, s1, pegS, peg, pegs, cut, c2
@@ -1302,7 +1345,7 @@
   scene:
     - face pegs/2 #32 #0ea5e9 opacity 0.3
 
-=== 17. selected: the summary names every copy of the row
+=== 19. selected: the summary names every copy of the row
   timeline:
     + div.row.ok.selected
     - div.row.ok
@@ -1320,7 +1363,7 @@
     - p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
   view: 1 scene(s) set
 
-=== 18. the split of the copy 1: the combine is still on the part that kept the ID only
+=== 20. the split of the copy 1: the combine is still on the part that kept the ID only
   timeline:
     + div.row.ok.selected
     - div.row.ok

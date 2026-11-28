@@ -58,7 +58,9 @@ const form: FeatureForm<SplitFeature, Extra> = {
   },
   command: splitCommand,
   panel: splitPanel,
-  picks: (m) => (m.extra.picking ? { faces: true, planes: true } : undefined),
+  // a face of a body otherwise, so that a click on a body reaches `click` with its pick (without it the
+  // app handed the click over bare and nothing happened, from D56 until the review of D82)
+  picks: (m) => (m.extra.picking ? { faces: true, planes: true } : { faces: true }),
   // While "Pick" is armed a click takes a plane or a planar face; otherwise a click on a body picks the body.
   click(m, _event, pick, host) {
     if (m.extra.picking) {

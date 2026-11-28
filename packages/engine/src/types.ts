@@ -826,7 +826,8 @@ export interface CopiesRef {
 //   with a count of 1 has no copies: the entry stands for none, and a combine with no other tool is
 //   `ok` and changes nothing. A pattern that is suppressed, in error, removed or a pattern of features
 //   now, and a copy an earlier feature used up, are `brokenReference` with the pattern or the copy
-//   in `refs`. `refs` of every issue name bodies, never the entry. Meant for a union or
+//   in `refs`. `refs` of every issue name bodies, or the pattern when it is missing; never the entry
+//   object. Meant for a union or
 //   a difference: an intersection is made with one copy after another, so copies that do not
 //   overlap each other leave nothing (`emptyResult`).
 // - `keepTools`: false: the tool bodies leave the model with this feature; a later feature that
@@ -854,7 +855,10 @@ export interface CopiesRef {
 //   a copy tag appended, `{ pattern: <this feature>, index: <the place of the entry in `tools`,
 //   from 1> }`. The copies of one `{ copiesOf }` entry share the index and differ by the tag of
 //   their pattern, so the names do not move when the count changes; a face several copies share
-//   (a later cut over two of them) keeps one name and one number in the pocket.
+//   (a later cut over two of them) keeps one name and one number in the pocket. Such a face with
+//   the material on opposite sides on two copies (a copy carved by another with `keepTools`) would
+//   move to two surfaces under one name: `invalidClearance` with the copy and the face; list those
+//   copies by their IDs instead (a known limit, D82).
 // - Errors: `brokenReference`, `emptyResult` (nothing of the target would be left; for an
 //   intersection: the target and a tool share nothing), `invalidClearance`, `kernelFailure` (the
 //   kernel refused, or its result did not pass the checks of the engine: its volume against the
@@ -1737,7 +1741,10 @@ export interface Issue {
 // (a slot, two pins, the tips of a C), a vertex cannot follow its faces, a face has material on
 // both sides, a face has no description; or the clearance is too small to be told from none (under
 // ten precisions of the coordinates, or not more than twice the chord tolerance on a tool with
-// round faces), with no faces in `refs`.
+// round faces), with no faces in `refs`. Also (D82): a face that several copies of one entry
+// `{ copiesOf }` share has the material on opposite sides on two of them (a copy carved by another
+// with `keepTools`), so the clearance would move it to two surfaces under one name; `refs` are the
+// copy and the face, and the cure is to list those copies by their IDs, each with its own index.
 // invalidHole: the dimensions do not make a hole.
 // - The head is not wider than the bore (for a nut pocket: the bore does not fit between the flats).
 // - The head is as deep as the hole or deeper. For "through all" the hole is as deep as the targets

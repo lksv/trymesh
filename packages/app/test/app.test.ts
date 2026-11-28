@@ -1587,6 +1587,10 @@ describe('the app, driven as a user drives it', () => {
     h.record('a new split of the latest body, the block, by XY until a plane is picked: XY does not cut it, the form says so');
     h.click(at(35, 25, 10));
     h.record('the top of the plate picked: the block split by its plane');
+    h.click(at(35, 25, 10));
+    h.record('a click on the plate with Pick no longer armed: the plate is the body (its own top does not cut it)');
+    h.click(at(15, 15, 15));
+    h.record('a click on the top of the block: the block is the body again');
     h.choose('New body', 'forward');
     h.press('panel', 'OK');
     h.record('OK: the split is in the document, the part above the plate a body of its own');

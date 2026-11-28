@@ -70,6 +70,9 @@ export const MESSAGE: Record<IssueCode, string> = {
     'The added material is not joined to the body: a piece of it touches the body nowhere (or only along an edge or at a point), so the body is in separate pieces after this feature. If a later feature joins them, `pieces` of the query body is 1 at the end; put that feature first to clear this warning.',
   unconditionalDependent:
     'The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition.',
+  invalidThread: 'The fields and the faces do not make a thread.',
+  noCopies: 'The thread takes the copies of its faces, and the body has no copy of a listed face: the thread stands before its pattern, or the pattern is gone.',
+  mirroredThread: 'The mirror turned the hand of threads on its copy: the copy is the mirror image of the body.',
 };
 // Appended to the detail of a kernelFailure of a union (a combine) and of an add (D77). Its usual
 // cause: the two bodies meet flush at a round rim that two features divided into different polygons

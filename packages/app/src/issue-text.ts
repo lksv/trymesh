@@ -23,6 +23,9 @@ export const ROLES: Record<FaceName['role'], string> = {
   chamfer: 'chamfer',
   fillet: 'fillet',
   holeChamfer: 'chamfer of a hole',
+  threadFlank: 'thread flank',
+  threadRoot: 'thread root',
+  threadEnd: 'thread end',
 };
 // What tells apart the faces of a wall and of a hole: the side of its curve, the point of its end
 // or of the hole, the number of a flat.
@@ -35,7 +38,13 @@ const wallPart = (name: FaceName): string =>
         ? ` (${name.flat} at ${name.point})`
         : name.role === 'chamfer' || name.role === 'fillet'
           ? ` of edge ${name.edge + 1}`
-          : '';
+          : name.role === 'threadFlank'
+            ? ` (${name.side}, face ${name.face + 1})`
+            : name.role === 'threadEnd'
+              ? ` (${name.end}, face ${name.face + 1})`
+              : name.role === 'threadRoot'
+                ? ` (face ${name.face + 1})`
+                : '';
 
 // A feature by its name; one the document does not have by its ID in parentheses.
 export const featureName = (id: Id, nameOf: NameOf): string => nameOf(id) ?? `(${id})`;
@@ -85,15 +94,17 @@ const isCopy = (ref: unknown): ref is CopyRef => typeof ref === 'object' && ref 
 const isFace = (ref: unknown): ref is FaceName => typeof ref === 'object' && ref !== null && typeof (ref as { feature?: unknown }).feature === 'string' && typeof (ref as { role?: unknown }).role === 'string';
 const isEdge = (ref: unknown): ref is EdgeName => typeof ref === 'object' && ref !== null && isFace((ref as { a?: unknown }).a) && isFace((ref as { b?: unknown }).b);
 // The issues of a chamfer and a fillet (D63) name edges and faces; a missing edge of theirs too.
-const BY_FACES: readonly IssueCode[] = ['unsupportedEdge', 'blendDoesNotFit', 'brokenReference'];
+// A thread (D76) names its faces too.
+const BY_FACES: readonly IssueCode[] = ['unsupportedEdge', 'blendDoesNotFit', 'brokenReference', 'invalidThread'];
 // An edge by the labels of its two faces.
 export const edgeLabel = (name: EdgeName, nameOf: NameOf, typeOf?: TypeOf): string => `${faceLabel(name.a, nameOf, typeOf)} × ${faceLabel(name.b, nameOf, typeOf)}`;
 
 // Issues whose string refs are bodies and features (the targets a cut missed or would remove,
 // a missing target or source). Other issues keep their refs to themselves (constraints, field paths).
 // A combine names its tool in an invalidClearance (then the faces) and in a kernelFailure (D56).
-// A loose piece names the target of an add or the tools of a union (notJoined, D79).
-const NAMED: readonly IssueCode[] = ['noEffect', 'emptyResult', 'brokenReference', 'invalidClearance', 'kernelFailure', 'notJoined'];
+// A loose piece names the target of an add or the tools of a union (notJoined, D79); a mirror of
+// a body names the copies whose threads it turned (D76).
+const NAMED: readonly IssueCode[] = ['noEffect', 'emptyResult', 'brokenReference', 'invalidClearance', 'kernelFailure', 'notJoined', 'mirroredThread'];
 
 // The message of the engine with what the issue is about appended. A pattern names the copy that
 // failed or had no effect as `{ copy, feature }` in refs, whatever the issue is.

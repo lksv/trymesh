@@ -37,6 +37,10 @@ export type { ClearanceHoleRow, CountersunkScrewRow, HeatSetInsertRow, HexNutRow
 export { HARDWARE_HOLE_ARGS, type HardwareHole } from './query/hardware-hole';
 export { HOLE_FIELDS, HOLE_SHAPES } from './features/hole';
 export { EXPORT_FORMATS, exportPathProblem } from './export/index';
+export { meshNotes } from './export/notes';
+export { type ThreadProfile, threadLabel, threadLift, threadProfile } from './recompute/thread';
+// the tool of a modelled thread, for the tests of the kernel adapter (D76)
+export { MAX_THREAD_TRIANGLES, THREAD_TOOL_ATTEMPTS, THREAD_TOOL_FACES, type ToolShape, type ToolVariant, buildThreadTool, meanSquare, radiusAt, threadTriangles, toolShape } from './recompute/tool-thread';
 export { IMPORT_FORMATS, type ImportOutcome, type MeshReport, fileNameOf, fileStemOf, idFromFile, importAccept, importFormatOf, importMesh, meshNameOf } from './import/index';
 export { type AnyImportFormat, type ImportCatalog, ImportFailure, type ImportFormat, type ImportFormatSpec, type ImportFormats, type ImportOptions, type ReadTriangles } from './import/spec';
 export { STL_IMPORT_OPTIONS, UNIT_IN_MM } from './import/stl';
@@ -51,7 +55,7 @@ export { PLACEMENT_FIELDS } from './features/mesh';
 export { ZIP_NAME_LIMIT, type ZipEntry, crc32, zip } from './export/zip';
 export type { MeshAbout } from './export/threemf';
 export type { OutlineAbout } from './export/outline';
-export { PARTS_CSV, type PartsCsvAbout, partsCsvText } from './export/parts-csv';
+export { PARTS_CSV, type PartsCsvAbout, partsCsvText, threadsText } from './export/parts-csv';
 export { csvField, significant } from './export/text';
 export { NO_MECHANISM, ROBOT_FILES, ROBOT_REFUSALS, type RobotAbout, type RobotMeshAbout, meshName } from './export/robot';
 export type { AnyExportFormat, ExportFormat, ExportFormatSpec, ExportFormats, ExportOptions } from './export/spec';
@@ -105,7 +109,7 @@ export type { AnyKind, EntryKindName } from './references/spec';
 export { type ContactKind, type ContactPoint, type CurveContacts, type TightPlace, curveContacts, profileOf, profileProblem, standingRegions } from './sketch';
 export { type SketchBase, type SketchWorld, cutInMemory, sketchWorld, stepBase, toolBase } from './references/world';
 export type { Deps } from './evaluate';
-export { ANGLE_TOLERANCE, AXIS_REACH, ORIGIN_AXES, type OriginAxis, isOriginAxis, underOrigin } from './util';
+export { ANGLE_TOLERANCE, AXIS_REACH, LENGTH_TOLERANCE, ORIGIN_AXES, type OriginAxis, isOriginAxis, underOrigin } from './util';
 export { AXIS_CURVES, type SketchCurve, type SketchGeometry, type SolvedCurves, lineExtent, solvedCurves } from './sketch';
 export { DUPLICATE, type ProjectedKind, REGIONS_ON_A_POINT, type SketchMap, UNDER_ORIGIN, degreesText, projectionEntities, sketchMap } from './references/projection';
 export { PROJECT_SKETCH_IDS, type ProjectSketchInput } from './sketch-project';

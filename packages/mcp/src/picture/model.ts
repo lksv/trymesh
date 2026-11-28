@@ -4,7 +4,7 @@
 // the edges and the cut of a request are the same whoever draws them.
 //
 // This module has no dependency on Node or on a browser: the server and the app share it.
-import type { Frame, Id, RigidTransform, Solid, Vec2, Vec3 } from '@trymesh/engine';
+import type { Frame, Id, RigidTransform, Solid, ThreadResult, Vec2, Vec3 } from '@trymesh/engine';
 import type { ImageRequest, RenderedImage } from '../view-image';
 import { type Pose, placedCorners, placedSegments, poseOf } from './pose';
 
@@ -52,6 +52,8 @@ export interface Picture {
 export const BACKGROUND = 0xf2f4f7;
 // The colour of an edge of a body (`COLOR.edge` of the app reads it).
 export const EDGE_COLOR = 0x26303c;
+// The colour of the helix of a cosmetic thread (`COLOR.thread` of the app reads it).
+export const THREAD_COLOR = 0x0f766e;
 
 // ---------------------------------------------------------------- lines in the world
 
@@ -95,6 +97,49 @@ export function keptSegments(segments: ArrayLike<number>, clip: HalfSpace | unde
     out.push(...(a <= 0 ? [...end(i), ...meet] : [...meet, ...end(i + 3)]));
   }
   return out;
+}
+
+// The most points of the lines of one thread: fewer per turn when there are many turns.
+export const THREAD_POINTS = 4000;
+const THREAD_POINTS_PER_TURN = 48;
+// The helix of a thread (D76) as segments (six numbers each): one line per start, on the wall and
+// lifted a hair to the air side (into a bore, off a pin), from `from` to `to` along its axis. It
+// follows the datum of the record: the middle of the crest passes `origin + s · axis` at the angle
+// θ from `zero` (right-hand about `axis`) with `s = turn · lead · θ / 2π + k · pitch`.
+export function threadLines(thread: Pick<ThreadResult, 'origin' | 'axis' | 'zero' | 'radius' | 'internal' | 'pitch' | 'starts' | 'hand' | 'from' | 'to'>): number[] {
+  const { origin, axis, zero, pitch, starts } = thread;
+  const turn = thread.hand === 'left' ? -1 : 1;
+  const lead = pitch * starts;
+  const radius = thread.radius * (thread.internal ? 0.99 : 1.01);
+  const side: Vec3 = [axis[1] * zero[2] - axis[2] * zero[1], axis[2] * zero[0] - axis[0] * zero[2], axis[0] * zero[1] - axis[1] * zero[0]];
+  const length = Math.max(0, thread.to - thread.from);
+  const turns = length / lead;
+  const perTurn = Math.max(8, Math.min(THREAD_POINTS_PER_TURN, Math.floor(THREAD_POINTS / Math.max(1, starts * turns))));
+  const steps = Math.max(1, Math.ceil(turns * perTurn));
+  const out: number[] = [];
+  for (let k = 0; k < starts; k++) {
+    let last: Vec3 | undefined;
+    for (let i = 0; i <= steps; i++) {
+      const s = thread.from + (length * i) / steps;
+      const theta = (2 * Math.PI * (s - k * pitch)) / (turn * lead);
+      const [c, n] = [Math.cos(theta), Math.sin(theta)];
+      const point: Vec3 = [0, 1, 2].map((j) => origin[j] + s * axis[j] + radius * (c * zero[j] + n * side[j])) as Vec3;
+      if (last) out.push(...last, ...point);
+      last = point;
+    }
+  }
+  return out;
+}
+
+// The lines of a thread per body it lies on: on each, the span of the thread cut to the stretch
+// that body has of the wall (`walls`), so that the parts of a thread on two bodies (the halves of
+// a split, two links of a mechanism) are drawn each where its body stands.
+export function threadPieces(thread: Pick<ThreadResult, 'origin' | 'axis' | 'zero' | 'radius' | 'internal' | 'pitch' | 'starts' | 'hand' | 'from' | 'to' | 'bodies' | 'walls'>): { body: string; segments: number[] }[] {
+  return thread.bodies.flatMap((body, i) => {
+    const wall = thread.walls[i];
+    const [from, to] = [Math.max(thread.from, wall.from), Math.min(thread.to, wall.to)];
+    return to > from ? [{ body, segments: threadLines({ ...thread, from, to }) }] : [];
+  });
 }
 
 // ---------------------------------------------------------------- the model of a request
@@ -189,6 +234,17 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
       for (let i = 0; i < segments.length; i++) edges.push(segments[i]);
     }
   }
+  // the helix of every cosmetic thread on each body drawn (D76), in its pose and over the stretch
+  // it has, so that a picture shows which holes are threaded
+  const helices: number[] = [];
+  for (const thread of request.state.evaluation.threads ?? []) {
+    if (thread.modelled) continue;
+    for (const piece of threadPieces(thread)) {
+      if (!drawn.includes(piece.body)) continue;
+      const segments = placedSegments(piece.segments, pose(piece.body).transform);
+      for (let i = 0; i < segments.length; i++) helices.push(segments[i]);
+    }
+  }
   const regions = request.cut?.regions ?? [];
   const frame = request.cut?.frame;
   const model: PictureModel = {
@@ -198,6 +254,7 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
     }),
     lines: [
       { segments: keptSegments(edges, clip), color: EDGE_COLOR, width: 1.5 },
+      ...(helices.length ? [{ segments: keptSegments(helices, clip), color: THREAD_COLOR, width: 1 }] : []),
       ...(frame ? [{ segments: regions.flatMap((region) => region.loops.flatMap((loop) => loopSegments(frame, loop))), color: EDGE_COLOR, width: 1.5, overFills: true }] : []),
     ],
     fills: frame ? regions.map((region) => ({ frame, loops: region.loops, color: shaded(colorOf(region.body).color), opacity: 1 })) : [],

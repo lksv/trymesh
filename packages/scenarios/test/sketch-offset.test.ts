@@ -2,7 +2,7 @@
 // its own source with oriented constraints, docs/gridfinity/m6-sketch-offset-tool.md as revised
 // after the review of the implementation) on every shape of the design's table of counts, on both
 // sides; the distance through 0 and past the fit; the limits of cases 24 and 27 pinned; the patch of
-// the features that read the region the copy lies in; scenario 18. The sweep of large steps is
+// the features that read the region the copy lies in; scenario 19. The sweep of large steps is
 // sketch-offset-sweep.test.ts.
 import { describe, expect, it } from 'vitest';
 import { type Command, type Engine, type Id } from '@trymesh/engine';
@@ -264,9 +264,9 @@ describe('the features over the region the copy lies in keep their bodies', () =
   });
 });
 
-// Scenario 18 (docs/requirements.md): a tray whose wall is the ring between an outline and its
+// Scenario 19 (docs/requirements.md): a tray whose wall is the ring between an outline and its
 // inside copy, with the thickness of the wall a parameter.
-describe('scenario 18: a tray with its wall as the ring of an offset', () => {
+describe('scenario 19: a tray with its wall as the ring of an offset', () => {
   it('a floor under the whole outline, the wall on it as the ring; the wall follows the parameter', () => {
     const engine = newEngine();
     run(engine, { type: 'setParameter', name: 'wall', expr: '2' }, addSketch('S', XY), rectangle('S', 'r', 0, 0, 80, 50));

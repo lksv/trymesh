@@ -21,6 +21,7 @@ import {
   emptyDocument,
   faceKey,
   insertedFeature,
+  meshNotes,
   namedBySections,
   printedBodies,
   takenOver,
@@ -264,6 +265,14 @@ export class App implements SketchHost, SceneHost {
     });
   }
 
+  // The printed bodies into model.stl (D48); the bodies with cosmetic threads, which the mesh does
+  // not carry, are said in the status bar (D76).
+  private exportStl(): void {
+    download('model.stl', new Uint8Array(this.engine.exportMesh('stl')), 'model/stl');
+    const notes = meshNotes(this.engine.getState().evaluation);
+    if (notes.length) this.say(`Exported model.stl. ${notes.join('; ')}.`);
+  }
+
   say(text: string, error = false): void {
     this.note = { text, error };
     this.renderStatus();
@@ -395,7 +404,7 @@ export class App implements SketchHost, SceneHost {
         button('Open', () => file.click()),
         button('Save', () => download('model.trymesh.json', this.engine.save(), 'application/json')),
         // the printed bodies into one file (D48); a reference or auxiliary body by the link of its line
-        button('Export STL', () => download('model.stl', new Uint8Array(this.engine.exportMesh('stl')), 'model/stl'), { disabled: printedBodies(state.evaluation.bodyProperties).length === 0 }),
+        button('Export STL', () => this.exportStl(), { disabled: printedBodies(state.evaluation.bodyProperties).length === 0 }),
         file,
       ),
       group(
@@ -606,7 +615,7 @@ export class App implements SketchHost, SceneHost {
   private hoveredRows(): RowKey[] {
     if (!this.pointerAt) return [];
     const m = this.mode;
-    if (m.kind !== 'sketch') return pickRows(this.hover);
+    if (m.kind !== 'sketch') return pickRows(this.hover, this.view().evaluation.threads);
     const snap = m.cursor?.snap;
     const entity = m.hover ?? (snap && snap.kind !== 'foreign' ? snap.id : undefined);
     return [...sketchRows(this.sketchContext()?.feature, entity), ...pickRows(m.hoverEdge)];

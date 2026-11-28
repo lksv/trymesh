@@ -4,7 +4,10 @@
 import { featuresWithInserted, sourceRoot } from '../features/index';
 import { partName } from '../sections/body-properties';
 import { shapeOrigin } from '../solid';
-import type { BodyPropertiesResult, Document, FaceName, Id, Solid, Surface, Vec3 } from '../types';
+import { threadLabel } from '../recompute/thread';
+import { faceKey } from '../face-roles';
+import { bodyOwner } from '../sketch-content';
+import type { BodyPropertiesResult, Document, FaceName, Id, Solid, Surface, ThreadResult, Vec3 } from '../types';
 import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, cross3, dot3, len3, sub3 } from '../util';
 import type { ArgSpecs } from './args';
 import type { QueryContext, QuerySpec } from './spec';
@@ -35,6 +38,8 @@ export const PARTS_LIST_ARGS = {} as const satisfies ArgSpecs;
 //   - `mirrored`: the row is the mesh of that body, mirrored;
 //   - `differs`: the row is not that body's mesh any more: a feature changed the row's bodies, or
 //     that body, after the copy. A changed row says no hand: its shape is its own.
+// - `threads` (D76): the threads of each body of the row, by kind: `label` (its own, or
+//   `diameter x pitch`), `internal`, `modelled`, and `count` per body; only when it has some.
 export interface PartRow {
   name: string;
   count: number;
@@ -50,6 +55,7 @@ export interface PartRow {
   copyOf?: Id;
   mirrored?: true;
   differs?: true;
+  threads?: { label: string; internal: boolean; modelled: boolean; count: number }[];
 }
 // A hole feature and the holes of it that the model has.
 export interface HoleCount {
@@ -78,7 +84,9 @@ export interface PartsSum {
 // - `bought`: the bodies with the use `reference`: bought or given parts, with the mass of their
 //   data sheet.
 // - `hardware`: what goes into the labelled holes: screws, nuts, inserts. No masses.
-// - `unlabelled`: hole features without a label that made holes; only when there are some.
+// - `unlabelled`: hole features without a label that made holes, with the count of their holes
+//   whose bore carries no thread (a tapped hole has no label on purpose, D76); only when there are
+//   some.
 // - `auxiliary`: the bodies with the use `auxiliary`, which are no parts; only when there are some.
 // - `totals`: the sums; `hardware.count` is the number of labelled holes.
 export interface PartsList {
@@ -195,7 +203,10 @@ function touch(a: Cut, b: Cut): boolean {
     }
   return false;
 }
-export function holeCounts(doc: Document, bodies: Readonly<Record<Id, { solid: Solid; faces: readonly { id: number }[] }>>, faceNames: readonly FaceName[], surface: (body: Id, face: number) => Surface | undefined): Map<Id, number> {
+// `skip`: the cuts to leave out, by their feature and the key of their point and copy tags (the
+// threaded holes, which `unlabelled` does not list, D76).
+export const cutKey = (name: FaceName): string => JSON.stringify([name.feature, (name as { point?: Id }).point, name.copy ?? []]);
+export function holeCounts(doc: Document, bodies: Readonly<Record<Id, { solid: Solid; faces: readonly { id: number }[] }>>, faceNames: readonly FaceName[], surface: (body: Id, face: number) => Surface | undefined, skip?: ReadonlySet<string>): Map<Id, number> {
   // the hole features of the document and of the documents it inserts, under their prefixed IDs (D62)
   const holes = new Set(featuresWithInserted(doc).filter((f) => f.feature.type === 'hole').map((f) => f.id));
   // feature → cut (its point and its copy tags) → where it is
@@ -205,6 +216,7 @@ export function holeCounts(doc: Document, bodies: Readonly<Record<Id, { solid: S
     for (const face of body.faces) {
       const name = faceNames[face.id];
       if (!name || !holes.has(name.feature) || (name.role !== 'holeBore' && name.role !== 'holeHead' && name.role !== 'holeChamfer')) continue;
+      if (skip?.has(cutKey(name))) continue;
       const shape = surface(id, face.id);
       if (shape?.kind !== 'cylinder' && shape?.kind !== 'cone') continue;
       const length = len3(shape.axis);
@@ -294,6 +306,38 @@ export function holeCounts(doc: Document, bodies: Readonly<Record<Id, { solid: S
 
 // ---------------------------------------------------------------- the rows of bodies
 
+// The threads of a body for the key of a row (rule 4 below): each by where it is on the mesh and
+// what it is, not by what made the body or the thread, sorted. The face is taken as the body's own:
+// without the tags of the patterns that copy bodies (which only say which copy the body is; the
+// tags of a pattern of features inside the body stay) and without the prefix of the insertion the
+// body comes from (`ins/taps` is `taps`), so that copies and insertions of one part compare alike.
+// The thread feature is left out: one part threaded by a feature per copy is still one part.
+function threadsKeyOf(doc: Document): (body: Id, threads: readonly ThreadResult[]) => string {
+  const bodyPatterns = new Set(featuresWithInserted(doc).flatMap(({ id, feature }) => (feature.type === 'pattern' && feature.source.type === 'body' ? [id] : [])));
+  const insertions = new Set(doc.features.flatMap((feature) => (feature.type === 'insert' ? [feature.id] : [])));
+  return (body, threads) => {
+    const from = bodyOwner(sourceRoot(doc, body)).feature;
+    const prefix = insertions.has(from) ? `${from}/` : '';
+    const own = (id: Id): Id => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
+    const where = (face: FaceName): string => {
+      const copy = (face.copy ?? []).filter((tag) => !bodyPatterns.has(tag.pattern)).map((tag) => ({ ...tag, pattern: own(tag.pattern) }));
+      return faceKey({ ...face, feature: own(face.feature), copy: copy.length ? copy : undefined } as FaceName);
+    };
+    return JSON.stringify(threads.map((t) => JSON.stringify([where(t.face), t.internal, t.modelled, t.diameter, t.pitch, t.depth, t.flankAngle, t.clearance, t.starts, t.hand, t.from, t.to, t.label ?? null])).sort());
+  };
+}
+// `threads` of a row: the threads of one body by kind, in the order they first come.
+function threadsOf(threads: readonly ThreadResult[]): { threads?: PartRow['threads'] } {
+  const kinds: NonNullable<PartRow['threads']> = [];
+  for (const thread of threads) {
+    const label = threadLabel(thread);
+    const kind = kinds.find((k) => k.label === label && k.internal === thread.internal && k.modelled === thread.modelled);
+    if (kind) kind.count++;
+    else kinds.push({ label, internal: thread.internal, modelled: thread.modelled, count: 1 });
+  }
+  return kinds.length ? { threads: kinds } : {};
+}
+
 // What a body weighs by, for the key of a row: the mass the properties resolved, by its source and
 // its number; without one, whether a field is in error or nothing is stated. (A mass that is stated
 // beside a density in error is a mass.)
@@ -303,7 +347,14 @@ const weighsBy = (p: BodyPropertiesResult): string => (p.mass !== undefined ? (p
 // 1. their solids have the same origin (`shapeOrigin`: one mesh, moved) and the same hand; a body
 //    whose volume is not above zero (a copy float32 could not hold) is taken for no copy;
 // 2. their properties say the same: `use`, `material`, `color`, `density`, and what they weigh by;
-// 3. they have the same name (`partName`).
+// 3. they have the same name (`partName`);
+// 4. they have the same threads (D76): a cosmetic thread is not in the mesh, so a body with one
+//    and its copy without one are two rows. A thread is compared by what does not depend on where
+//    its body stands or what made it: its face as the body's own (`threadsKeyOf`), its profile,
+//    its hand where it lies, its span, its label and whether it is internal or modelled. A copy
+//    made by a pattern of the body carries the threads of its source and stays in its row, and so
+//    does a copy threaded by a feature of its own alike; a mirrored copy is another row by rule 1,
+//    and its hand is turned with it.
 // The rows are in the order of their first bodies in the model. Nothing is measured.
 function partsListOf(context: QueryContext): PartsList {
   const { document: doc, evaluation } = context.state;
@@ -316,6 +367,7 @@ function partsListOf(context: QueryContext): PartsList {
     if (number === undefined) meshes.set(solid, (number = meshes.size));
     return number;
   };
+  const threadsKey = threadsKeyOf(doc);
   const groups = new Map<string, Id[]>(); // in the order of their first bodies
   const auxiliary: Id[] = [];
   for (const id of Object.keys(context.bodies)) {
@@ -325,7 +377,7 @@ function partsListOf(context: QueryContext): PartsList {
       continue;
     }
     const origin = originOf(id);
-    const key = JSON.stringify([numberOf(origin.solid), origin.mirrored, result.use, result.material ?? null, result.color ?? null, result.density ?? null, weighsBy(result), partName(doc, id)]);
+    const key = JSON.stringify([numberOf(origin.solid), origin.mirrored, result.use, result.material ?? null, result.color ?? null, result.density ?? null, weighsBy(result), partName(doc, id), threadsKey(id, context.threadsAsModelled(id))]);
     const group = groups.get(key);
     if (group) group.push(id);
     else groups.set(key, [id]);
@@ -353,6 +405,7 @@ function partsListOf(context: QueryContext): PartsList {
       ...(source === undefined ? {} : { copyOf: root }),
       ...(same && source.mirrored !== origin.mirrored ? { mirrored: true as const } : {}),
       ...(source !== undefined && !same ? { differs: true as const } : {}),
+      ...threadsOf(context.threadsAsModelled(bodies[0])),
     };
   };
   const rowsOf = (use: 'part' | 'reference'): PartRow[] => [...groups.values()].filter((bodies) => properties[bodies[0]].use === use).map(row);
@@ -366,6 +419,10 @@ function partsListOf(context: QueryContext): PartsList {
   // the hardware: the holes the bodies that are parts have, by the label of their feature
   const parts = Object.fromEntries(Object.entries(context.bodies).filter(([id]) => properties[id].use !== 'auxiliary'));
   const counts = holeCounts(doc, parts, evaluation.faceNames, (body, face) => context.surface(body, evaluation.faceNames[face]));
+  // a hole whose bore carries a thread takes no piece of its own (a tapped hole, D76): the
+  // unlabelled holes are counted without the threaded ones
+  const threaded = new Set(Object.keys(parts).flatMap((body) => context.threadsAsModelled(body).filter((thread) => thread.face.role === 'holeBore').map((thread) => cutKey(thread.face))));
+  const plain = threaded.size ? holeCounts(doc, parts, evaluation.faceNames, (body, face) => context.surface(body, evaluation.faceNames[face]), threaded) : counts;
   const hardware: HardwareRow[] = [];
   const unlabelled: HoleCount[] = [];
   // an inserted hole feature (D62) stands at the place of its insertion, under its prefixed ID
@@ -375,7 +432,8 @@ function partsListOf(context: QueryContext): PartsList {
     const hole: HoleCount = { feature: id, count };
     const { label } = feature;
     if (label === undefined) {
-      unlabelled.push(hole);
+      const left = plain.get(id);
+      if (left !== undefined) unlabelled.push({ feature: id, count: left });
       continue;
     }
     const existing = hardware.find((candidate) => candidate.label === label);
@@ -407,8 +465,8 @@ export const partsList: QuerySpec<typeof PARTS_LIST_ARGS, PartsList> = {
     'Hardware is counted from the labels of the hole features: one piece per hole the model has, by where the holes are (a hole through several bodies is one hole, and so are holes that continue one another on one line; a copy of a body at another place has its holes too, also one further along the same line; a hole that missed or was cut away is not counted). ' +
     'So the label of a hole should name the piece that goes into it, with what the catalog does not know ("M3x10 countersunk screw"), and a hole that takes no piece of its own should have none. Every copy counts, also one laid out for printing. The answer is for the model as modelled, whatever the pose.',
   returns:
-    '`printed` and `bought` (rows: `name`, `count`, `bodies`, `material`, `color`, `volume` in mm3 of one, `density` in g/cm3, `mass` in g of one with `massFrom` (`mass` or `density`), or `noMass` (`notStated`, `inError`), `totalMass` in g, `copyOf` (the body the chain of sources starts at, when it is a body of the model and not in this row), `mirrored` (the mesh of that body, mirrored), `differs` (no longer the mesh of that body)), ' +
-    '`hardware` (rows: `label`, `count`, `holes`: the hole features with the label and the holes of each), `unlabelled` (hole features without a label, with their holes), `auxiliary` (bodies that are no parts), ' +
+    '`printed` and `bought` (rows: `name`, `count`, `bodies`, `material`, `color`, `volume` in mm3 of one, `density` in g/cm3, `mass` in g of one with `massFrom` (`mass` or `density`), or `noMass` (`notStated`, `inError`), `totalMass` in g, `copyOf` (the body the chain of sources starts at, when it is a body of the model and not in this row), `mirrored` (the mesh of that body, mirrored), `differs` (no longer the mesh of that body), `threads` (the threads of each body of the row by kind: `label`, `internal`, `modelled`, `count` per body; a body with a cosmetic thread and its copy without one are two rows)), ' +
+    '`hardware` (rows: `label`, `count`, `holes`: the hole features with the label and the holes of each), `unlabelled` (hole features without a label, with their holes; a hole whose bore carries a thread is not counted there), `auxiliary` (bodies that are no parts), ' +
     '`totals` (`printed` and `bought`: `count` of bodies, `mass` in g of those that have one, `withoutMass`: how many have none; `hardware.count`). Hardware has no mass.',
   args: PARTS_LIST_ARGS,
   significant: { mass: 6, totalMass: 6 },

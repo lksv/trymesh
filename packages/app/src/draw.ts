@@ -1,13 +1,13 @@
 // What the scene of the app is drawn with: its colours, and points of a plane as lines in the world.
 // The lines in the world that a picture uses too (`toWorld`, `pushPolyline`, `loopSegments`,
-// `keptSegments`) and the colour of an edge are shared with the picture of the server and live in
+// `keptSegments`, the helix of a thread) and the colours of an edge and of a thread are shared with the picture of the server and live in
 // `@trymesh/mcp/picture`; the app reads them here.
 import type { Vec2 } from '@trymesh/engine';
-import { EDGE_COLOR } from '@trymesh/mcp/picture';
+import { EDGE_COLOR, THREAD_COLOR } from '@trymesh/mcp/picture';
 
-export { keptSegments, loopSegments, pushPolyline, toWorld } from '@trymesh/mcp/picture';
+export { THREAD_POINTS, keptSegments, loopSegments, pushPolyline, threadLines, threadPieces, toWorld } from '@trymesh/mcp/picture';
 
-export const COLOR = { edge: EDGE_COLOR, select: 0xf97316, hover: 0x0ea5e9, sketch: 0x1d4ed8, determined: 0x1c2430, implied: 0x7c3aed, idle: 0x5b7aa8, construction: 0xb45309, external: 0xa21caf, rubber: 0x64748b, plane: 0x8b9bb4, region: 0x2563eb, clash: 0xdc2626, cut: 0x7a8794 };
+export const COLOR = { edge: EDGE_COLOR, select: 0xf97316, hover: 0x0ea5e9, sketch: 0x1d4ed8, determined: 0x1c2430, implied: 0x7c3aed, idle: 0x5b7aa8, construction: 0xb45309, external: 0xa21caf, rubber: 0x64748b, plane: 0x8b9bb4, region: 0x2563eb, clash: 0xdc2626, cut: 0x7a8794, thread: THREAD_COLOR };
 
 // The stretch of a line without ends through the origin of a plane, along `direction`, that lies
 // in the part of the plane a view shows: `corners`, the corners of the view on the plane in order

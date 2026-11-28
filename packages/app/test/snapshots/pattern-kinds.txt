@@ -917,6 +917,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Mirrored in face Extrude 1 – opposite cap (Extrude 1); body: Extrude 1."
     + p.hint.body
     +   "Mirror 1 / 1: 11718.478 mm³, 40 × 30 × 10 mm"
@@ -996,6 +1000,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Mirrored in face Extrude 1 – opposite cap (Extrude 1); body: Extrude 1."
     - p.hint.body
     -   "Mirror 1 / 1: 11718.478 mm³, 40 × 30 × 10 mm"
@@ -1079,6 +1087,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Count 2 with the original, along axis X, spacing 50 mm; body: Extrude 1."
     + p.hint.body
     +   "Mirror 1 / 1: 11718.478 mm³, 40 × 30 × 10 mm"
@@ -1239,6 +1251,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Count 2 with the original, along axis X, spacing 50 mm; body: Extrude 1."
     - p.hint.body
     -   "Mirror 1 / 1: 11718.478 mm³, 40 × 30 × 10 mm"
@@ -1632,6 +1648,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Count 2 × 3 with the original, along axis X, spacing 50 mm, and along axis Y, length 70 mm; body: Extrude 1."
     + p.hint.body
     +   "Mirror 1 / 1: 11718.478 mm³, 40 × 30 × 10 mm"
@@ -1711,6 +1731,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Count 2 × 3 with the original, along axis X, spacing 50 mm, and along axis Y, length 70 mm; body: Extrude 1."
     - p.hint.body
     -   "Mirror 1 / 1: 11718.478 mm³, 40 × 30 × 10 mm"

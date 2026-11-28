@@ -20,7 +20,7 @@ function extrudeFeature(o: Dict, what: string, context: ValidationContext): Extr
   const operation = oneOf(o.operation, ['new', 'add', 'cut'] as const, `${what}.operation`);
   const extent = extentOf(context, o.extent, `${what}.extent`, { throughAll: operation === 'cut', upTo: true, noTaper: profile.type === 'generated' ? 'a generated profile has no curves to move, so it cannot taper' : undefined });
   const feature: ExtrudeFeature = {
-    ...base(o, what),
+    ...base(o, what, context.fields),
     type: 'extrude',
     profile,
     extent,

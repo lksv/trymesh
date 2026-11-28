@@ -305,3 +305,59 @@ describe('chamfers and fillets of edges and inserted documents', () => {
   });
 });
 
+
+// D83: a part with a variant inserted. The condition of a feature inside is evaluated with the values
+// of the insertion; nothing is written back into the stored document; the warning
+// unconditionalDependent of a feature inside is not carried up.
+describe('an inserted part with a variant (D83)', () => {
+  // the ring, and a pin beside it while `pin` is not 0; a sketch on the top of the pin without a
+  // condition (warned in the part)
+  function pinnedPart(): Document {
+    const shop = newEngine();
+    exec(
+      shop,
+      { type: 'setParameter', name: 'pin', expr: '1' },
+      ...cylinder('ring', 0, 0, 11, 0, 7),
+      ...cylinder('pin', 30, 0, 3, 0, 10),
+      { type: 'setSuppressed', id: 'pin', suppressed: 'pin == 0' },
+      { type: 'addFeature', feature: emptySketch('onPin', 'onPin', { kind: 'face', body: 'pin', face: { feature: 'pin', role: 'endCap' } }) },
+    );
+    expect(shop.getState().evaluation.features.onPin.warnings.map((w) => w.code)).toEqual(['unconditionalDependent']);
+    return parsed(shop);
+  }
+  const host = (): Engine => {
+    const engine = newEngine();
+    exec(engine, { type: 'addDocument', id: 'pinned', document: pinnedPart() });
+    return engine;
+  };
+
+  it('the warning of a feature inside is not carried up', () => {
+    const state = preview(host(), insertion('a', 'pinned'));
+    expect(state.evaluation.features.a.status).toBe('ok');
+    expect(state.evaluation.features.a.warnings).toEqual([]);
+    expect(state.evaluation.features.a.bodies).toEqual(['a/ring', 'a/pin']);
+  });
+
+  it('the switch set by the insertion: without bodies it brings what is there, with the switched body listed it is brokenReference', () => {
+    const engine = host();
+    const without = preview(engine, insertion('a', 'pinned', { parameters: { pin: 0 } }));
+    expect(without.evaluation.features.a.bodies).toEqual(['a/ring']);
+    // the sketch on the pin, left without the condition in the part, is in error there and carried up
+    expect(without.evaluation.features.a.warnings).toMatchObject([{ code: 'insertedIssues', refs: [{ feature: 'a/onPin', code: 'brokenReference' }] }]);
+    const listed = preview(engine, insertion('a', 'pinned', { parameters: { pin: 0 }, bodies: ['ring', 'pin'] }));
+    expect(listed.evaluation.features.a.error).toMatchObject({ code: 'brokenReference', refs: [{ body: 'pin' }] });
+    expect(listed.evaluation.features.a.error?.message).toMatch(/the inserted document has no body "pin" with these parameters/);
+  });
+
+  it('the stored document keeps its boolean while the status inside follows the insertion', async () => {
+    const engine = host();
+    exec(engine, insertion('a', 'pinned', { parameters: { pin: 0 } }));
+    const doc = engine.getState().document;
+    const stored = doc.documents.pinned.document.features.find((f) => f.id === 'pin');
+    expect(stored).toMatchObject({ suppressed: false, expressions: { suppressed: 'pin == 0' } });
+    const evaluator = new Evaluator({ solver: await createPlanegcsSolver(), kernel: await createManifoldKernel() });
+    const inside = evaluator.evaluate(doc).state.insertions.a.recompute.state.features;
+    expect(inside.pin.status).toBe('suppressed');
+    expect(inside.onPin.error?.code).toBe('brokenReference');
+  });
+});

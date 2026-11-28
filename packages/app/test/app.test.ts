@@ -1539,6 +1539,22 @@ describe('the app, driven as a user drives it', () => {
     h.press('toolbar', 'Sketch');
     h.press('panel', 'Cancel');
     h.record('waiting for a plane cancelled');
+    // ----- a condition of the suppression (D83)
+    h.row('Sketch 2').click();
+    h.type(h.field('Suppressed when'), 'width', true);
+    h.record('a number as the condition is refused, with the hint n != 0');
+    h.type(h.field('Suppressed when'), 'width > 50', true);
+    h.record('the sketch of the block switched by a condition: it does not hold, the button is disabled; the block, without one, is warned');
+    h.row('Extrude 3').click();
+    h.record('the block selected: the warning names the sketch and both cures');
+    h.type(shown(h, 'expr', '40'), '60', true);
+    h.record('the parameter makes the condition hold: the sketch is suppressed, the block broken');
+    h.row('Sketch 2').click();
+    h.type(h.field('Suppressed when'), '', true);
+    h.record('the condition emptied: the sketch stays suppressed, by hand now, and the button is enabled');
+    h.press('panel', 'Unsuppress');
+    h.type(shown(h, 'expr', '60'), '40', true);
+    h.record('unsuppressed and the parameter back: the block is clean');
     h.press('toolbar', 'New');
     h.record('a new document');
     await matches(h, 'model');

@@ -469,6 +469,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Chamfer of 1 edge of Plate, distance 2 mm."
     + p.hint: "Setback 2 mm."
     - h2: "Model"
@@ -566,6 +570,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Chamfer of 1 edge of Plate, distance 2 mm."
     - p.hint: "Setback 2 mm."
     - h2: "Parameters (0)"

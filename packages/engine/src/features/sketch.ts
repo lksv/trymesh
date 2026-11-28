@@ -13,7 +13,7 @@ import { MAX_SPLINE_POINTS, MIN_SPLINE_POINTS } from '../spline';
 import { AXES_GEOMETRY, CURVE_KINDS, CURVE_POINTS, constraintOperands, constraintPath, curvePoints, emptySketch, isDriving } from '../sketch-content';
 import type { Constraint, Curve, FeatureResult, Id, Issue, ResultCurve, SketchFeature, SolveInput, SolveResult, StoredValue } from '../types';
 import { ORIGIN, has, isOriginAxis, unreachable } from '../util';
-import { type Dict, type Fields, type ValidationContext, boolean, fail, finite, newId, object, oneOf, plain, planeRef, planeRefs, string } from '../validation';
+import { type Dict, type Fields, SUPPRESSED, type ValidationContext, boolean, fail, finite, newId, object, oneOf, plain, planeRef, planeRefs, string } from '../validation';
 import type { FeatureModule } from './module';
 
 // The texts of the refusals of a spline (D70); `what` is the path of the curve.
@@ -132,7 +132,7 @@ export function constraint(sketch: SketchFeature, v: unknown, what: string, fiel
 function sketchFeature(o: Dict, what: string, context: ValidationContext): SketchFeature {
   const { fields } = context;
   const sketch = emptySketch(newId(o.id, `${what}.id`), string(o.name, `${what}.name`), planeRef(context, o.plane, `${what}.plane`));
-  sketch.suppressed = boolean(o.suppressed, `${what}.suppressed`);
+  sketch.suppressed = fields.flag(o.suppressed, SUPPRESSED, `${what}.suppressed`);
   const seen = new Set<Id>();
   const entries = (v: unknown, name: string): [Id, unknown][] =>
     Object.entries(object(v, `${what}.${name}`)).map(([key, value]) => {

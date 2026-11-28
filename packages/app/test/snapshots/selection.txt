@@ -789,6 +789,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + button disabled title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
     + h2: "Parameters (0)"
     + div.constraint
@@ -1024,6 +1028,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - button title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
     - h2: "Selection"
     - p: "Face: Extrude 3 – opposite cap"

@@ -39,7 +39,7 @@ interface Document {
 
 type Feature = PlaneFeature | SketchFeature | ExtrudeFeature | PatternFeature | HoleFeature | MeshFeature | CombineFeature | SplitFeature | RevolveFeature | InsertFeature;   // a hole: hole.md (D46); a mesh: Stored meshes (D55); combine and split: combine.md (D56); a revolve: revolve.md (D58); an inserted document: insert.md (D62)
 
-interface FeatureBase { id: Id; name: string; suppressed: boolean; expressions?: Record<FieldPath, Expr> }   // expressions: see Parameters and expressions
+interface FeatureBase { id: Id; name: string; suppressed: boolean; expressions?: Record<FieldPath, Expr> }   // expressions and the condition of `suppressed` (D83): see Parameters and expressions
 
 interface PlaneFeature extends FeatureBase {
   type: 'plane';
@@ -166,11 +166,14 @@ interface Check { name: string; expr: Expr }       // name is free text; expr is
 
 interface FeatureBase {
   // ...
-  expressions?: Record<FieldPath, Expr>;   // expressions of numeric fields, sorted by address
+  suppressed: boolean;                     // with a condition: its last valid value (D83)
+  expressions?: Record<FieldPath, Expr>;   // expressions of numeric fields and the condition `suppressed`, sorted by address
 }
 ```
 
 **Where an expression lives.** A numeric field always holds a number. The expression is in the `expressions` map of the feature, keyed by the field address; the number next to it is the last valid value. Commands use a different shape: the expression is written straight into the field as a string (type `Input<T>`; a reference, an object with `kind`, is taken as it is, since it has no numeric field, D60). `featureInput(feature)` converts the stored form to that input form, and `addFeature(featureInput(f))` gives `f` back. A form that sends a whole feature when editing must start from the input form, because a number sent to a field removes its expression.
+
+**The one flag with a condition (D83).** `suppressed` of a feature takes a condition, an expression of the kind `check` (`"lip == 0"`), so a parameter switches a variant of the part. The field stays a boolean, the last valid value of the condition, and the condition is the entry `suppressed` of `expressions`, the one key there that is no numeric field (the constant `SUPPRESSED` of `validation.ts`). `Input<T>` has a branch `T extends FeatureBase`, before its branch for an object, that maps the key `suppressed` to `boolean | Expr`; only a feature has the key, so an entry of a sketch, a constraint and a joint are not touched, and `featureInput` puts the condition into the field like an expression of a number. It is read by a second reader, `Fields.flag(value, path, what)`, with the modes of `Fields.number`: `load` takes a boolean and checks the entry for syntax and kind (a string in the field is refused: "a condition belongs in expressions"); `add` evaluates a condition in the field or the entry beside a boolean, and one that cannot be evaluated is an invalid command with `error.expression.path: "suppressed"`; `update` checks the entry for syntax and keeps the boolean. A number in the place of the condition is refused with the hint of `if` ("for a parameter n as a switch write n != 0"). The flag is not in `Fields.found`, so `fieldsOf`, `setField`, the specs of the recompute and the catalog of numeric fields do not list it; `Fields.expressions()` returns the condition with the numeric entries and counts it as read, so a change of another field keeps it. `base(o, what, fields)` reads `suppressed` through the reader for every type, and the sketch calls the same reader. The command is `setSuppressed` ([api.md](api.md)); `setField` with the path `suppressed` is refused, and `updateFeature` does not reach the field. `withConstraints`, which rebuilds the expressions of a sketch by the prefixes `constraints/` and `external/` after every command that touches its constraints, keeps the address `suppressed`. `renameParameter` rewrites the condition with every other entry. No schema step was needed: a build without D83 refuses such a document on load ("\"suppressed\" is not a numeric field of this feature").
 
 **Expression language** (`expression.ts`, own parser, no library).
 
@@ -218,6 +221,7 @@ An expression set by a command must evaluate against the parameter table at that
 - The environment is an argument of the resolution. Names whose values come from the recompute (reference dimensions) can extend it later without touching the cache.
 - An error is an error of the feature (`invalidExpression`, details in `FeatureResult.fieldErrors`). A sketch is the exception: it is computed with the last valid values and reports `invalidExpression` as a warning, because a sketch in error has no plane and no solved geometry, could not be opened and fixed, and everything built on it would fail.
 - `FeatureResult.values` holds the values used in this recompute. A preview does not write to the document, so this is where a form reads the value of an expression being typed.
+- **The condition of the suppression (D83)** is evaluated first, with the check evaluator (`evaluateCheck`): `ok` is `true`, `failed` `false`, and an error goes to the errors under `suppressed`, first in `fieldErrors`. Its value is a member of its own, `Resolution.suppressed`, not one of `values` (they are numbers and are published), and is part of the key of the resolution, so a change of a parameter that leaves the condition alone recomputes nothing. The resolved feature carries it and is written back like a number; where nothing is written back (a preview, a state for a query, an inserted document) the stored boolean is stale and the status is right, because the step reads the resolved feature. The order in the step is in [recompute.md](recompute.md).
 
 **Write-back.** After `execute` and `load` the engine writes the substituted numbers into the document, for every feature type and regardless of whether a sketch solved, in the same undo step and through the same path as solved sketch variables. The cache entry is re-hung onto the new feature object. The number in the document is therefore always the last valid value, and a document saved with a broken expression loads again.
 

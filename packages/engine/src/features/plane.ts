@@ -15,7 +15,7 @@ const OFFSET: NumberSpec = { title: 'Offset', unit: 'mm' };
 export const TILT_ANGLE: NumberSpec = { title: 'Tilt angle', unit: 'rad', min: { value: -Math.PI }, max: { value: Math.PI } };
 
 function planeFeature(o: Dict, what: string, context: ValidationContext): PlaneFeature {
-  const feature: PlaneFeature = { ...base(o, what), type: 'plane', base: planeRef(context, o.base, `${what}.base`), offset: context.fields.number(o.offset, 'offset', OFFSET, `${what}.offset`) };
+  const feature: PlaneFeature = { ...base(o, what, context.fields), type: 'plane', base: planeRef(context, o.base, `${what}.base`), offset: context.fields.number(o.offset, 'offset', OFFSET, `${what}.offset`) };
   if (o.midplaneWith !== undefined) feature.midplaneWith = planeRef(context, o.midplaneWith, `${what}.midplaneWith`);
   if (o.tilt !== undefined) {
     const tilt = object(o.tilt, `${what}.tilt`);

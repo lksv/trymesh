@@ -29,6 +29,10 @@ export interface State {
   // in error and a suppressed one have no entry. What an entry `{ copiesOf }` of a list of bodies
   // stands for (`bodiesOf` of recompute/services.ts). An insertion brings no entry of its document.
   copies: Record<Id, Id[]>;
+  // The features so far with a condition in `expressions.suppressed` (D83), whatever it gives and
+  // whatever their status: what refers to one of them and has no condition of its own carries the
+  // warning `unconditionalDependent`. Set by the shared step of the evaluator, read by it only.
+  switched: Record<Id, true>;
   // The chord tolerance of the document (D58), for the analysis of a body: of two circles two
   // surfaces meet in, the points of an edge choose within a reach that grows with it. Set where the
   // evaluator builds the state before the first feature; a change of the setting recomputes all.

@@ -55,7 +55,7 @@ function insertFeature(o: Dict, what: string, context: ValidationContext): Inser
     const twice = bodies.find((id, i) => bodies?.indexOf(id) !== i);
     if (twice !== undefined) fail(`${what}.bodies: the body "${twice}" is listed twice`);
   }
-  return { ...base(o, what), type: 'insert', document, placement, ...(parameters && Object.keys(parameters).length ? { parameters } : {}), ...(bodies ? { bodies } : {}) };
+  return { ...base(o, what, context.fields), type: 'insert', document, placement, ...(parameters && Object.keys(parameters).length ? { parameters } : {}), ...(bodies ? { bodies } : {}) };
 }
 
 // The stored document with the values of an insertion put in place of the expressions of its

@@ -607,3 +607,38 @@ describe('setCurvePoint (D52)', () => {
     expect(solverSetup(sketchOf(next), {}).stamp).not.toBe(solverSetup(sketchOf(doc), {}).stamp);
   });
 });
+
+// D83: the condition of the suppression of a sketch is an entry of its `expressions` that no sketch
+// command may drop: withConstraints rebuilds them by known prefixes, and keeps it.
+describe('the condition of a sketch survives its commands (D83)', () => {
+  const edge = { a: { feature: 'E1', role: 'side', curve: 'l2' }, b: { feature: 'E1', role: 'endCap' } } as const;
+  const other = { a: { feature: 'E1', role: 'side', curve: 'l3' }, b: { feature: 'E1', role: 'endCap' } } as const;
+  const conditional = (): Document =>
+    run(
+      base(),
+      { type: 'setParameter', name: 'on', expr: '1' },
+      { type: 'addFeature', feature: emptySketch('S2', 'On the lid', { kind: 'face', body: 'E1', face: { feature: 'E1', role: 'endCap' } }) },
+      { type: 'addPoint', sketch: 'S2', id: 'q', x: 5, y: 5 },
+      { type: 'addPoint', sketch: 'S2', id: 'r', x: 9, y: 5 },
+      { type: 'addCurve', sketch: 'S2', id: 'l', curve: { type: 'line', a: 'q', b: 'r' } },
+      { type: 'addExternal', sketch: 'S2', id: 'x1', ref: { type: 'edge', body: 'E1', edge, kind: 'line' } },
+      { type: 'addConstraint', sketch: 'S2', id: 'k', constraint: { type: 'coincident', a: 'q', b: 'x1/a' } },
+      { type: 'setSuppressed', id: 'S2', suppressed: 'on == 0' },
+    );
+  const condition = (doc: Document) => sketchOf(doc, 'S2').expressions?.suppressed;
+  const commands: [string, Command][] = [
+    ['addConstraint', { type: 'addConstraint', sketch: 'S2', id: 'd', constraint: { type: 'distance', a: 'q', b: 'r', value: 'on * 4', driving: true } }],
+    ['removeConstraint', { type: 'removeConstraint', sketch: 'S2', id: 'k' }],
+    ['removeEntity', { type: 'removeEntity', sketch: 'S2', id: 'q' }],
+    ['addExternal', { type: 'addExternal', sketch: 'S2', id: 'x2', ref: { type: 'edge', body: 'E1', edge: other, kind: 'line' } }],
+    ['updateExternal', { type: 'updateExternal', sketch: 'S2', id: 'x1', ref: { type: 'edge', body: 'E1', edge: other, kind: 'line' } }],
+    ['removeExternal', { type: 'removeExternal', sketch: 'S2', id: 'x1' }],
+    ['setSketchPlane', { type: 'setSketchPlane', sketch: 'S2', plane: XY }],
+  ];
+  for (const [name, command] of commands) it(name, () => expect(condition(run(conditional(), command))).toBe('on == 0'));
+  it('setConstraintValue', () => {
+    const doc = run(conditional(), commands[0][1]);
+    expect(condition(run(doc, { type: 'setConstraintValue', sketch: 'S2', id: 'd', value: 6 }))).toBe('on == 0');
+    expect(condition(run(doc, { type: 'setConstraintValue', sketch: 'S2', id: 'd', driving: false }))).toBe('on == 0');
+  });
+});

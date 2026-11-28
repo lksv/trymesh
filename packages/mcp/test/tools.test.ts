@@ -1639,3 +1639,57 @@ describe('a partly invalid sketch (D79)', () => {
     );
   });
 });
+
+// D83: a feature switched by a parameter through a condition in `suppressed`.
+describe('a condition of the suppression (D83)', () => {
+  // the rectangle 40 × 30 extruded, and a sketch on its top
+  function switched(engine: Engine = newEngine()): Engine {
+    rectangle(engine, true);
+    execute(engine, {
+      type: 'batch',
+      commands: [
+        { type: 'setParameter', name: 'lip', expr: '1' },
+        { type: 'addFeature', feature: { id: 'e', type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['ab', 'bc', 'cd', 'da'] }] }, extent: { type: 'distance', start: 0, distance: 10 }, operation: 'new' } },
+        { type: 'addFeature', feature: { id: 'top', type: 'sketch', plane: { kind: 'face', body: 'e', face: { feature: 'e', role: 'endCap' } } } },
+      ],
+    });
+    return engine;
+  }
+
+  it('execute of setSuppressed with a condition; get_model shows it under expressions.suppressed', () => {
+    const engine = switched();
+    const answer = execute(engine, { type: 'setSuppressed', id: 'e', suppressed: 'lip == 0' });
+    expect(answer.problems).toEqual([{ id: 'top', name: 'top', status: 'warning', warnings: [{ code: 'unconditionalDependent', message: expect.stringMatching(/\("e" at plane\)$/), refs: ['e'] }] }]);
+    expect(ok(engine, 'get_model').features.find((f: { id: string }) => f.id === 'e')).toMatchObject({ status: 'ok', expressions: { suppressed: 'lip == 0' } });
+    // the member given its condition: the warning is gone in the next answer
+    expect(execute(engine, { type: 'setSuppressed', id: 'top', suppressed: 'lip == 0' }).problems).toEqual([]);
+    expect(execute(engine, { type: 'setParameter', name: 'lip', expr: '0' }).problems).toEqual([]);
+    const model = ok(engine, 'get_model');
+    expect(model.features.find((f: { id: string }) => f.id === 'e')).toMatchObject({ status: 'suppressed', expressions: { suppressed: 'lip == 0' } });
+    expect(model.bodies).toEqual([]);
+    // a number as the condition: an error of the call with the hint
+    expect(callTool(engine, 'execute', { command: { type: 'setSuppressed', id: 'e', suppressed: 'lip' } })).toEqual({ ok: false, error: expect.stringContaining('for a parameter n as a switch write n != 0') });
+  });
+
+  it('describe_api: the command, the conventions, the modelling entry, the section leads', () => {
+    const engine = newEngine();
+    const command: string = ok(engine, 'describe_api', { command: 'setSuppressed' });
+    expect(command).toContain("| { type: 'setSuppressed'; id: Id; suppressed: boolean | Expr }");
+    expect(command).toContain('// The suppression of a feature (D83). A boolean suppresses the feature or not by hand and removes');
+    expect(command).toContain('condition the feature has, sent again, changes nothing. setField and updateFeature do not set it.');
+    const conventions: string = ok(engine, 'describe_api', { section: 'conventions' });
+    expect(conventions).toContain('and so may `suppressed` (false; it also takes a condition, see Parameters)');
+    expect(conventions).toContain('A feature is switched by a parameter with a condition in `suppressed`: `{ type: "setSuppressed", id, suppressed: "lip == 0" }`, or the field in addFeature.');
+    expect(conventions).toContain('A boolean sent to `suppressed` removes the condition: to switch such a feature on or off, change the parameter.');
+    const modelling: string = ok(engine, 'describe_api', { section: 'modelling' });
+    // the lead of the section, in the index
+    expect(ok(engine, 'describe_api')).toContain('combine, mirrors and projections in a sketch, variants by a switch.');
+    expect(modelling).toContain('Variants of one part (with a lip and without, magnets or not)');
+    expect(modelling).toContain('The condition is the switch of the group, never a constant.');
+    expect(modelling).toContain('compare `bodies` of get_model in each variant, their count and their volumes');
+    expect(modelling).toContain('If it must exist in every variant (a sketch whose regions the base body is made of), do not: take the reference out instead');
+    expect(ok(engine, 'describe_api', { section: 'numeric-fields' })).toContain('One key of `expressions` is no numeric field: `suppressed`, the condition of the suppression, which the command setSuppressed sets and setField does not take.');
+    // the warning with its comment in the types
+    expect(ok(engine, 'describe_api', { type: 'WarningCode' })).toContain("| 'unconditionalDependent'");
+  });
+});

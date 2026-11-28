@@ -17,7 +17,7 @@ export const chamfer: FeatureModule<ChamferFeature> = {
   },
   validate: (o, what, context) => {
     const { body, edges, size } = blendFields(o, what, context, 'distance', CHAMFER_DISTANCE);
-    return { ...base(o, what), type: 'chamfer', body, edges, distance: size };
+    return { ...base(o, what, context.fields), type: 'chamfer', body, edges, distance: size };
   },
   refs: blendRefs,
   createsBody: () => false,

@@ -360,6 +360,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "New body, distance 10 mm, regions: 1."
     + p.hint.body
     +   "Extrude 1: 12000 mm³, 40 × 30 × 10 mm"
@@ -575,6 +579,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "New body, distance 10 mm, regions: 1."
     - p.hint.body
     -   "Deska: 12000 mm³, 40 × 30 × 10 mm"
@@ -653,6 +661,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + button title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
     - h2: "Model"
     - p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
@@ -732,6 +744,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - button title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
   status: Deleted: Sketch 2. Dependent features stay and report an error.
   view: 1 scene(s) set
@@ -1609,6 +1625,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "New body, distance h + 3 = 13 mm, regions: 1."
     + p.hint.body
     +   "Extrude 3: 5850 mm³, 30 × 15 × 13 mm"
@@ -1744,6 +1764,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "New body, distance h + 3 = 13 mm, regions: 1."
     - p.hint.body
     -   "Extrude 3: 5850 mm³, 30 × 15 × 13 mm"
@@ -1833,7 +1857,7 @@
   engine: execute({"type":"setParameter","name":"width","expr":"nope + 1"}) -> ok
   document: {"parameters":[{"name":"width","expr":"nope + 1"},{"name":"h","expr":"width / 4"}],"checks":[{"name":"fits","expr":"h < 20"}],"settings":{"chordTolerance":0.01},"schemaVersion":10}
   timeline:
-    + div.row.error title="The expression of a numeric field cannot be evaluated or gives a value outside the range of the field."
+    + div.row.error title="The expression of a field cannot be evaluated or gives a value outside the range of the field."
     +   span.dot: "✖"
     - div.row.ok
     -   span.dot: "●"
@@ -1937,7 +1961,7 @@
   timeline:
     + div.row.ok
     +   span.dot: "●"
-    - div.row.error title="The expression of a numeric field cannot be evaluated or gives a value outside the range of the field."
+    - div.row.error title="The expression of a field cannot be evaluated or gives a value outside the range of the field."
     -   span.dot: "✖"
   panel:
     + div.constraint
@@ -3964,7 +3988,288 @@
   status: Select a plane or a planar face.
   view: 2 scene(s) set
 
-=== 90. a new document
+=== 90. a number as the condition is refused, with the hint n != 0
+  engine: execute({"type":"setSuppressed","id":"s2","suppressed":"width"}) -> invalidCommand: setSuppressed.suppressed: condition "width": a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0
+  timeline:
+    + div.row.ok.selected
+    - div.row.ok
+  panel:
+    + h2: "Sketch"
+    + label
+    +   "Feature name"
+    +   input value="Sketch 2"
+    + div.buttons
+    +   button.primary: "Edit feature"
+    +   button: "Suppress"
+    +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
+    + button disabled title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
+    - h2: "Model"
+    - p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
+  status: setSuppressed.suppressed: condition "width": a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0  [error]
+  view: 2 scene(s) set
+  scene:
+    + line #f97316 width 2.5: 24 numbers, sum 2070
+    - line #5b7aa8 width 1.5: 24 numbers, sum 2070
+
+=== 91. the sketch of the block switched by a condition: it does not hold, the button is disabled; the block, without one, is warned
+  engine: execute({"type":"setSuppressed","id":"s2","suppressed":"width > 50"}) -> ok
+  feature s2:
+    + expression suppressed: "width > 50"
+  timeline:
+    + div.row.ok.selected title="Suppressed when width > 50"
+    - div.row.ok.selected
+    + div.row.warning title="The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition. ("s2" at profile/sketch) (Sketch 2)"
+    +   span.dot: "▲"
+    - div.row.ok
+    -   span.dot: "●"
+  panel:
+    +   button disabled title="Switched by its condition: change the parameter, or empty the condition to switch by hand": "Suppress"
+    -   button: "Suppress"
+    +   input.expr value="width > 50" placeholder="condition, e.g. lip == 0"
+    +   small.computed: "does not hold"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
+  status: 
+  view: 1 scene(s) set
+
+=== 92. the block selected: the warning names the sketch and both cures
+  timeline:
+    + div.row.ok title="Suppressed when width > 50"
+    - div.row.ok.selected title="Suppressed when width > 50"
+    + div.row.warning.selected title="The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition. ("s2" at profile/sketch) (Sketch 2)"
+    - div.row.warning title="The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition. ("s2" at profile/sketch) (Sketch 2)"
+  panel:
+    + h2: "Extrude"
+    - h2: "Sketch"
+    +   input value="Extrude 3"
+    + p.issue.warning: "The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition. ("s2" at profile/sketch) (Sketch 2)"
+    -   input value="Sketch 2"
+    +   button: "Suppress"
+    -   button disabled title="Switched by its condition: change the parameter, or empty the condition to switch by hand": "Suppress"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
+    + p.hint: "New body, distance h + 3 = 13 mm, regions: 1."
+    + p.hint.body
+    +   "Extrude 3: 5850 mm³, 30 × 15 × 13 mm"
+    +   button.link title="This body alone, whatever its use, as it is at the end of the timeline": "Export STL"
+    + h2: "Properties of Extrude 3"
+    + label
+    +   "Name"
+    +   input value="" placeholder="Extrude 3"
+    + label
+    +   "Use"
+    +   select value=""
+    +     option selected value="": "Default: Printed part"
+    +     option value="part": "Printed part"
+    +     option value="reference": "Reference part (not printed)"
+    +     option value="auxiliary": "Auxiliary (no mass, not printed)"
+    + label
+    +   "Material from the catalog"
+    +   select value=""
+    +     option selected value="": "—"
+    +     option value="PLA" title="Prusament PLA, Technical Data Sheet version 1.1 of 27-07-2022, ISO 1183": "PLA (1.24 g/cm³)"
+    +     option value="PETG" title="Prusament PETG, Technical Data Sheet version 1.1 of 16-02-2022, ISO 1183": "PETG (1.27 g/cm³)"
+    +     option value="ABS" title="Bambu ABS (Prusament makes no ABS), Technical Data Sheet V3.0, ISO 1183": "ABS (1.05 g/cm³)"
+    +     option value="ASA" title="Prusament ASA, Technical Data Sheet version 1.1 of 20-05-2024, ISO 1183": "ASA (1.07 g/cm³)"
+    +     option value="TPU" title="Prusament TPU 95A, Technical Data Sheet version 1.0 of 29-05-2025, ISO 1183; the PrusaSlicer profile says 1.23": "TPU (1.25 g/cm³)"
+    +     option value="PC" title="Prusament PC Blend, Technical Data Sheet version 1.1 of 16-02-2022, method of Prusa Polymers, not ISO 1183": "PC (1.22 g/cm³)"
+    + label
+    +   "Material"
+    +   input value=""
+    + label
+    +   "Density (g/cm3)"
+    +   span.field
+    +     input value=""
+    + label
+    +   "Mass (g)"
+    +   span.field
+    +     input value=""
+    + label
+    +   "Colour"
+    +   span.field
+    +     input type=color value="#aab7c6"
+    -   input.expr value="width > 50" placeholder="condition, e.g. lip == 0"
+    -   small.computed: "does not hold"
+    - button disabled title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
+  view: 1 scene(s) set
+  scene:
+    + line #5b7aa8 width 1.5: 24 numbers, sum 2070
+    - line #f97316 width 2.5: 24 numbers, sum 2070
+    + face e3 #9 #f97316 opacity 0.3
+    + face e3 #10 #f97316 opacity 0.3
+    + face e3 #11 #f97316 opacity 0.3
+    + face e3 #12 #f97316 opacity 0.3
+    + face e3 #13 #f97316 opacity 0.3
+    + face e3 #14 #f97316 opacity 0.3
+
+=== 93. the parameter makes the condition hold: the sketch is suppressed, the block broken
+  engine: execute({"type":"setParameter","name":"width","expr":"60"}) -> ok
+  feature s2:
+    + {"id":"s2","name":"Sketch 2","suppressed":true,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
+    - {"id":"s2","name":"Sketch 2","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
+  feature e3:
+    + {"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6","c7","c8","c9"]}]},"extent":{"type":"distance","start":0,"distance":18},"operation":"new","expressions":{"extent/distance":"h + 3"}}
+    - {"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6","c7","c8","c9"]}]},"extent":{"type":"distance","start":0,"distance":13},"operation":"new","expressions":{"extent/distance":"h + 3"}}
+  document: {"parameters":[{"name":"width","expr":"60"},{"name":"h","expr":"width / 4"}],"checks":[],"settings":{"chordTolerance":0.01},"schemaVersion":10}
+  timeline:
+    + div.row.suppressed title="Suppressed when width > 50"
+    +   span.dot: "○"
+    - div.row.ok title="Suppressed when width > 50"
+    -   span.dot: "●"
+    + div.row.error.selected title="The reference leads to a plane, face, sketch or body that does not exist at this point of the timeline. (Sketch 2)"
+    +   span.dot: "✖"
+    - div.row.warning.selected title="The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition. ("s2" at profile/sketch) (Sketch 2)"
+    -   span.dot: "▲"
+  panel:
+    + p.issue.error: "The reference leads to a plane, face, sketch or body that does not exist at this point of the timeline. (Sketch 2)"
+    - p.issue.warning: "The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition. ("s2" at profile/sketch) (Sketch 2)"
+    + p.hint: "New body, distance h + 3 = 18 mm, regions: 1."
+    - p.hint: "New body, distance h + 3 = 13 mm, regions: 1."
+    - p.hint.body
+    -   "Extrude 3: 5850 mm³, 30 × 15 × 13 mm"
+    -   button.link title="This body alone, whatever its use, as it is at the end of the timeline": "Export STL"
+    - h2: "Properties of Extrude 3"
+    - label
+    -   "Name"
+    -   input value="" placeholder="Extrude 3"
+    - label
+    -   "Use"
+    -   select value=""
+    -     option selected value="": "Default: Printed part"
+    -     option value="part": "Printed part"
+    -     option value="reference": "Reference part (not printed)"
+    -     option value="auxiliary": "Auxiliary (no mass, not printed)"
+    - label
+    -   "Material from the catalog"
+    -   select value=""
+    -     option selected value="": "—"
+    -     option value="PLA" title="Prusament PLA, Technical Data Sheet version 1.1 of 27-07-2022, ISO 1183": "PLA (1.24 g/cm³)"
+    -     option value="PETG" title="Prusament PETG, Technical Data Sheet version 1.1 of 16-02-2022, ISO 1183": "PETG (1.27 g/cm³)"
+    -     option value="ABS" title="Bambu ABS (Prusament makes no ABS), Technical Data Sheet V3.0, ISO 1183": "ABS (1.05 g/cm³)"
+    -     option value="ASA" title="Prusament ASA, Technical Data Sheet version 1.1 of 20-05-2024, ISO 1183": "ASA (1.07 g/cm³)"
+    -     option value="TPU" title="Prusament TPU 95A, Technical Data Sheet version 1.0 of 29-05-2025, ISO 1183; the PrusaSlicer profile says 1.23": "TPU (1.25 g/cm³)"
+    -     option value="PC" title="Prusament PC Blend, Technical Data Sheet version 1.1 of 16-02-2022, method of Prusa Polymers, not ISO 1183": "PC (1.22 g/cm³)"
+    - label
+    -   "Material"
+    -   input value=""
+    - label
+    -   "Density (g/cm3)"
+    -   span.field
+    -     input value=""
+    - label
+    -   "Mass (g)"
+    -   span.field
+    -     input value=""
+    - label
+    -   "Colour"
+    -   span.field
+    -     input type=color value="#aab7c6"
+    +   input.expr value="60" placeholder="expression, e.g. 2 * a"
+    +   small.computed: "= 60"
+    -   input.expr value="40" placeholder="expression, e.g. 2 * a"
+    -   small.computed: "= 40"
+    +   small.computed: "= 15"
+    -   small.computed: "= 10"
+  view: 1 scene(s) set
+  scene:
+    + bodies: e1, e2
+    + line #26303c width 1.5: 672 numbers, sum 92083.758
+    + line #8b9bb4 width 1: 24 numbers, sum 735.918
+    + line #8b9bb4 width 1: 24 numbers, sum 490.612
+    + line #8b9bb4 width 1: 24 numbers, sum 245.306
+    - bodies: e1, e2, e3
+    - line #26303c width 1.5: 744 numbers, sum 98825.758
+    - line #8b9bb4 width 1: 24 numbers, sum 738.446
+    - line #8b9bb4 width 1: 24 numbers, sum 492.298
+    - line #8b9bb4 width 1: 24 numbers, sum 246.149
+    + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
+    + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
+    + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
+    - line #5b7aa8 width 1.5: 24 numbers, sum 2070
+    - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.164
+    - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.164
+    - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.164
+    - face e3 #9 #f97316 opacity 0.3
+    - face e3 #10 #f97316 opacity 0.3
+    - face e3 #11 #f97316 opacity 0.3
+    - face e3 #12 #f97316 opacity 0.3
+    - face e3 #13 #f97316 opacity 0.3
+    - face e3 #14 #f97316 opacity 0.3
+
+=== 94. the condition emptied: the sketch stays suppressed, by hand now, and the button is enabled
+  engine: execute({"type":"setSuppressed","id":"s2","suppressed":true}) -> ok
+  feature s2:
+    - expression suppressed: "width > 50"
+  timeline:
+    + div.row.suppressed.selected
+    - div.row.suppressed title="Suppressed when width > 50"
+    + div.row.error title="The reference leads to a plane, face, sketch or body that does not exist at this point of the timeline. (Sketch 2)"
+    - div.row.error.selected title="The reference leads to a plane, face, sketch or body that does not exist at this point of the timeline. (Sketch 2)"
+  panel:
+    + h2: "Sketch"
+    - h2: "Extrude"
+    +   input value="Sketch 2"
+    -   input value="Extrude 3"
+    - p.issue.error: "The reference leads to a plane, face, sketch or body that does not exist at this point of the timeline. (Sketch 2)"
+    +   button: "Unsuppress"
+    -   button: "Suppress"
+    + button disabled title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
+    - p.hint: "New body, distance h + 3 = 18 mm, regions: 1."
+  view: 2 scene(s) set
+
+=== 95. unsuppressed and the parameter back: the block is clean
+  engine: execute({"type":"setSuppressed","id":"s2","suppressed":false}) -> ok
+  engine: execute({"type":"setParameter","name":"width","expr":"40"}) -> ok
+  feature s2:
+    + {"id":"s2","name":"Sketch 2","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
+    - {"id":"s2","name":"Sketch 2","suppressed":true,"type":"sketch","plane":{"kind":"base","plane":"XY"}}
+  feature e3:
+    + {"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6","c7","c8","c9"]}]},"extent":{"type":"distance","start":0,"distance":13},"operation":"new","expressions":{"extent/distance":"h + 3"}}
+    - {"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6","c7","c8","c9"]}]},"extent":{"type":"distance","start":0,"distance":18},"operation":"new","expressions":{"extent/distance":"h + 3"}}
+  document: {"parameters":[{"name":"width","expr":"40"},{"name":"h","expr":"width / 4"}],"checks":[],"settings":{"chordTolerance":0.01},"schemaVersion":10}
+  timeline:
+    + div.row.ok.selected
+    +   span.dot: "●"
+    - div.row.suppressed.selected
+    -   span.dot: "○"
+    + div.row.ok
+    +   span.dot: "●"
+    - div.row.error title="The reference leads to a plane, face, sketch or body that does not exist at this point of the timeline. (Sketch 2)"
+    -   span.dot: "✖"
+  panel:
+    +   button: "Suppress"
+    -   button: "Unsuppress"
+    +   input.expr value="40" placeholder="expression, e.g. 2 * a"
+    +   small.computed: "= 40"
+    -   input.expr value="60" placeholder="expression, e.g. 2 * a"
+    -   small.computed: "= 60"
+    +   small.computed: "= 10"
+    -   small.computed: "= 15"
+  view: 2 scene(s) set
+  scene:
+    + bodies: e1, e2, e3
+    + line #26303c width 1.5: 744 numbers, sum 98825.758
+    + line #8b9bb4 width 1: 24 numbers, sum 738.446
+    + line #8b9bb4 width 1: 24 numbers, sum 492.298
+    + line #8b9bb4 width 1: 24 numbers, sum 246.149
+    - bodies: e1, e2
+    - line #26303c width 1.5: 672 numbers, sum 92083.758
+    - line #8b9bb4 width 1: 24 numbers, sum 735.918
+    - line #8b9bb4 width 1: 24 numbers, sum 490.612
+    - line #8b9bb4 width 1: 24 numbers, sum 245.306
+    + line #f97316 width 2.5: 24 numbers, sum 2070
+    + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.164
+    + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.164
+    + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.164
+    - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
+    - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
+    - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
+
+=== 96. a new document
   engine: load("{\"schemaVersion\":10,\"settings\":{\"chordTolerance\":0.01},\"parameters\":[],\"checks\":[],\"features\":[],\"bodyProperties\":{},\"mechanism\":{\"links\":{},\"joints\":{}},\"meshes\":{},\"documents\":{}}") -> ok
   features: (none)
   document: {"parameters":[],"checks":[],"settings":{"chordTolerance":0.01},"schemaVersion":10}
@@ -4007,7 +4312,7 @@
     -   button.icon title="Move earlier": "↑"
     -   button.icon title="Move later": "↓"
     -   button.icon title="Roll the model back to here: further features are inserted after this one": "⇤"
-    - div.row.ok
+    - div.row.ok.selected
     -   span.dot: "●"
     -   span.name: "Sketch 2"
     -   button.icon title="Hide or show": "👁"
@@ -4022,6 +4327,21 @@
     -   button.icon disabled title="Move later": "↓"
     -   button.icon title="Roll the model back to here: further features are inserted after this one": "⇤"
   panel:
+    + h2: "Model"
+    + p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
+    - h2: "Sketch"
+    - label
+    -   "Feature name"
+    -   input value="Sketch 2"
+    - div.buttons
+    -   button.primary: "Edit feature"
+    -   button: "Suppress"
+    -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
+    - button disabled title="First select a plane or a planar face in the view": "Move the sketch to the selected plane"
     + h2: "Parameters (0)"
     - h2: "Parameters (2)"
     -   input.pname value="width" title="Parameter name; renaming also rewrites the expressions that use it"
@@ -4056,7 +4376,7 @@
     - line #8b9bb4 width 1: 24 numbers, sum 492.298
     - line #8b9bb4 width 1: 24 numbers, sum 246.149
     - line #5b7aa8 width 1.5: 600 numbers, sum 82201.018
-    - line #5b7aa8 width 1.5: 24 numbers, sum 2070
+    - line #f97316 width 2.5: 24 numbers, sum 2070
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.164
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.164
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.164

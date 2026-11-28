@@ -13,7 +13,7 @@ import type { FeatureModule } from './module';
 function splitFeature(o: Dict, what: string, context: ValidationContext): SplitFeature {
   const body = string(o.body, `${what}.body`);
   context.requireRef({ id: body, kind: 'body' }, `${what}.body`);
-  return { ...base(o, what), type: 'split', body, plane: planeRef(context, o.plane, `${what}.plane`), side: oneOf(o.side, ['forward', 'backward'] as const, `${what}.side`) };
+  return { ...base(o, what, context.fields), type: 'split', body, plane: planeRef(context, o.plane, `${what}.plane`), side: oneOf(o.side, ['forward', 'backward'] as const, `${what}.side`) };
 }
 
 const NOT_CUT = 'the plane does not cut the body: one part would be nothing';

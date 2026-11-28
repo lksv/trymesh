@@ -86,6 +86,7 @@ The type of a dimension by the selection:
 
 What the app (`packages/app`) does differently from the tables above, or beyond them:
 
+- **A sketch whose condition of the suppression is in error (D83)** is in error itself (`invalidExpression` with `fieldErrors.suppressed`): unlike a numeric field in error it is not computed with its last values, so it has no evaluated state and cannot be opened or drawn until the condition is fixed. The condition is fixed in the field *Suppressed when* of the model panel ([model.md](model.md)), which shows whatever the state of the feature, or by fixing the parameter it uses.
 - **Snapping and inferred constraints**: snapping to a point and to a curve is done; of the inferred constraints only horizontal and vertical at the free end of a line. A spline (D70) adds the extension of a line for its second control point (*Splines* below); a drawing tool does not snap to a spline or a copy.
 - **A dimension between two points** is always `distance`; the horizontal and the vertical one have buttons of their own and are not told apart by where the mouse places them.
 - **Constraints are shown in a list** in the panel of the sketch (with the value, the driving/reference switch and the conflicting ones highlighted); the view has only the labels of dimensions.

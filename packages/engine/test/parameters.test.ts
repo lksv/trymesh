@@ -1,6 +1,8 @@
 // Parameters, checks and expressions in numeric fields at the document level (no recompute).
 import { describe, expect, it } from 'vitest';
-import type { Command, Constraint, Document, ExtrudeFeature, Feature, Input, PlaneRef, SketchFeature } from '../src/types';
+import type { Command, Constraint, Document, ExternalRef, ExtrudeFeature, Feature, Input, Joint, PlaneRef, SketchFeature } from '../src/types';
+import { evaluateParameters } from '../src/expression';
+import { Fields } from '../src/validation';
 import { CommandError, FEATURE_TYPE_INFO, applyCommand, atPath, emptyDocument, emptySketch, featureInput, fieldsOf, validateDocument } from '../src/document';
 import { CONSTRAINTS } from '../src/catalog';
 
@@ -415,3 +417,152 @@ describe('a fixed point and equal radius (D35, point 6)', () => {
   });
 });
 
+
+// D83: `suppressed` takes a condition, a check expression, stored in `expressions.suppressed`.
+describe('a condition of the suppression (D83)', () => {
+  const lip = (doc: Document, value: string) => run(doc, param('lip', value));
+  const withExtrusion = (): Document => run(lip(base(), '1'), { type: 'addFeature', feature: extrude('E1', { type: 'distance', start: 0, distance: 'h' }) });
+  const suppress = (id: string, suppressed: boolean | string): Command => ({ type: 'setSuppressed', id, suppressed });
+  // the text after the address of the field: one code path gives the same refusal
+  const reason = (error: CommandError): string => error.message.slice(error.message.indexOf(': ') + 2);
+
+  it('the reader of a flag in its three modes', () => {
+    const environment = () => evaluateParameters([{ name: 'lip', expr: '0' }]);
+    // load: a boolean; the condition in expressions is checked for syntax and kind
+    const load = new Fields('load', { suppressed: 'lip == 0' }, environment);
+    expect(load.flag(false, 'suppressed', 'f.suppressed')).toBe(false);
+    expect(load.expressions('f')).toEqual({ suppressed: 'lip == 0' });
+    expect(load.found).toEqual([]); // no numeric field
+    expect(() => new Fields('load', {}, environment).flag('lip == 0', 'suppressed', 'f.suppressed')).toThrow(/true or false is expected; a condition belongs in expressions/);
+    expect(() => new Fields('load', { suppressed: 'lip ==' }, environment).flag(false, 'suppressed', 'f.suppressed')).toThrow(/condition "lip ==": the expression is incomplete/);
+    expect(() => new Fields('load', { suppressed: 'lip' }, environment).flag(false, 'suppressed', 'f.suppressed')).toThrow(/a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0/);
+    // add: the condition gives the value, in the field or beside a boolean
+    const add = new Fields('add', { suppressed: ' lip == 0 ' }, environment);
+    expect(add.flag(false, 'suppressed', 'f.suppressed')).toBe(true);
+    expect(add.expressions('f')).toEqual({ suppressed: 'lip == 0' });
+    const inField = new Fields('add', {}, environment);
+    expect(inField.flag('lip != 0', 'suppressed', 'f.suppressed')).toBe(false);
+    expect(inField.expressions('f')).toEqual({ suppressed: 'lip != 0' });
+    expect(() => new Fields('add', { suppressed: 'lip == 0' }, environment).flag('lip == 1', 'suppressed', 'f.suppressed')).toThrow(/given both in the field and in expressions/);
+    expect(() => new Fields('add', {}, environment).flag(1, 'suppressed', 'f.suppressed')).toThrow(/true or false is expected, or a condition as a string/);
+    // update: checked for syntax only, the boolean kept, and the condition counts as read
+    const update = new Fields('update', { suppressed: 'gone == 1' }, environment);
+    expect(update.flag(true, 'suppressed', 'f.suppressed')).toBe(true);
+    expect(update.expressions('f')).toEqual({ suppressed: 'gone == 1' });
+  });
+
+  it('setSuppressed: a condition, the same condition again, a boolean that removes it', () => {
+    const doc = withExtrusion();
+    const set = run(doc, suppress('E1', ' lip == 0 '));
+    expect(feature(set, 'E1')).toMatchObject({ suppressed: false, expressions: { 'extent/distance': 'h', suppressed: 'lip == 0' } });
+    expect(Object.keys(feature(set, 'E1').expressions ?? {})).toEqual(['extent/distance', 'suppressed']);
+    expect(feature(run(set, param('lip', '0'), suppress('E1', 'lip != 1')), 'E1').suppressed).toBe(true);
+    // the condition it has, sent again, changes nothing and is not evaluated (also when it no longer can be)
+    expect(run(set, suppress('E1', 'lip == 0'))).toBe(set);
+    const broken = run(set, { type: 'removeParameter', name: 'lip' });
+    expect(run(broken, suppress('E1', ' lip == 0'))).toBe(broken);
+    // a boolean sets the field and removes the condition
+    const byHand = run(set, suppress('E1', true));
+    expect(feature(byHand, 'E1').suppressed).toBe(true);
+    expect(feature(byHand, 'E1').expressions).toEqual({ 'extent/distance': 'h' });
+    const plain = run(run(doc, suppress('S1', 'lip == 1')), suppress('S1', false));
+    expect(feature(plain, 'S1').expressions).toBeUndefined();
+    expect(feature(plain, 'S1').suppressed).toBe(false);
+  });
+
+  it('setSuppressed refuses a bad condition with the address suppressed, and a number, by the reader of addFeature', () => {
+    const doc = withExtrusion();
+    const unknown = rejected(doc, suppress('E1', 'tabs == 0'));
+    expect(unknown.expression).toEqual({ path: 'suppressed', error: { code: 'unknownName', message: 'unknown name "tabs"', position: 0 } });
+    expect(rejected(doc, suppress('E1', 'lip ==')).expression).toMatchObject({ path: 'suppressed', error: { code: 'syntax' } });
+    const number = rejected(doc, suppress('E1', 'lip'));
+    expect(number.message).toBe('setSuppressed.suppressed: condition "lip": a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0');
+    expect(number.expression).toMatchObject({ path: 'suppressed', error: { code: 'type' } });
+    expect(() => applyCommand(doc, suppress('E1', 1 as never))).toThrow(/setSuppressed\.suppressed: true or false is expected, or a condition as a string/);
+    // the same refusals from addFeature
+    const added = (suppressed: string): CommandError => rejected(doc, { type: 'addFeature', feature: { ...extrude('E2', { type: 'distance', start: 0, distance: 1 }), suppressed } });
+    expect(reason(added('lip'))).toBe(reason(number));
+    expect(added('lip').expression).toEqual(number.expression);
+    expect(reason(added('tabs == 0'))).toBe(reason(unknown));
+    expect(added('tabs == 0').message).toMatch(/^addFeature\.feature\.suppressed: condition "tabs == 0"/);
+  });
+
+  it('setSuppressed in a batch after the setParameter its condition uses', () => {
+    const doc = run(base(), { type: 'addFeature', feature: extrude('E1', { type: 'distance', start: 0, distance: 5 }) });
+    const after = run(doc, { type: 'batch', commands: [param('tabs', '0'), suppress('E1', 'tabs == 0')] });
+    expect(feature(after, 'E1')).toMatchObject({ suppressed: true, expressions: { suppressed: 'tabs == 0' } });
+    // the other order is refused: the name does not exist yet
+    expect(rejected(doc, { type: 'batch', commands: [suppress('E1', 'tabs == 0'), param('tabs', '0')] }).commandIndex).toBe(0);
+  });
+
+  it('addFeature takes the condition in the field or in expressions, also with suppressed left out; both is refused', () => {
+    const doc = lip(base(), '0');
+    const inField = run(doc, { type: 'addFeature', feature: { ...extrude('E1', { type: 'distance', start: 0, distance: 5 }), suppressed: 'lip == 0' } });
+    expect(feature(inField, 'E1')).toMatchObject({ suppressed: true, expressions: { suppressed: 'lip == 0' } });
+    const beside = run(doc, { type: 'addFeature', feature: { ...extrude('E1', { type: 'distance', start: 0, distance: 5 }), suppressed: true, expressions: { suppressed: 'lip != 0' } } as never });
+    expect(feature(beside, 'E1')).toMatchObject({ suppressed: false, expressions: { suppressed: 'lip != 0' } });
+    // `suppressed` left out: newFeature fills false, the entry is evaluated, the feature is stored suppressed
+    const { suppressed: _left, ...rest } = extrude('E1', { type: 'distance', start: 0, distance: 5 });
+    const leftOut = run(doc, { type: 'addFeature', feature: { ...rest, expressions: { suppressed: 'lip == 0' } } as never });
+    expect(feature(leftOut, 'E1')).toMatchObject({ suppressed: true, expressions: { suppressed: 'lip == 0' } });
+    const sketch = run(doc, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: XY, suppressed: 'lip == 0' } });
+    expect(feature(sketch, 'S2')).toMatchObject({ suppressed: true, expressions: { suppressed: 'lip == 0' } });
+    expect(() => applyCommand(doc, { type: 'addFeature', feature: { ...extrude('E1', { type: 'distance', start: 0, distance: 5 }), suppressed: 'lip == 0', expressions: { suppressed: 'lip == 0' } } as never })).toThrow(/the condition is given both in the field and in expressions/);
+  });
+
+  it('the input form gives the feature back; a load keeps the condition and refuses a bad one', () => {
+    const doc = run(withExtrusion(), suppress('E1', 'lip == 0'), suppress('S1', 'lip > 5'));
+    const e1 = feature(doc, 'E1');
+    expect(featureInput(e1)).toMatchObject({ suppressed: 'lip == 0', extent: { distance: 'h' } });
+    expect(feature(run(lip(base(), '1'), { type: 'removeFeature', id: 'S1' }, { type: 'addFeature', feature: featureInput(feature<SketchFeature>(doc, 'S1')) }), 'S1')).toEqual(feature(doc, 'S1'));
+    const again = run(doc, { type: 'removeFeature', id: 'E1' }, { type: 'addFeature', feature: featureInput(e1) });
+    expect(feature(again, 'E1')).toEqual(e1);
+    // load
+    const json = JSON.parse(JSON.stringify(doc));
+    expect(validateDocument(json)).toEqual(doc);
+    json.features[1].expressions.suppressed = 'lip >';
+    expect(() => validateDocument(json)).toThrow(/features\[1\]\.suppressed: condition "lip >"/);
+    json.features[1].expressions.suppressed = 'lip';
+    expect(() => validateDocument(json)).toThrow(/a comparison is expected/);
+    json.features[1].expressions.suppressed = 'lip == 0';
+    json.features[1].suppressed = 'lip == 0';
+    expect(() => validateDocument(json)).toThrow(/features\[1\]\.suppressed: true or false is expected; a condition belongs in expressions/);
+  });
+
+  it('renameParameter rewrites the condition, removeParameter is accepted; other fields change past a condition that no longer evaluates', () => {
+    let doc = run(withExtrusion(), suppress('E1', 'lip == 0 && h > 1'));
+    doc = run(doc, { type: 'renameParameter', name: 'lip', to: 'rim' });
+    expect(feature(doc, 'E1').expressions).toEqual({ 'extent/distance': 'h', suppressed: 'rim == 0 && h > 1' });
+    doc = run(doc, { type: 'removeParameter', name: 'rim' });
+    expect(feature(doc, 'E1').expressions?.suppressed).toBe('rim == 0 && h > 1');
+    // updateFeature and setField of another field keep the condition, checked for syntax only
+    const updated = run(doc, { type: 'updateFeature', id: 'E1', patch: { extent: { distance: 7 } } });
+    expect(feature<ExtrudeFeature>(updated, 'E1')).toMatchObject({ extent: { distance: 7 }, expressions: { suppressed: 'rim == 0 && h > 1' } });
+    expect(feature(updated, 'E1').expressions).toEqual({ suppressed: 'rim == 0 && h > 1' });
+    const set = run(doc, { type: 'setField', feature: 'E1', path: 'extent/start', value: 'h / 4' });
+    expect(feature(set, 'E1').expressions).toEqual({ 'extent/distance': 'h', 'extent/start': 'h / 4', suppressed: 'rim == 0 && h > 1' });
+    // the whole feature in the input form, as a form sends it, keeps it too
+    expect(feature(run(doc, { type: 'updateFeature', id: 'E1', patch: { operation: 'new' } }), 'E1').expressions?.suppressed).toBe('rim == 0 && h > 1');
+  });
+
+  it('setField and updateFeature do not set the suppression; fieldsOf does not list it', () => {
+    const doc = run(withExtrusion(), suppress('E1', 'lip == 0'));
+    expect(() => applyCommand(doc, { type: 'setField', feature: 'E1', path: 'suppressed', value: 'lip == 1' })).toThrow(/setField\.path: the suppression is set by the command setSuppressed/);
+    expect(() => applyCommand(doc, { type: 'updateFeature', id: 'E1', patch: { suppressed: true } as never })).toThrow(/has no such field/);
+    expect(fieldsOf(feature(doc, 'E1')).map((field) => field.path)).toEqual(['extent/start', 'extent/distance']);
+    expect(FEATURE_TYPE_INFO.extrude.fields.some((field) => field.path === 'suppressed')).toBe(false);
+  });
+
+  it('the type Input: a feature takes a condition in suppressed; an entry of a sketch, a constraint and a joint get no such key', () => {
+    const condition: Input<ExtrudeFeature>['suppressed'] = 'lip == 0';
+    const flag: Input<SketchFeature>['suppressed'] = true;
+    type HasKey<T, K extends PropertyKey> = K extends keyof T ? true : false;
+    const entry: HasKey<Input<ExternalRef>, 'suppressed'> = false;
+    const constraint: HasKey<Input<Constraint>, 'suppressed'> = false;
+    const joint: HasKey<Input<Joint>, 'suppressed'> = false;
+    // a numeric field of a feature still takes a number or an expression, not a boolean
+    // @ts-expect-error a boolean is no number
+    const distance: Extract<Input<ExtrudeFeature>['extent'], { type: 'distance' }>['distance'] = true;
+    expect([condition, flag, entry, constraint, joint, distance]).toEqual(['lip == 0', true, false, false, false, true]);
+  });
+});

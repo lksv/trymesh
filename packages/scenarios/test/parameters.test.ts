@@ -1,7 +1,8 @@
 // Parameters and expressions in the recompute: writing values back to the document, cache, undo, errors and preview (D35 point 1).
 import { describe, expect, it } from 'vitest';
-import type { Command, ExtrudeFeature, PlaneFeature, SketchFeature } from '@trymesh/engine';
-import { XY, addSketch, circle, newEngine, onFace, cap, run, status, volume } from './kit';
+import type { Command, Engine, EngineState, ExtrudeFeature, PlaneFeature, SketchFeature } from '@trymesh/engine';
+import { XY, addExtrude, addSketch, circle, faceNames, newEngine, onFace, cap, rectLoop, rectangle, run, side, status, volume } from './kit';
+import { box, combine, cylinder as column } from './combine-kit';
 
 const param = (name: string, expr: string): Command => ({ type: 'setParameter', name, expr });
 const extrudeBy = (id: string, sketch: string, curve: string, distance: number | string, start: number | string = 0): Command => ({
@@ -169,5 +170,163 @@ describe('parameters in the recompute', () => {
     // an error in the middle of a batch says which command it was and where the expression error is
     const failed = engine.execute({ type: 'batch', commands: [param('r', '5'), { type: 'addFeature', feature: { id: 'P', name: 'P', suppressed: false, type: 'plane', base: XY, offset: 'q' } }] });
     expect(failed).toMatchObject({ ok: false, error: { commandIndex: 1, expression: { path: 'offset', error: { code: 'unknownName' } } } });
+  });
+});
+
+// D83: a reduced model of the switches of a Gridfinity bin. Three switches: `lip`, `magnets`, and
+// the tab by the derived parameter `tabOn = if(gz >= 3 && tabs != 0, 1, 0)` (a switch of two terms
+// written once); the top of the lip by `if`. Every feature of a group gets the condition of its
+// switch; the variants are stepped through and compared by their bodies.
+describe('variants of one part by switches (D83)', () => {
+  const suppress = (id: string, suppressed: boolean | string): Command => ({ type: 'setSuppressed', id, suppressed });
+  const setField = (feature: string, path: string, value: string): Command => ({ type: 'setField', feature, path, value });
+  const linear = (id: string, features: string[]): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'features', features }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 2, span: { type: 'spacing', spacing: 24 } } } as never });
+  const GROUPS: Record<string, string[]> = {
+    'lip == 0': ['lipRing', 'lipRingHole', 'lipJoin', 'lipCut'],
+    'magnets == 0': ['magnetHole', 'holesGrid', 'magnet', 'magnetPocket'],
+    'tabOn == 0': ['tab'],
+  };
+  const conditions = (forgotten: string[] = []): Command[] =>
+    Object.entries(GROUPS).flatMap(([condition, ids]) => ids.filter((id) => !forgotten.includes(id)).map((id) => suppress(id, condition)));
+
+  // A bin 40 × 40, `binH = gz * 7` high; the lip a ring on its top joined to it, with a notch cut
+  // into the bin at a corner; two magnet holes in the floor by a pattern; a bought magnet in
+  // a pocket of its own with a clearance, and a screw in a pocket that is always there; a tab on the
+  // top of the lip, or of the bin without it.
+  function bin(): Engine {
+    const engine = newEngine();
+    run(
+      engine,
+      param('lip', '1'),
+      param('magnets', '1'),
+      param('gz', '3'),
+      param('tabs', '1'),
+      param('tabOn', 'if(gz >= 3 && tabs != 0, 1, 0)'),
+      param('binH', 'gz * 7'),
+      param('lipTop', 'binH + if(lip != 0, 3, 0)'),
+      ...box('bin', 0, 0, 40, 40, 0, 21),
+      setField('bin', 'extent/distance', 'binH'),
+      ...box('lipRing', 0, 0, 40, 40, 21, 24),
+      setField('lipRing', 'extent/start', 'binH'),
+      ...box('lipRingHole', 3, 3, 37, 37, 20, 25, 'cut', ['lipRing']),
+      setField('lipRingHole', 'extent/start', 'binH - 1'),
+      combine('lipJoin', { operation: 'union', target: 'bin', tools: ['lipRing'], keepTools: false }),
+      ...column('lipCut', 2, 2, 1.5, 19, 30, 'cut', ['bin']),
+      setField('lipCut', 'extent/start', 'binH - 2'),
+      ...column('magnetHole', 8, 8, 3, -1, 2, 'cut', ['bin']),
+      linear('holesGrid', ['magnetHole']),
+      ...column('screw', 10, 30, 2, 5, 15),
+      combine('pockets', { operation: 'difference', target: 'bin', tools: ['screw'], keepTools: true, clearance: 0.2 }),
+      ...column('magnet', 30, 30, 3, 2, 5),
+      combine('magnetPocket', { operation: 'difference', target: 'bin', tools: ['magnet'], keepTools: true, clearance: 0.1 }),
+      ...box('tab', 15, 0, 25, 3, 24, 28, 'add', ['bin']),
+      setField('tab', 'extent/start', 'lipTop'),
+    );
+    return engine;
+  }
+  type Variant = { lip: number; magnets: number; gz: number; tabs: number };
+  const VARIANTS: Variant[] = [0, 1].flatMap((lip) => [0, 1].flatMap((magnets) => [2, 3].flatMap((gz) => [0, 1].map((tabs) => ({ lip, magnets, gz, tabs })))));
+  // a variant read without writing it (as a query with `after: setParameter` reads it)
+  const variant = (engine: Engine, v: Variant): EngineState => {
+    const result = engine.preview({ type: 'batch', commands: Object.entries(v).map(([name, value]) => param(name, String(value))) });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.state;
+  };
+  const issues = (state: EngineState): Record<string, string> => Object.fromEntries(Object.entries(status(state)).filter(([, s]) => s !== 'ok' && s !== 'suppressed'));
+  const bodiesOf = (state: EngineState): string[] => Object.keys(state.evaluation.bodies).sort();
+  const binVolume = (state: EngineState): number => volume(state.evaluation.bodies.bin.solid);
+
+  it('the bin with every switch on is clean; a member forgotten in its group is warned while the switch is on and broken while it is off', () => {
+    const engine = bin();
+    expect(issues(engine.getState())).toEqual({});
+    let state = run(engine, { type: 'batch', commands: conditions(['lipRingHole']) });
+    expect(status(state)).toMatchObject({ lipRing: 'ok', lipRingHole: 'warning:unconditionalDependent', lipJoin: 'ok' });
+    expect(state.evaluation.features.lipRingHole.warnings[0]).toMatchObject({ refs: ['lipRing'] });
+    expect(state.evaluation.features.lipRingHole.warnings[0].message).toMatch(/\("lipRing" at targets\)$/);
+    expect(issues(variant(engine, { lip: 0, magnets: 1, gz: 3, tabs: 1 }))).toEqual({ lipRingHole: 'error:brokenReference' });
+    // given its condition, the model has no issue
+    state = run(engine, suppress('lipRingHole', 'lip == 0'));
+    expect(issues(state)).toEqual({});
+  });
+
+  it('every switch stepped through its values: no issue in any variant; the bodies differ as the switches say', () => {
+    const engine = bin();
+    run(engine, { type: 'batch', commands: conditions() });
+    const tall = binVolume(variant(engine, { lip: 0, magnets: 0, gz: 3, tabs: 0 }));
+    for (const v of VARIANTS) {
+      const state = variant(engine, v);
+      expect({ v, issues: issues(state) }).toEqual({ v, issues: {} });
+      const tab = v.gz >= 3 && v.tabs !== 0;
+      expect(state.evaluation.features.tab.status).toBe(tab ? 'ok' : 'suppressed');
+      expect(state.evaluation.features.lipJoin.status).toBe(v.lip ? 'ok' : 'suppressed');
+      expect(bodiesOf(state)).toEqual(v.magnets ? ['bin', 'magnet', 'screw'] : ['bin', 'screw']);
+      // the tab stands on the lip, or on the bin without it (the size by `if`)
+      if (tab) expect(state.evaluation.bodies.bin.bounds.max[2]).toBeCloseTo(v.gz * 7 + (v.lip ? 3 : 0) + 4, 4);
+      else expect(state.evaluation.bodies.bin.bounds.max[2]).toBeCloseTo(v.gz * 7 + (v.lip ? 3 : 0), 4);
+    }
+    // the volumes tell the variants of a switch apart
+    expect(binVolume(variant(engine, { lip: 1, magnets: 0, gz: 3, tabs: 0 }))).toBeGreaterThan(tall);
+    expect(binVolume(variant(engine, { lip: 0, magnets: 1, gz: 3, tabs: 0 }))).toBeLessThan(tall);
+    // the optional tool in a combine of its own: its pocket faces are tagged by that combine
+    const names = faceNames(engine.getState(), 'bin');
+    expect(names).toContain('magnet/side/magnetCircle@magnetPocket:1');
+    expect(names).toContain('screw/side/screwCircle@pockets:1');
+    expect(faceNames(variant(engine, { lip: 1, magnets: 0, gz: 3, tabs: 1 }), 'bin').some((name) => name.includes('@magnetPocket'))).toBe(false);
+  });
+
+  it('a forgotten cut and a forgotten maker of a tool body raise no issue; the bodies of the variants find them', () => {
+    const engine = bin();
+    run(engine, { type: 'batch', commands: conditions() });
+    const right = { lipOff: variant(engine, { lip: 0, magnets: 1, gz: 3, tabs: 1 }), magnetsOff: variant(engine, { lip: 1, magnets: 0, gz: 3, tabs: 1 }) };
+    run(engine, suppress('lipCut', false), suppress('magnet', false));
+    for (const v of VARIANTS) expect({ v, issues: issues(variant(engine, v)) }).toEqual({ v, issues: {} });
+    // the notch is cut into the bin without the lip: less volume, no issue
+    const lipOff = variant(engine, { lip: 0, magnets: 1, gz: 3, tabs: 1 });
+    expect(binVolume(lipOff)).toBeLessThan(binVolume(right.lipOff) - 1);
+    // the magnet stays in the model without the magnets: one body more, no issue
+    const magnetsOff = variant(engine, { lip: 1, magnets: 0, gz: 3, tabs: 1 });
+    expect(bodiesOf(right.magnetsOff)).toEqual(['bin', 'screw']);
+    expect(bodiesOf(magnetsOff)).toEqual(['bin', 'magnet', 'screw']);
+  });
+});
+
+// D83: a sketch whose regions the base body is made of, that also projects an edge of an optional
+// boss. The warning has two cures; here the second is right: the projection goes into a sketch of
+// its own with the condition, and the base body keeps no condition.
+describe('a base sketch that projects from an optional boss (D83)', () => {
+  it('warned while the boss is on, warned with brokenProjection while it is off; cured by a sketch of its own for the projection', () => {
+    const engine = newEngine();
+    const rim = { a: side('boss', 'bossCircle'), b: cap('boss') };
+    run(
+      engine,
+      param('boss', '1'),
+      ...box('plate', 0, 0, 40, 30, 0, 5),
+      ...column('boss', 20, 15, 5, 5, 12, 'add', ['plate']),
+      { type: 'setSuppressed', id: 'boss', suppressed: 'boss == 0' },
+      addSketch('layout', XY),
+      rectangle('layout', 'f', 50, 0, 20, 30, null),
+      { type: 'addExternal', sketch: 'layout', id: 'x1', ref: { type: 'edge', body: 'plate', edge: rim, kind: 'circle' } },
+      addExtrude('foot', 'layout', [rectLoop('f')], 5),
+    );
+    let state = engine.getState();
+    expect(status(state)).toMatchObject({ boss: 'ok', layout: 'warning:unconditionalDependent', foot: 'ok' });
+    expect(state.evaluation.features.layout.warnings[0].message).toMatch(/\("boss" at external\/x1\)$/);
+    state = run(engine, param('boss', '0'));
+    expect(status(state)).toMatchObject({ boss: 'suppressed', layout: 'warning:brokenProjection+unconditionalDependent', foot: 'ok' });
+    // the cure: the projection in a sketch of its own with the condition; the base sketch and the
+    // foot have no condition and no warning, in both variants
+    run(
+      engine,
+      param('boss', '1'),
+      { type: 'removeExternal', sketch: 'layout', id: 'x1' },
+      { type: 'addFeature', feature: { id: 'bossLayout', type: 'sketch', plane: XY, suppressed: 'boss == 0' } },
+      { type: 'addExternal', sketch: 'bossLayout', id: 'x2', ref: { type: 'edge', body: 'plate', edge: rim, kind: 'circle' } },
+    );
+    for (const value of ['1', '0']) {
+      state = run(engine, param('boss', value));
+      expect(status(state)).toMatchObject({ layout: 'ok', foot: 'ok', bossLayout: value === '1' ? 'ok' : 'suppressed' });
+      expect(state.document.features.find((f) => f.id === 'layout')?.expressions).toBeUndefined();
+      expect(state.document.features.find((f) => f.id === 'foot')?.expressions).toBeUndefined();
+    }
   });
 });

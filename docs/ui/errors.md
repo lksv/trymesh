@@ -17,9 +17,10 @@ Part of [ui.md](../ui.md); how to read the tables is said there. Errors of featu
 | `invalidProfile` | open the sketch and repair the curves shown in the error colour (`refs` names them after the sketch, D79); the other regions of the sketch are not concerned | sketch commands, the sketch tools `split` and `trim` |
 | `noEffect` (a warning) | change the distance, the regions or the target | `updateFeature` |
 | `notJoined` (a warning, D78) | move or lengthen the tool so that it reaches the body, or put the feature that joins it first | `updateFeature`, `moveFeature` |
+| `unconditionalDependent` (a warning, D83) | a feature of the switched group: give it the condition; a feature that must always exist: take the reference out (pick another plane, re-point or remove the projection, change the tools or the targets) | `setSuppressed`; `setSketchPlane`, `updateExternal`, `removeExternal`, `updateFeature` |
 | `emptyResult` | change the distance or the regions | `updateFeature` |
 | `sketchConflict` (a warning, the model stays) | open the sketch, delete the conflicting constraint | `removeConstraint` |
-| `invalidExpression` (an error; a warning for a sketch, which keeps the last valid value) | fix the expression or the parameter, or enter a number | `setParameter`, `updateFeature`, `setConstraintValue` |
+| `invalidExpression` (an error; a warning for a sketch, which keeps the last valid value; the condition of the suppression in error, `fieldErrors.suppressed`, is an error of every type, the sketch too, D83) | fix the expression or the parameter, or enter a number; for the condition fix it in the field *Suppressed when* of the model panel, or empty it | `setParameter`, `updateFeature`, `setConstraintValue`, `setSuppressed` |
 | `invalidExtent` (D47) | pick another plane (not parallel to the direction, not through the start), or a smaller gap | `updateFeature` |
 | `invalidHole` (D46) | make the head wider than the bore and shallower than the hole, or move the points apart | `updateFeature`, `setField` |
 | `invalidPattern` (D53, a grid) | fewer places (the product of the two counts at most 200), or another step or direction where the message names two copies in one place; or `second: null` for a row | `updateFeature`, `setField`, `setParameter` |

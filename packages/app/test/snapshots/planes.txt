@@ -433,6 +433,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Offset 0 mm. Midplane with face Extrude 1 – opposite cap (Extrude 1). Tilted by -20° about the axis X."
     + h2: "Parameters (0)"
     + div.constraint
@@ -563,6 +567,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Offset 0 mm. Midplane with face Extrude 1 – opposite cap (Extrude 1). Tilted by -20° about the axis X."
     - h2: "Parameters (0)"
     - div.constraint
@@ -796,6 +804,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Offset 0 mm. Tilted by 30° about the axis of the face Extrude 1 – side of Extrude 1."
     + h2: "Parameters (0)"
     + div.constraint
@@ -970,6 +982,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Offset 0 mm. Tilted by 30° about the axis of the face Extrude 1 – side of Extrude 1."
     - h2: "Parameters (0)"
     - div.constraint
@@ -1177,6 +1193,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Count 4 with the original, around the axis of the face Extrude 1 – side of Extrude 1, the full circle; body: Extrude 1."
     + p.hint.body
     +   "Pattern 1 / 1: 11718.478 mm³, 30 × 40 × 10 mm"

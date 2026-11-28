@@ -30,7 +30,7 @@ function patternFeature(o: Dict, what: string, context: ValidationContext): Patt
     context.requireRef({ id: body, kind: 'body' }, `${what}.source.body`);
     source = { type: 'body', body };
   }
-  return { ...base(o, what), type: 'pattern', source, transform: patternTransform(object(o.transform, `${what}.transform`), `${what}.transform`, context) };
+  return { ...base(o, what, context.fields), type: 'pattern', source, transform: patternTransform(object(o.transform, `${what}.transform`), `${what}.transform`, context) };
 }
 
 // The transform by its kind; every kind lists its fields, so a field of another kind is refused.

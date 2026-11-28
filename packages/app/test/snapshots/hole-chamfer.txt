@@ -440,6 +440,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep, chamfer 0.4 mm; through all (against the normal); 1 point of Top; bodies: Plate."
     + p.hint: "The hole is 10 mm deep, its head 2 mm."
     + h2: "Parameters (0)"
@@ -538,6 +542,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep, chamfer 0.4 mm; through all (against the normal); 1 point of Top; bodies: Plate."
     - p.hint: "The hole is 10 mm deep, its head 2 mm."
   status: Change saved.

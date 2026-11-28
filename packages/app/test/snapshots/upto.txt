@@ -422,6 +422,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "New body, up to face Extrude 1 – opposite cap (Extrude 1), gap 2 mm, regions: 1."
     + p.hint: "length 10 mm, along the normal of the sketch plane"
     + p.hint.body
@@ -497,6 +501,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "New body, up to face Extrude 1 – opposite cap (Extrude 1), gap 2 mm, regions: 1."
     - p.hint: "length 10 mm, along the normal of the sketch plane"
     - p.hint.body

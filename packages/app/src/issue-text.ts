@@ -105,6 +105,8 @@ export function issueText(issue: Issue, nameOf: NameOf, bodyNameOf?: BodyNameOf,
       if (typeof feature === 'string') return [`${featureName(feature, nameOf)}: ${String(code)}`];
       if (typeof check === 'string') return [`the check "${check}"${typeof inside === 'string' ? ` of ${featureName(inside, nameOf)}` : ''} fails`];
     }
+    // the features with a condition (D83) by their names, never as their bodies
+    if (issue.code === 'unconditionalDependent' && typeof ref === 'string') return [featureName(ref, nameOf)];
     if (isCopy(ref)) return [`copy ${ref.copy} of ${refName(ref.feature, nameOf)}`];
     if (issue.code === 'invalidClearance' && isFace(ref)) return [faceLabel(ref, nameOf, typeOf)];
     if (BY_FACES.includes(issue.code) && isEdge(ref)) return [`the edge ${edgeLabel(ref, nameOf, typeOf)}`];

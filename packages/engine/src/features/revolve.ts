@@ -32,7 +32,7 @@ function revolveFeature(o: Dict, what: string, context: ValidationContext): Revo
     extent = { type, start, angle: context.fields.number(extentGiven.angle, 'extent/angle', REVOLVE_ANGLE, `${what}.extent.angle`) };
   }
   const operation = oneOf(o.operation, ['new', 'add', 'cut'] as const, `${what}.operation`);
-  const feature: RevolveFeature = { ...base(o, what), type: 'revolve', profile, axis, extent, operation };
+  const feature: RevolveFeature = { ...base(o, what, context.fields), type: 'revolve', profile, axis, extent, operation };
   if (operation === 'new') {
     if (o.targets !== undefined) fail(`${what}.targets: a new body has no target`);
     return feature;

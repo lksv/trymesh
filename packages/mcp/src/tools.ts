@@ -173,7 +173,8 @@ function featureStatus(result: FeatureResult | undefined): Record<string, unknow
     // `refs` says what the issue is about: the missing reference, the target bodies a cut did not
     // change (noEffect) or would remove (emptyResult), the fields with a bad expression, the target
     // of an add, the tools of a union or the `{ copy, feature, targets }` of a pattern whose added
-    // material is a loose piece (notJoined).
+    // material is a loose piece (notJoined), the features with a condition that a feature without
+    // one refers to (unconditionalDependent, D83).
     ...(result.error ? { error: issueInfo(result.error) } : {}),
     ...(result.warnings.length > 0 ? { warnings: result.warnings.map(issueInfo) } : {}),
     // expression errors by field: field address → reason

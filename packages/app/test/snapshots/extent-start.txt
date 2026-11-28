@@ -655,6 +655,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Join to body, distance 10 mm from face Extrude 1 – opposite cap (Extrude 1), regions: 1, bodies: Extrude 1."
     + p.hint: "the start is 10 mm from the sketch plane along its normal"
     - h2: "Model"
@@ -693,6 +697,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Join to body, distance 10 mm from face Extrude 1 – opposite cap (Extrude 1), regions: 1, bodies: Extrude 1."
     - p.hint: "the start is 10 mm from the sketch plane along its normal"
   status: Change saved.
@@ -1210,6 +1218,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep; through all (against the normal) from face Extrude 1 – opposite cap (Extrude 1); 1 point of Sketch 1; bodies: Extrude 1."
     + p.hint: "The hole is 10 mm deep, its head 2 mm."
     + p.hint: "The mouth: the start is 10 mm from the sketch plane along its normal."
@@ -1313,6 +1325,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep; through all (against the normal) from face Extrude 1 – opposite cap (Extrude 1); 1 point of Sketch 1; bodies: Extrude 1."
     - p.hint: "The hole is 10 mm deep, its head 2 mm."
     - p.hint: "The mouth: the start is 10 mm from the sketch plane along its normal."

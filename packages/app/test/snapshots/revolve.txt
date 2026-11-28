@@ -574,6 +574,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "Revolve of Profile about the line b of Profile, by -120°; New body, regions: 1."
     + p.hint: "The turn is divided into 34 steps."
     + p.hint.body
@@ -712,6 +716,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "Revolve of Profile about the line b of Profile, by -120°; New body, regions: 1."
     - p.hint: "The turn is divided into 34 steps."
     - p.hint.body

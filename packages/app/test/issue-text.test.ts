@@ -72,6 +72,16 @@ describe('the text of an issue', () => {
     expect(text({ code: 'notJoined', message, refs: [{ copy: 4, feature: 'hole', targets: ['plate'] }, { copy: 1001, feature: 'hole', targets: ['plate'] }] })).toBe(`${message} (copy 4 of Hole, copy 1001 of Hole)`);
   });
 
+  it('a feature without a condition on one with a condition (unconditionalDependent, D83): the features by their names, never as their bodies', () => {
+    const message = 'The feature refers to a feature that a condition can suppress and has no condition of its own. ("plate" at targets; "S1" at profile/sketch)';
+    expect(text({ code: 'unconditionalDependent', message, refs: ['plate', 'S1'] })).toBe(`${message} (Plate, Sketch 1)`);
+    // the extrusion `plate` made a body with a name of its own: the feature is named, not the body
+    const bodyNameOf = (id: string): string | undefined => (id === 'plate' ? 'Bin' : undefined);
+    expect(issueText({ code: 'unconditionalDependent', message, refs: ['plate'] }, nameOf, bodyNameOf)).toBe(`${message} (Plate)`);
+    expect(issueText({ code: 'noEffect', message: 'missed', refs: ['plate'] }, nameOf, bodyNameOf)).toBe('missed (Bin)');
+    expect(text({ code: 'unconditionalDependent', message, refs: ['gone'] })).toBe(`${message} ((gone))`);
+  });
+
   it('a pattern names the copy once, by the name of its feature, whatever the issue is', () => {
     expect(text({ code: 'emptyResult', message: 'The operation would remove the whole body.', refs: [{ copy: 1, feature: 'hole' }, 'plate'] })).toBe('The operation would remove the whole body. (copy 1 of Hole, Plate)');
     expect(text({ code: 'kernelFailure', message: 'The kernel failed. (not closed)', refs: [{ copy: 4, feature: 'hole' }] })).toBe('The kernel failed. (not closed) (copy 4 of Hole)');

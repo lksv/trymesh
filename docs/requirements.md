@@ -31,6 +31,7 @@ Two milestones lead to the joint (D35):
 - A log of operations (features) with parameters and references to entities.
 - Editing a parameter of any operation and a recompute from it onwards.
 - Inserting, deleting and suppressing an operation in the middle of the log.
+- A feature switched by a parameter (D83, after the Gridfinity session): the suppression of an operation takes a condition over the parameters (`lip == 0`), so one model gives every variant of a part by a change of a parameter, and a variant that does not fit switches itself off. What refers to a feature suppressed so ends in an error as for one suppressed by hand, and a feature that would lose a reference while a switch is off is warned while it is on.
 - Error states: an operation with a broken reference is marked as failed, the recompute does not crash and the reference can be repaired.
 - Undo/redo.
 - Serialization of the document to JSON and back.

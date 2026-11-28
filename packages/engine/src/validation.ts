@@ -2,9 +2,9 @@
 // numeric fields, names of faces and edges, and references between features. Nothing here reads the
 // registry of feature types; what needs it reaches a validator through its context (`RefContext`).
 import { MAX_NUMBER, type NumberSpec, checkNumber } from './catalog';
-import { type Environment, analyzeExpression, evaluateNumber } from './expression';
+import { type Environment, analyzeExpression, evaluateCheck, evaluateNumber } from './expression';
 import { FACE_ROLES, type RoleCatalog } from './face-roles';
-import type { AxisRef, BodyEntry, CommandResult, CopyTag, Document, EdgeName, Expr, FaceName, FieldPath, FrameRef, Id, PlaneRef } from './types';
+import type { AxisRef, BodyEntry, CommandResult, CopyTag, Document, EdgeName, Expr, ExpressionError, FaceName, FieldPath, FrameRef, Id, PlaneRef } from './types';
 import { ORIGIN, canonicalEdge, faceKey, has } from './util';
 
 // An invalid command or document. `commandIndex` says which command of the batch it was.
@@ -52,8 +52,14 @@ export function onlyFields(o: Dict, fields: readonly string[], what: string, own
   for (const key of Object.keys(o)) if (o[key] !== undefined && !fields.includes(key)) fail(`${what}.${key}: ${owner} has no such field`);
 }
 
-export function base(o: Dict, what: string): { id: Id; name: string; suppressed: boolean } {
-  return { id: newId(o.id, `${what}.id`), name: string(o.name, `${what}.name`), suppressed: boolean(o.suppressed, `${what}.suppressed`) };
+// The address of the condition of the suppression in `expressions` (D83): the one key there that
+// is no numeric field.
+export const SUPPRESSED = 'suppressed';
+
+// The fields every feature has. `suppressed` is read through the reader of the feature (`Fields.flag`),
+// which knows its condition.
+export function base(o: Dict, what: string, fields: Fields): { id: Id; name: string; suppressed: boolean } {
+  return { id: newId(o.id, `${what}.id`), name: string(o.name, `${what}.name`), suppressed: fields.flag(o.suppressed, SUPPRESSED, `${what}.suppressed`) };
 }
 
 // ---------------------------------------------------------------- numeric fields and expressions
@@ -82,6 +88,8 @@ export type FieldMode = 'load' | 'add' | 'update';
 export class Fields {
   readonly found: FieldInfo[] = [];
   private readonly used = new Set<FieldPath>();
+  // the conditions of flags read (`flag`), by address: no numeric fields, so not in `found`
+  private readonly conditions: [FieldPath, Expr][] = [];
 
   constructor(
     private readonly mode: FieldMode,
@@ -105,6 +113,42 @@ export class Fields {
     return this.add(path, spec, plain(number, spec, what), given);
   }
 
+  // A boolean that may have a condition (D83, the only one: `suppressed`), with the modes of `number`:
+  // - load: a boolean; the condition in `expressions` is checked for syntax and kind;
+  // - add: a condition in the field, or one in `expressions` beside a boolean, is evaluated and
+  //   gives the value; one that cannot be evaluated is an invalid command;
+  // - update: the condition in `expressions` is checked for syntax and the boolean kept.
+  // The condition counts as read, so `expressions()` keeps it in every mode.
+  flag(value: unknown, path: FieldPath, what: string): boolean {
+    const given = has(this.given, path) ? this.given[path] : undefined;
+    if (typeof value === 'string') {
+      if (this.mode === 'load') fail(`${what}: true or false is expected; a condition belongs in expressions`);
+      if (given !== undefined) fail(`${what}: the condition is given both in the field and in expressions`);
+      return this.condition(path, this.check(value, path, what), value);
+    }
+    if (typeof value !== 'boolean') return fail(`${what}: true or false is expected${this.mode === 'load' ? '' : ', or a condition as a string (for a parameter n as a switch write "n != 0")'}`);
+    if (given === undefined) return value;
+    this.used.add(path);
+    if (this.mode === 'add') return this.condition(path, this.check(given, path, what), given);
+    const syntax = analyzeExpression(given, { kind: 'check' });
+    if (!syntax.ok) fail(`${what}: condition "${given}": ${conditionError(syntax.error).message}`, { path, error: conditionError(syntax.error) });
+    return this.condition(path, value, given);
+  }
+
+  private condition(path: FieldPath, value: boolean, expr: Expr): boolean {
+    this.conditions.push([path, expr.trim()]);
+    return value;
+  }
+
+  private check(expr: Expr, path: FieldPath, what: string): boolean {
+    const result = evaluateCheck(expr, this.environment());
+    if (result.status === 'error') {
+      const error = conditionError(result.error as ExpressionError);
+      return fail(`${what}: condition "${expr}": ${error.message}`, { path, error });
+    }
+    return result.status === 'ok';
+  }
+
   private add(path: FieldPath, spec: NumberSpec, value: number, expr?: Expr): number {
     this.found.push({ path, spec, value, ...(expr === undefined ? {} : { expr: expr.trim() }) });
     return value;
@@ -118,15 +162,19 @@ export class Fields {
     return checked.value;
   }
 
-  // Expressions of the fields the feature has, sorted by address. An expression for an address
-  // validation did not go through is an error; when a feature is being changed it is dropped (the
-  // field ceased to exist with the change).
+  // Expressions of the fields the feature has and the condition of its flag, sorted by address. An
+  // expression for an address validation did not go through is an error; when a feature is being
+  // changed it is dropped (the field ceased to exist with the change).
   expressions(what: string): Record<FieldPath, Expr> | undefined {
     if (this.mode !== 'update') for (const path of Object.keys(this.given)) if (!this.used.has(path)) fail(`${what}.expressions: "${path}" is not a numeric field of this feature`);
-    const entries = this.found.filter((field) => field.expr !== undefined).map((field): [FieldPath, Expr] => [field.path, field.expr as Expr]);
+    const entries = [...this.found.filter((field) => field.expr !== undefined).map((field): [FieldPath, Expr] => [field.path, field.expr as Expr]), ...this.conditions];
     return entries.length ? Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1))) : undefined;
   }
 }
+
+// The error of a condition: a number in its place gets the hint of `if`.
+const conditionError = (error: ExpressionError): ExpressionError =>
+  error.code === 'type' ? { ...error, message: 'a comparison is expected, the expression is a number; for a parameter n as a switch write n != 0' } : error;
 
 // The number of a field without an expression.
 export function plain(value: number, spec: NumberSpec, what: string): number {

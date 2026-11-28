@@ -69,7 +69,7 @@ function holeFeature(o: Dict, what: string, context: ValidationContext): HoleFea
   const targets = (o.targets as unknown[]).map((target, i) => string(target, `${what}.targets[${i}]`));
   if (new Set(targets).size < targets.length) fail(`${what}.targets: a target body is listed twice`);
   for (const target of targets) context.requireRef({ id: target, kind: 'body' }, `${what}.targets`);
-  const feature: HoleFeature = { ...base(o, what), type: 'hole', sketch, points, shape, extent, targets };
+  const feature: HoleFeature = { ...base(o, what, context.fields), type: 'hole', sketch, points, shape, extent, targets };
   if (o.label === undefined) return feature;
   const label = string(o.label, `${what}.label`);
   if (label.trim() === '') fail(`${what}.label: the label is not empty; leave it out for none`);

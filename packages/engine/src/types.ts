@@ -240,12 +240,18 @@ export type Feature = PlaneFeature | SketchFeature | ExtrudeFeature | PatternFea
 export interface FeatureBase {
   id: Id;
   name: string;
+  // A suppressed feature is an empty operation; what refers to it ends in brokenReference. With
+  // a condition in `expressions.suppressed` (D83) the field is the last value of the condition, which
+  // the engine rewrites after a recompute like a number: the feature is suppressed while the
+  // condition holds.
   suppressed: boolean;
   // Expressions of numeric fields; the only place a feature keeps expressions. The number in the
   // field is the last valid value of the expression; the engine rewrites it after a recompute. A key
   // must be the address of an existing numeric field (see fieldsOf): removing a constraint or
   // changing a variant removes the expression, and a reference dimension has none. In a command the
   // expression is written straight into the field as a string (see Input).
+  // One key is no numeric field: `suppressed`, the condition of the suppression (D83), a comparison
+  // as in a check (`"lip == 0"`). The command setSuppressed sets it; setField does not take it.
   expressions?: Record<FieldPath, Expr>;
 }
 
@@ -1886,7 +1892,22 @@ export type WarningCode =
   // add pieces in an order in which each touches what is there. `pieces` of the query `body` says
   // how many pieces a body is in at the end (or at a feature, with `at`). Not reported: a new body
   // of several regions, a cut that takes a body apart, a tool that holds the body whole.
-  | 'notJoined';
+  | 'notJoined'
+  // The feature refers to a feature with a condition in `expressions.suppressed` (D83) and has none
+  // of its own, so it loses that reference while the feature is switched off. Reported while the
+  // features it refers to are on; while one is off this feature is in `brokenReference` (a sketch
+  // that projects from it and a gear meshed with it only warn there, and keep this warning).
+  // `refs`: the features with a condition it refers to, by their IDs, in the order of its
+  // references; the message says at which fields. The cure depends on the feature: one of the
+  // switched group gets the same condition; one that must exist in every variant gets the
+  // reference taken out. Not reported: a feature with any condition of its own; a feature
+  // suppressed by hand; a chain through a feature without a condition (that feature is reported);
+  // a member of a group that refers to nothing switched (a cut of the base body that belongs to an
+  // optional lip); the feature that makes a body only a switched feature uses (the tool of
+  // a conditional combine: the body stays in the model); a dependence through geometry (a chamfer
+  // on a hole through an optional boss); body properties, links, and a body an insertion no longer
+  // brings.
+  | 'unconditionalDependent';
 
 export type IssueCode = ErrorCode | WarningCode;
 
@@ -2041,10 +2062,24 @@ export type CommandResult =
 //   value such as a projected curve) holds no field that takes an expression and is taken as it is
 //   (the index of a copy in a face name is a number, never an expression).
 // - The curves of an imported outline and the options it was read with hold numbers only (D72).
-export type Input<T> = T extends number ? number | Expr : T extends readonly (infer U)[] ? Input<U>[] : T extends { kind: string } | ImportedCurve | OutlineReadWith ? T : T extends object ? { [K in keyof T]: Input<T[K]> } : T;
+// - `suppressed` of a feature takes a boolean or a condition as a string (D83), a comparison as in
+//   a check (`"lip == 0"`); the engine evaluates it, fills in the boolean and stores the condition
+//   in `expressions.suppressed`. A number in its place is an invalid command (for a parameter n as
+//   a switch write `"n != 0"`).
+export type Input<T> = T extends number
+  ? number | Expr
+  : T extends readonly (infer U)[]
+    ? Input<U>[]
+    : T extends { kind: string } | ImportedCurve | OutlineReadWith
+      ? T
+      : T extends FeatureBase
+        ? { [K in keyof T]: K extends 'suppressed' ? boolean | Expr : Input<T[K]> }
+        : T extends object
+          ? { [K in keyof T]: Input<T[K]> }
+          : T;
 
 // A new feature in addFeature (D73): its input form, in which `name` (the ID when left out) and
-// `suppressed` (false) may be left out, and a sketch may leave out what starts empty (`points`,
+// `suppressed` (false; or a condition, D83) may be left out, and a sketch may leave out what starts empty (`points`,
 // `radii`, `curves`, `constraints`, `external`, `solved`): `{ id: 's1', type: 'sketch', plane: {
 // kind: 'base', plane: 'XY' } }` is a new sketch. The stored feature has every field.
 export type NewFeature = Input<Feature> extends infer F
@@ -2061,7 +2096,12 @@ export type Command =
   | { type: 'removeFeature'; id: Id }
   | { type: 'moveFeature'; id: Id; index: number }
   | { type: 'renameFeature'; id: Id; name: string }
-  | { type: 'setSuppressed'; id: Id; suppressed: boolean }
+  // The suppression of a feature (D83). A boolean suppresses the feature or not by hand and removes
+  // its condition. A string is the condition, a comparison as in a check (`"lip == 0"`): it is
+  // evaluated at once against the parameters (an error, a number in its place or an unknown name is
+  // an invalid command), the field gets its value and the recompute follows the parameters. The
+  // condition the feature has, sent again, changes nothing. setField and updateFeature do not set it.
+  | { type: 'setSuppressed'; id: Id; suppressed: boolean | Expr }
   // A change of a plane, an extrusion or a pattern; the content of a sketch is changed by sketch commands. The change merges with the feature:
   // - a variant (an object with `type`: the profile source, the extent) with the same `type` merges field by field,
   //   with another `type` it replaces the current one and must be complete;

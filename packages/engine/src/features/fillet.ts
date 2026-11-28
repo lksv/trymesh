@@ -17,7 +17,7 @@ export const fillet: FeatureModule<FilletFeature> = {
   },
   validate: (o, what, context) => {
     const { body, edges, size } = blendFields(o, what, context, 'radius', FILLET_RADIUS);
-    return { ...base(o, what), type: 'fillet', body, edges, radius: size };
+    return { ...base(o, what, context.fields), type: 'fillet', body, edges, radius: size };
   },
   refs: blendRefs,
   createsBody: () => false,

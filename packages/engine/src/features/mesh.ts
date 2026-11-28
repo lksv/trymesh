@@ -45,7 +45,7 @@ function meshFeature(o: Dict, what: string, context: ValidationContext): MeshFea
   const mesh = string(o.mesh, `${what}.mesh`);
   if (mesh === '') fail(`${what}.mesh: the ID of a stored mesh is expected`);
   context.requireRef({ id: mesh, kind: 'mesh' }, `${what}.mesh`);
-  return { ...base(o, what), type: 'mesh', mesh, placement: bodyPlacement(o.placement, `${what}.placement`, context) };
+  return { ...base(o, what, context.fields), type: 'mesh', mesh, placement: bodyPlacement(o.placement, `${what}.placement`, context) };
 }
 
 const FACE: FaceInfo = { planar: false, surface: 'mesh' };

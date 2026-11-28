@@ -91,3 +91,16 @@ describe('the schema of the document', () => {
     expect(schemaProblems([A], 0.5)).toHaveLength(1);
   });
 });
+
+describe('the condition of the suppression needs no step (D83)', () => {
+  // The condition lives in `expressions.suppressed`. A build before D83 refuses such a document on
+  // load ("features[0].expressions: \"suppressed\" is not a numeric field of this feature", measured
+  // when D83 was implemented), so it never drops the condition without a word, and by the rule of
+  // schema.ts no step is needed.
+  it('a document with a condition loads at the version of today', () => {
+    expect(SCHEMA_VERSION).toBe(10);
+    const doc = { ...emptyDocument(), features: [{ id: 'S', name: 'S', suppressed: true, type: 'sketch', plane: { kind: 'base', plane: 'XY' }, points: {}, radii: {}, curves: {}, constraints: {}, external: {}, solved: { inputs: '', external: {} }, expressions: { suppressed: 'gz < 3' } }] };
+    expect(validateDocument(JSON.parse(JSON.stringify(doc))).features[0]).toMatchObject({ suppressed: true, expressions: { suppressed: 'gz < 3' } });
+    expect(savedVersion()).toBe(10);
+  });
+});

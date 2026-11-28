@@ -25,7 +25,7 @@ function combineFeature(o: Dict, what: string, context: ValidationContext): Comb
   // such a combine lists the other copies one by one
   if (amongCopies(tools, target)) fail(`${what}.target: the target "${target}" is one of the copies of "${target.slice(0, target.indexOf('/'))}", which the tools name as a whole`);
   if (o.keepTools === undefined) fail(`${what}.keepTools: say whether the tool bodies stay (true) or leave the model (false); there is no default`);
-  const feature: CombineFeature = { ...base(o, what), type: 'combine', operation, target, tools, keepTools: boolean(o.keepTools, `${what}.keepTools`) };
+  const feature: CombineFeature = { ...base(o, what, context.fields), type: 'combine', operation, target, tools, keepTools: boolean(o.keepTools, `${what}.keepTools`) };
   if (o.clearance === undefined) return feature;
   if (operation !== 'difference') fail(`${what}.clearance: only a difference has a clearance`);
   return { ...feature, clearance: context.fields.number(o.clearance, 'clearance', CLEARANCE, `${what}.clearance`) };

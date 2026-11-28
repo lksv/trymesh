@@ -1,7 +1,9 @@
 // The panel of the model: the plane a new sketch or plane waits for, the selected feature with
 // its bodies, the selection in the view, and below them the open query or export, the stored
 // meshes, the stored documents, the parameters and the mechanism.
-import { h } from '../dom';
+import type { FeatureResult } from '@trymesh/engine';
+import { h, markProblem } from '../dom';
+import { expressionProblem } from '../fields';
 import type { PanelHost } from '../host';
 import { FEATURE_UI, uiOf } from '../features/index';
 import { FEATURE_TYPES } from '../labels';
@@ -27,6 +29,7 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
   const f = host.feature(host.selectedFeature);
   if (f) {
     const result = host.engine.getState().evaluation.features[f.id];
+    const condition = f.expressions?.suppressed;
     out.push(
       h('h2', {}, FEATURE_TYPES[f.type]),
       h('label', {}, 'Feature name', h('input', { value: f.name, onchange: (event: Event) => host.run({ type: 'renameFeature', id: f.id, name: (event.target as HTMLInputElement).value }) })),
@@ -35,9 +38,16 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
         'div',
         { className: 'buttons' },
         h('button', { textContent: 'Edit feature', className: 'primary', onclick: () => host.edit(f.id) }),
-        h('button', { textContent: f.suppressed ? 'Unsuppress' : 'Suppress', onclick: () => host.run({ type: 'setSuppressed', id: f.id, suppressed: !f.suppressed }) }),
+        h('button', {
+          textContent: f.suppressed ? 'Unsuppress' : 'Suppress',
+          // a boolean would remove the condition (D83): while one is set the parameter switches the feature
+          disabled: condition !== undefined,
+          title: condition !== undefined ? 'Switched by its condition: change the parameter, or empty the condition to switch by hand' : '',
+          onclick: () => host.run({ type: 'setSuppressed', id: f.id, suppressed: !f.suppressed }),
+        }),
         h('button', { textContent: 'Delete', onclick: () => host.run({ type: 'removeFeature', id: f.id }, `Deleted: ${f.name}. Dependent features stay and report an error.`) }),
       ),
+      suppressedWhen(host, f.id, f.suppressed, condition, result),
     );
     out.push(...uiOf(f.type).summary(host, f, result));
     // the bodies the feature created, each with its properties, volume, size and its own export;
@@ -58,6 +68,25 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
   out.push(...parametersPanel(host));
   out.push(...mechanismPanel(host, mechanism));
   return out;
+}
+
+// The condition of the suppression (D83): the field "Suppressed when" and its value now. A change
+// sends the text; an emptied field removes the condition and keeps the state the feature has.
+function suppressedWhen(host: PanelHost, id: string, suppressed: boolean, condition: string | undefined, result: FeatureResult | undefined): HTMLElement {
+  const input = h('input', {
+    className: 'expr',
+    value: condition ?? '',
+    placeholder: 'condition, e.g. lip == 0',
+    oninput: () => markProblem(input, input.value.trim() === '' ? undefined : expressionProblem(input.value, 'check')),
+    onchange: () => {
+      const text = input.value.trim();
+      if (text === (condition ?? '')) return;
+      if (!host.run({ type: 'setSuppressed', id, suppressed: text === '' ? suppressed : text })) host.refresh();
+    },
+  });
+  const error = result?.fieldErrors?.suppressed;
+  const now = condition === undefined ? '' : error ? `! ${error.message}` : result?.status === 'suppressed' ? 'holds' : 'does not hold';
+  return h('label', { title: 'The feature is suppressed while the condition over the parameters holds; empty for none' }, 'Suppressed when', input, h('small', { className: 'computed' }, now));
 }
 
 // ---------------------------------------------------------------- collisions

@@ -262,6 +262,10 @@
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
     + p.hint: "New body, distance 10 mm, regions: 1."
     + p.hint.body.hovered
     +   "Extrude 1: 11718.478 mm³, 40 × 30 × 10 mm"
@@ -464,6 +468,10 @@
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
+    - label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    -   "Suppressed when"
+    -   input.expr value="" placeholder="condition, e.g. lip == 0"
+    -   small.computed
     - p.hint: "New body, distance 10 mm, regions: 1."
     - p.hint.body.hovered
     -   "Extrude 1: 11718.478 mm³, 40 × 30 × 10 mm"

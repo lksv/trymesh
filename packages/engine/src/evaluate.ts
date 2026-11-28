@@ -1,7 +1,7 @@
 // Recompute: replay of the timeline with memoisation. The rules are in
 // docs/architecture/recompute.md, section "Recompute".
 import { checkNumber } from './catalog';
-import { atPath, fieldsOf, withPath } from './document';
+import { atPath, fieldsOf, refFeature, withPath } from './document';
 import { type Environment, evaluateCheck, evaluateNumber, evaluateParameters } from './expression';
 import { specOf } from './features/index';
 import { issue, lookup } from './recompute/services';
@@ -9,7 +9,9 @@ import { type KeptResults, type Sections, evaluateSections } from './sections/in
 import type { Deps, Done, DragTarget, Failed, InsertedRecompute, SketchState, State, Step, WriteBack } from './recompute/state';
 import { inheritedProperties } from './sections/body-properties';
 import { type FaceInfo, analyzeBody, surfaceOf } from './solid';
-import type { Document, Evaluation, ExpressionError, Feature, FieldPath, Id, Surface } from './types';
+import type { Document, Evaluation, ExpressionError, Feature, FeatureResult, FieldPath, Id, Issue, Surface } from './types';
+import { SUPPRESSED } from './validation';
+import { has } from './util';
 
 // The types of the state moved to recompute/state.ts; what this module exported keeps its path.
 export type { Deps, DragTarget, Placement, SketchState, ToolRecipe, WriteBack } from './recompute/state';
@@ -32,10 +34,13 @@ interface Remembered {
 // whose expression cannot be evaluated or gave a value out of range keeps the last valid number from
 // the document. The object is memoised by the original feature and the expression results, so its
 // identity (and with it the step cache) changes only when a value or an error changes.
+// `suppressed`: the value of the condition of the suppression (D83), when the feature has one and it
+// evaluated; `feature.suppressed` then holds it. Not in `values`, which are numbers and are published.
 interface Resolution {
   feature: Feature;
   values?: Record<FieldPath, number>;
   errors?: Record<FieldPath, ExpressionError>;
+  suppressed?: boolean;
 }
 const RESOLUTIONS_KEPT = 8; // per feature; a preview while typing alternates between a few values
 
@@ -94,7 +99,15 @@ export class Evaluator {
     const specs = new Map(fieldsOf(feature).map((field) => [field.path, field.spec]));
     const values: Record<FieldPath, number> = {};
     const errors: Record<FieldPath, ExpressionError> = {};
+    // the condition of the suppression (D83) first, so that its error leads `fieldErrors`
+    let suppressed: boolean | undefined;
+    if (has(feature.expressions, SUPPRESSED)) {
+      const result = evaluateCheck(feature.expressions[SUPPRESSED], environment);
+      if (result.status === 'error') errors[SUPPRESSED] = result.error as ExpressionError;
+      else suppressed = result.status === 'ok';
+    }
     for (const [path, expr] of Object.entries(feature.expressions)) {
+      if (path === SUPPRESSED) continue;
       const spec = specs.get(path);
       if (!spec) continue; // validation does not let an address without a field into the document
       const result = evaluateNumber(expr, environment);
@@ -102,14 +115,18 @@ export class Evaluator {
       if (checked?.ok) values[path] = checked.value;
       else errors[path] = result.ok ? { code: (checked as { code: ExpressionError['code'] }).code, message: (checked as { message: string }).message } : result.error;
     }
-    const key = JSON.stringify([values, errors]);
+    // the value of the condition is part of the key: a change of a parameter that leaves it alone
+    // recomputes nothing
+    const key = JSON.stringify([values, errors, suppressed]);
     let resolution = known.get(key);
     if (resolution) {
       known.delete(key); // most recently used goes last
     } else {
       const changed = Object.entries(values).filter(([path, value]) => atPath(feature, path) !== value);
-      const resolved = changed.reduce((f, [path, value]) => withPath(f, path, value), feature);
-      resolution = { feature: resolved, values, ...(Object.keys(errors).length ? { errors } : {}) };
+      const substituted = changed.reduce((f, [path, value]) => withPath(f, path, value), feature);
+      // the value of the condition is written back like a number
+      const resolved = suppressed === undefined || suppressed === substituted.suppressed ? substituted : { ...substituted, suppressed };
+      resolution = { feature: resolved, values, ...(Object.keys(errors).length ? { errors } : {}), ...(suppressed === undefined ? {} : { suppressed }) };
       if (known.size >= RESOLUTIONS_KEPT) known.delete(known.keys().next().value as string);
     }
     known.set(key, resolution);
@@ -124,7 +141,7 @@ export class Evaluator {
   }
 
   private run(doc: Document, options: EvaluateOptions): { state: State; writeBacks: Map<Id, WriteBack>; trace: Trace } {
-    let state: State = this.initial.get(doc.settings) ?? { features: {}, bodies: {}, faceNames: [], faceInfos: [], faceIds: new Map(), planes: {}, sketches: {}, tools: {}, copies: {}, chordTolerance: doc.settings.chordTolerance, insertions: {}, inserted: {} };
+    let state: State = this.initial.get(doc.settings) ?? { features: {}, bodies: {}, faceNames: [], faceInfos: [], faceIds: new Map(), planes: {}, sketches: {}, tools: {}, copies: {}, switched: {}, chordTolerance: doc.settings.chordTolerance, insertions: {}, inserted: {} };
     this.initial.set(doc.settings, state);
     const writeBacks = new Map<Id, WriteBack>();
     const trace: Trace = new Map();
@@ -170,13 +187,25 @@ export class Evaluator {
 
   private step(resolution: Resolution, state: State, settings: Document['settings'], drag?: DragTarget, input?: object): Step {
     const { feature, errors } = resolution;
+    const spec = specOf(feature);
     // Expression values and errors belong to the feature result in every state, suppressed included.
     const fields = { ...(resolution.values && Object.keys(resolution.values).length ? { values: resolution.values } : {}), ...(errors ? { fieldErrors: errors } : {}) };
-    const done: Done = (result, change = {}) => ({ ...state, ...change, features: { ...state.features, [feature.id]: { bodies: [], ...result, ...fields } } });
+    // D83: a feature with a condition is marked in the state, in every status; one without refers to
+    // such a feature is warned (after the warnings of its module, once) while it has a result.
+    const conditional = feature.expressions !== undefined && has(feature.expressions, SUPPRESSED);
+    const dependent = conditional ? undefined : unconditionalDependent(feature, state);
+    const done: Done = (result, change = {}) => {
+      const warned: Omit<FeatureResult, 'bodies'> & { bodies?: Id[] } =
+        dependent && (result.status === 'ok' || result.status === 'warning') ? { ...result, status: 'warning', warnings: [...result.warnings, dependent] } : result;
+      const switched = conditional ? { switched: { ...(change.switched ?? state.switched), [feature.id]: true as const } } : {};
+      return { ...state, ...change, ...switched, features: { ...state.features, [feature.id]: { bodies: [], ...warned, ...fields } } };
+    };
     const failed: Failed = (code, refs, detail) => ({ state: done({ status: 'error', error: issue(code, refs, detail), warnings: [] }) });
+    // A condition that cannot be evaluated is an error of every type, the sketch included: whether
+    // the feature exists at all is not guessed from a last value (D83).
+    if (errors && has(errors, SUPPRESSED)) return failed('invalidExpression', Object.keys(errors));
     // A suppressed feature is an empty operation; what depends on it ends in an error.
     if (feature.suppressed) return { state: done({ status: 'suppressed', warnings: [] }) };
-    const spec = specOf(feature);
     // A bad expression is an error of the feature. A type that keeps the last valid values (the
     // sketch) is the exception: it is computed with them and reports a warning, so that it stays
     // visible, can be fixed and everything built on it does not fail.
@@ -203,3 +232,20 @@ export class Evaluator {
 
 }
 
+// The warning `unconditionalDependent` (D83) of a feature without a condition: the features with
+// a condition (`state.switched`) its references lead to, each with the paths of the references
+// that name it, in the order of the references. Not transitive: a feature without a condition is
+// not in `switched`, so what follows it is not warned until it gets its own condition.
+function unconditionalDependent(feature: Feature, state: State): Issue | undefined {
+  const paths = new Map<Id, string[]>();
+  for (const ref of specOf(feature).refs(feature)) {
+    const target = refFeature(ref);
+    if (target === undefined || !has(state.switched, target)) continue;
+    const list = paths.get(target) ?? [];
+    if (!list.includes(ref.path)) list.push(ref.path);
+    paths.set(target, list);
+  }
+  if (paths.size === 0) return undefined;
+  const detail = [...paths].map(([id, at]) => `"${id}" at ${at.join(', ')}`).join('; ');
+  return issue('unconditionalDependent', [...paths.keys()], detail);
+}

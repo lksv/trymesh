@@ -28,6 +28,7 @@ import {
   type FieldInfo,
   type FieldMode,
   Fields,
+  SUPPRESSED,
   boolean,
   fail,
   finite,
@@ -186,19 +187,19 @@ export function featureInput<F extends Feature>(f: F): Input<F> {
   return Object.entries(expressions ?? {}).reduce((input, [path, expr]) => withPath(input, path, expr), rest as unknown) as Input<F>;
 }
 
+// The feature one reference leads to: a body gives the feature that created it (a copy `p/2` its
+// pattern, a body `ins/ring` its insertion), every other reference to a feature its ID. An entity
+// belongs to a sketch that is referred to anyway; a stored mesh (D55), a stored document, a
+// parameter and a body of one (D62) are no features and give none.
+export function refFeature(ref: FeatureRef): Id | undefined {
+  if (ref.kind === 'entity' || ref.kind === 'mesh' || ref.kind === 'document' || ref.kind === 'parameter' || ref.kind === 'documentBody') return undefined;
+  return ref.kind === 'body' ? bodyOwner(ref.id).feature : ref.id;
+}
+
 // The features a feature refers to: a plane, a sketch, the feature that created a body, and the
 // extrudes that named a face (a face and an edge exist only after the feature that created them).
 export function featureRefs(f: Feature): Id[] {
-  return [
-    ...new Set(
-      specOf(f)
-        .refs(f)
-        // an entity belongs to a sketch that is referred to anyway; a stored mesh (D55), a stored
-        // document, a parameter and a body of one (D62) are no features
-        .filter((ref) => ref.kind !== 'entity' && ref.kind !== 'mesh' && ref.kind !== 'document' && ref.kind !== 'parameter' && ref.kind !== 'documentBody')
-        .map((ref) => (ref.kind === 'body' ? bodyOwner(ref.id).feature : ref.id)),
-    ),
-  ];
+  return [...new Set(specOf(f).refs(f).map(refFeature).filter((id): id is Id => id !== undefined))];
 }
 
 // What makes an object a variant: its `type` and, for a generated profile, its `generator`. A patch
@@ -405,7 +406,7 @@ function existing<T extends { name: string }>(list: T[], name: unknown, what: st
 // stopped being a driving dimension cease to exist; `changes` sets (a string) or removes (null) the
 // expression of one address.
 // The expressions of an entry of `external` are kept while the entry is there and its kind reads
-// their address (`external/<id>/…`, D68).
+// their address (`external/<id>/…`, D68), and the condition of the suppression always (D83).
 function withConstraints(s: SketchFeature, constraints: Record<Id, Constraint>, changes: Record<FieldPath, Expr | null> = {}): SketchFeature {
   const { expressions: old, ...rest } = s;
   const read = new Map<Id, Set<FieldPath>>();
@@ -415,6 +416,8 @@ function withConstraints(s: SketchFeature, constraints: Record<Id, Constraint>, 
     return (read.get(id) as Set<FieldPath>).has(path);
   };
   const kept = Object.entries({ ...old, ...changes }).filter(([path, expr]) => {
+    // the condition of the suppression of the sketch (D83) is no expression of its content
+    if (path === SUPPRESSED) return expr !== null;
     const [group, id] = path.split('/');
     if (expr !== null && group === 'external') return entryReads(id, path);
     const c = has(constraints, id) ? constraints[id] : undefined;
@@ -565,8 +568,18 @@ export function applyCommand(doc: Document, command: Command): Document {
     }
 
     case 'setSuppressed': {
+      // D83: a string is the condition, evaluated at once through the reader of a new feature (so the
+      // refusals are those of addFeature); a boolean sets the field and removes the condition. The
+      // condition the feature has, sent again, changes nothing and is not evaluated.
       const index = indexOf(doc, cmd.id, 'setSuppressed');
-      return replaceAt(doc, index, { ...doc.features[index], suppressed: boolean(cmd.suppressed, 'setSuppressed.suppressed') });
+      const f = doc.features[index];
+      const { expressions, ...rest } = f;
+      if (typeof cmd.suppressed === 'string' && expressions !== undefined && has(expressions, SUPPRESSED) && cmd.suppressed.trim() === expressions[SUPPRESSED]) return doc;
+      const fields = new Fields('add', {}, () => evaluateParameters(doc.parameters));
+      const suppressed = fields.flag(cmd.suppressed, SUPPRESSED, 'setSuppressed.suppressed');
+      const condition = fields.expressions('setSuppressed')?.[SUPPRESSED];
+      const all = Object.entries({ ...without(expressions ?? {}, (path) => path === SUPPRESSED), ...(condition === undefined ? {} : { [SUPPRESSED]: condition }) }).sort(([a], [b]) => (a < b ? -1 : 1));
+      return replaceAt(doc, index, { ...rest, suppressed, ...(all.length ? { expressions: Object.fromEntries(all) } : {}) } as Feature);
     }
 
     case 'updateFeature': {
@@ -614,6 +627,7 @@ export function applyCommand(doc: Document, command: Command): Document {
       const index = indexOf(doc, cmd.feature, 'setField');
       const f = doc.features[index];
       const path = string(cmd.path, 'setField.path');
+      if (path === SUPPRESSED) fail('setField.path: the suppression is set by the command setSuppressed');
       // An optional field (its description in the registry has a default, which is what its absence
       // means) is reached also while the feature does not have it: the command then adds it.
       const optional = (): boolean => FEATURE_TYPE_INFO[f.type].fields.some((field) => field.path === path && field.spec.default !== undefined && (!field.when || atPath(f, field.when.path) === field.when.equals));

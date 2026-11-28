@@ -52,7 +52,7 @@ export const MESSAGE: Record<IssueCode, string> = {
   noEffect: 'The operation did not change the body.',
   gearMesh: 'The gear cannot be put in mesh with the gear it refers to.',
   gearInterference: 'The tip of one gear of the pair runs into the root of the other.',
-  invalidExpression: 'The expression of a numeric field cannot be evaluated or gives a value outside the range of the field.',
+  invalidExpression: 'The expression of a field cannot be evaluated or gives a value outside the range of the field.',
   invalidExtent: 'The extent cannot use its plane: the tool cannot reach the plane it is to end in, or cannot start in its start plane.',
   invalidHole: 'The dimensions do not make a hole.',
   invalidPattern: 'The counts, the directions and the spans do not make a pattern.',
@@ -68,6 +68,8 @@ export const MESSAGE: Record<IssueCode, string> = {
   insertedIssues: 'The inserted document did not recompute cleanly with the values of this insertion: a feature of it is in error or a check of it fails.',
   notJoined:
     'The added material is not joined to the body: a piece of it touches the body nowhere (or only along an edge or at a point), so the body is in separate pieces after this feature. If a later feature joins them, `pieces` of the query body is 1 at the end; put that feature first to clear this warning.',
+  unconditionalDependent:
+    'The feature refers to a feature that a condition can suppress and has no condition of its own: while that feature is switched off, this one ends in brokenReference (a sketch only loses the source of a projection, which keeps its last place, and a gear its mesh, and uses its parameter rotation). If it belongs to the switched group, give it the same condition (setSuppressed). If it must exist in every variant, take the reference out: stand on or project from something that is always there, or move what it takes from the switched feature into a feature of its own with the condition.',
 };
 // Appended to the detail of a kernelFailure of a union (a combine) and of an add (D76). Its usual
 // cause: the two bodies meet flush at a round rim that two features divided into different polygons

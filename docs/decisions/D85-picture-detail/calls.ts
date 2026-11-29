@@ -11,7 +11,7 @@ import { type FittedCamera, type PictureModel, colorName, fittedCamera, placedCo
 import { VIEWS } from '../../../packages/mcp/src/view-image';
 import { aTurn, chamfer, rod, rodSide, thread, top } from '../../../packages/scenarios/test/thread-kit';
 import type { ViewCameraAfter, ViewImageAbout } from './contract';
-import { CUT_SHADE, EDGE_APART, HIGHEST_FLOOR, LOWEST_SHADE, SMALLEST_SPAN, VIEW_IMAGE_ARGS_AFTER, cameraOf, detailAllowance, reachedBy, shadeFloor } from './contract';
+import { CUT_SHADE, HIGHEST_FLOOR, LINE_APART, LOWEST_SHADE, SMALLEST_SPAN, VIEW_IMAGE_ARGS_AFTER, cameraOf, detailAllowance, reachedBy, shadeFloor } from './contract';
 
 declare function fail(message: string): never;
 // `run` of packages/scenarios/test/kit.ts: the commands executed, the last state returned
@@ -69,8 +69,9 @@ export const cutAwayThere: Call = { view: 'front', section: { plane: XY, offset:
 // - closer than the description of the argument allows
 export const tooClose: Call = { detail: { at: [-40, 0, 35], span: SMALLEST_SPAN / 2 } };
 // - at the smallest span: this model (its largest coordinate is 44 mm, the precision of its
-//   coordinates 0.000044 mm) is not under its precision there, at 0.000125 mm a pixel. A model of
-//   200 mm is; the flag is tested on such a one in view-image.test.ts.
+//   coordinates 0.000044 mm) is not under its precision there, at 0.000125 mm a pixel. A body
+//   whose largest coordinate is 200 mm is (a box from the origin to 200 mm, not one of 200 mm
+//   about the origin); the flag is tested on such a one in view-image.test.ts.
 export const closest: Call = { detail: { at: [-40, 0, 35], span: SMALLEST_SPAN } };
 // - a detail of the user's own camera is not a thing
 export const ofTheUser: Call = { view: 'current', detail: { at: [0, 0, 0], span: 10 } };
@@ -104,6 +105,7 @@ const count = (seen: Seen, color: number): number => {
 };
 const BACKGROUND = 0xf2f4f7;
 const EDGE_COLOR = 0x26303c;
+const THREAD_COLOR = 0x0f766e; // of the helix of a cosmetic thread (`model.ts`)
 // The factor a pixel is a shade of a colour by: its three bytes are those of the colour times
 // one factor, as the rasteriser rounds them. Undefined for a pixel that is none: the background,
 // a line, a blend at a rim.
@@ -243,12 +245,21 @@ export async function scenario20(engine: Engine): Promise<void> {
   // the shading of the pocket runs against that of the wall, which is what reads as a hollow.
   // - Every one of the ten pixels is a shade of the colour of the bowl (not the background, not
   //   a line, not a blend): otherwise the test fails rather than measure something else.
-  // - The pocket on its dark side is more than 12 % darker than the wall under it. Under D82 no
-  //   two faces of a body differ by more (1 − 0.88), so D82's shade cannot pass it, whatever the
-  //   part. Measured, the same at 400 × 300, 800 × 600 and 1600 × 1200:
-  //   6.0 % at 0.88, 10.8 % at 0.80 (answer (b): the assertion is then dropped, not loosened),
-  //   13.8 % at 0.75, 20.5 % at 0.64; on the other side 6.0, 10.3, 13.0 and 20.2 % the other way.
-  //   Points 30° apart give 14.2 % at 0.75 and 32.5° apart 13.5 %.
+  // - A point of the pocket and the point of the wall at the same angle share a normal: their two
+  //   shades agree within 0.01 (measured: 0.008 at most, over eight sizes and five chord
+  //   tolerances). That holds all ten pixels on the two round walls: a point that lands on
+  //   another face is still a shade of the bowl, and fails here (0.2 apart with the points 40°
+  //   from each other, where the outermost leave the wall).
+  // - The pocket on its dark side is more than 12 % darker than the wall under it. On this bowl
+  //   D82 gives 6.0 %; under D82 two faces of a body differ by 12 % at most (1 − 0.88; 12.1 with
+  //   the rounding of a byte). Measured, by the factors, the same at 400 × 300, 800 × 600 and
+  //   1600 × 1200: 6.0 % at 0.88, 10.8 % at 0.80 (answer (b): the assertion is then dropped, not
+  //   loosened), 13.8 % at 0.75, 20.5 % at 0.64; on the other side 6.0, 10.3, 13.0 and 20.2 % the
+  //   other way.
+  // - The margin is 1.0 to 1.8 points: the mesh moves the pair by one step of a byte (13.8 % at
+  //   a chord tolerance of 0.01, 13.0 % at 0.05; the true cylinder gives 13.5 %). It passes from
+  //   a lowest shade of 0.77 down and fails at 0.78, and for points 22.5° to 35° from each other
+  //   (12.6 % and 12.9 %; 11.5 % at 20°). The 25° of the points are in the middle of that window.
   // (The first revision took fixed pixels and the darkest of them; the second round asked for
   // the median of the pocket. The median of points spread evenly over the pocket is the median
   // of the wall: 1 to 4 % apart at any floor. The pair in one column is the measure.)
@@ -265,6 +276,8 @@ export async function scenario20(engine: Engine): Promise<void> {
   const shades = (radius: number, z: number, turned: number): number[] =>
     angles.map((angle) => shadeOf(colorAt(alone, ...pixelOf([radius * Math.cos(towards + turned + angle), radius * Math.sin(towards + turned + angle), z])), bowl) ?? fail('a sampled pixel is not a shade of the bowl'));
   const [pocket, outer] = [shades(37, 30, Math.PI), shades(40, 14, 0)];
+  // pocket[i] and outer[i] share a normal: the same shade, which only the two round walls give
+  if (pocket.some((shade, i) => Math.abs(shade - outer[i]) >= 0.01)) fail('the ten points are on the inner and the outer wall');
   // pocket[i] and outer[4 − i] are on the same side of the picture, one above the other
   const darkSide = pocket.indexOf(Math.min(...pocket));
   if (!(1 - pocket[darkSide] / outer[4 - darkSide] > 1 - HIGHEST_FLOOR)) fail('the pocket of the bowl reads as a hollow');
@@ -327,9 +340,13 @@ export function asMeasured(palette: readonly { color: number; name: string }[]):
   // the floor itself, as the rasteriser multiplies it: 75 · 0.82 rounds down in a double, and
   // a face of this purple at 0.82 would be blue
   if (shadeFloor(0x4b24bd) !== 0.83 || colorName(times(0x4b24bd, shadeFloor(0x4b24bd))) !== colorName(0x4b24bd)) fail('#4b24bd is purple at its floor');
-  // a dark body keeps its edges: a slate that D82 draws 23 from the colour of a line is not drawn nearer
-  if (shadeFloor(0x34495e) !== HIGHEST_FLOOR) fail('a dark slate is drawn from 0.88, as by D82');
-  if (shadeFloor(0x555555) !== LOWEST_SHADE || apart(times(0x555555, LOWEST_SHADE), EDGE_COLOR) < EDGE_APART) fail('a mid grey goes to the lowest shade and stays apart from a line');
+  // a dark body keeps its edges: a slate that the name alone would bring 11 from the colour of
+  // an edge stops 16 from it, at 0.81; a navy that D82 draws 10 from it is drawn as by D82
+  if (shadeFloor(0x34495e) !== 0.81 || apart(times(0x34495e, 0.81), EDGE_COLOR) < LINE_APART) fail('a dark slate is drawn from 0.81');
+  if (shadeFloor(0x2c3e50) !== HIGHEST_FLOOR) fail('a navy is drawn from 0.88, as by D82');
+  if (shadeFloor(0x555555) !== LOWEST_SHADE || apart(times(0x555555, LOWEST_SHADE), EDGE_COLOR) < LINE_APART) fail('a mid grey goes to the lowest shade and stays apart from a line');
+  // and from the helix of a cosmetic thread: no entry of the palette comes near it either
+  for (const entry of palette) if (apart(times(entry.color, shadeFloor(entry.color)), THREAD_COLOR) < LINE_APART) fail(`${entry.name} at its floor is near the colour of a helix`);
   // the cut of a body lies under every shade of its faces
   if (!(CUT_SHADE < LOWEST_SHADE)) fail('the cut is darker than the darkest face');
 }

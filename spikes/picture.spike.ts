@@ -17,11 +17,12 @@
 // PICTURE_SPIKE_OUT=<directory> writes the sample pictures there (PNG).
 // PICTURE_SPIKE_FULL=1 adds the synthetic meshes of 14 000 and 4 000 000 triangles, one and nine
 // samples a pixel, the pictures of 1600 by 1200 and the stack of a hundred plates of test 8, five
-// repeats for the times, the grid of colours of test 10 and tests 11 to 15 (about nine minutes
+// repeats for the times, the grid of colours of test 10 and tests 11 to 15 (about eleven minutes
 // more): those are the record of a measurement, not a guard.
-// Tests 10 to 15 ("round 2") were added on 2026-11-29 for the two revisions of the design after
-// its reviews: they draw with a copy of the rasteriser of D82 patched at run time (see there).
-// The first commit of the implementation that edits a replaced line of `raster.ts` retires them.
+// Tests 10 to 15 ("round 2") were added on 2026-11-29 for the three revisions of the design
+// after its reviews: they draw with a copy of the rasteriser of D82 patched at run time (see there).
+// The first commit of the implementation that edits a replaced line of `raster.ts` retires them:
+// test 10 reported as skipped means that a replacement no longer hits, and is not a pass.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1327,25 +1328,27 @@ function shadesOf(color: number, lowest: number): { from: number; to: number; na
   const sorted = [...cuts].sort((a, b) => b - a);
   return sorted.slice(1).map((from, i) => ({ from, to: sorted[i], name: colorName(timesColor(color, (from + sorted[i]) / 2)) }));
 }
-// The lowest hundredth from which a colour keeps a name `allowed` accepts at every factor up to 1,
-// over every colour the factors give (not a scan by steps); 1 when it has none.
-function floorBy(color: number, allowed: (name: string) => boolean, lowest: number, asComputed = true): number {
+// The lowest hundredth from which every shade of a colour, up to 1, passes `ok`, over every colour
+// the factors give (not a scan by steps); 1 when the colour itself does not.
+function floorWhere(color: number, ok: (shade: number) => boolean, lowest: number, asComputed = true): number {
   const cuts = new Set<number>([lowest, 1]);
   for (const c of channels(color)) for (let k = 0; k < c; k++) if ((k + 0.5) / c > lowest && (k + 0.5) / c < 1) cuts.add((k + 0.5) / c);
   const sorted = [...cuts].sort((a, b) => b - a);
   let floor = 1;
   for (let i = 1; i < sorted.length; i++) {
-    if (!allowed(colorName(timesColor(color, (sorted[i] + sorted[i - 1]) / 2)))) break;
+    if (!ok(timesColor(color, (sorted[i] + sorted[i - 1]) / 2))) break;
     floor = sorted[i];
   }
   // The hundredth itself is the factor of every face turned from the light, and the rasteriser
   // multiplies in floating point: 75 · 0.82 is 61.49999999999999 and rounds to 61, the colour of
   // the stretch below (review, round 2: #4b24bd, "purple", was drawn "blue"). So the hundredth is
-  // asked as it is computed, and the next one taken when the name differs there.
+  // asked as it is computed, and the next one taken when it does not pass there.
   let hundredths = Math.ceil(floor * 100 - 1e-9);
-  while (asComputed && hundredths < 100 && !allowed(colorName(timesColor(color, hundredths / 100)))) hundredths++;
+  while (asComputed && hundredths < 100 && !ok(timesColor(color, hundredths / 100))) hundredths++;
   return Math.min(1, hundredths / 100);
 }
+// The lowest hundredth from which a colour keeps a name `allowed` accepts at every factor up to 1.
+const floorBy = (color: number, allowed: (name: string) => boolean, lowest: number, asComputed = true): number => floorWhere(color, (shade) => allowed(colorName(shade)), lowest, asComputed);
 // The criterion the internal reviewer proposed: the colour keeps its own name.
 const ownFloor = (color: number, lowest = 0.3): number => floorBy(color, (name) => name === colorName(color), lowest);
 // The criterion of the design of round 1 (D82's, asked of one colour): no name of another entry of the palette.
@@ -1356,28 +1359,29 @@ const othersFloor = (color: number, lowest = 0.3): number => {
 };
 // How far two colours are apart: the largest difference of a byte.
 const apartOf = (a: number, b: number): number => Math.max(...channels(a).map((value, k) => Math.abs(value - channels(b)[k])));
-// The colour of an edge (`EDGE_COLOR` of the model of a picture) and how near it a face may come.
+// The colours of the lines of a picture (`EDGE_COLOR` and `THREAD_COLOR` of its model: the edges,
+// and the helix of a cosmetic thread) and how near them a face may come: the largest difference of
+// a byte. Round 3 of the reviews: 24, which round 2 took, holds a slate at D82's floor; at 16 no
+// colour comes within 16 of an edge that D82 does not have there, and a slate gains shade.
 const EDGE = 0x26303c;
-const EDGE_APART = 24;
-// The lowest hundredth from which no shade of the colour, down from 1, is nearer the colour of an
-// edge than `EDGE_APART`: under it the edges of a dark body sink into its faces. 1 when the colour
-// itself is that near.
-function edgeFloor(color: number, lowest: number): number {
-  let floor = 1;
-  for (let hundredths = 100; hundredths >= Math.round(lowest * 100); hundredths--) {
-    if (apartOf(timesColor(color, hundredths / 100), EDGE) < EDGE_APART) break;
-    floor = hundredths / 100;
-  }
-  return floor;
-}
-// The floor of D85 after round 2: by the own name and (`edges`) by the distance from the colour of
-// an edge, not under the lowest shade and not above D82's floor.
+const THREAD = 0x0f766e;
+const LINES = [EDGE, THREAD];
+const LINE_APART = 16;
+// The lowest hundredth from which no shade of the colour, up to 1, is nearer one of `lines` than
+// `apart`: under it the lines on a body sink into its faces. Asked as the floor of the name is, of
+// every colour the factors give and of the hundredth as it is computed (round 3: asked by
+// hundredths alone, a shade between two of them could come a step nearer).
+const lineFloor = (color: number, lowest: number, apart: number, lines: readonly number[] = LINES): number => floorWhere(color, (shade) => lines.every((line) => apartOf(shade, line) >= apart), lowest);
+// The floor of D85: by the own name and by the distance from the colours of the lines, not under
+// the lowest shade and not above D82's floor. `rule`: true for the rule as proposed, false for the
+// name alone, a number for another distance; `lines`: the colours it keeps apart from.
 const HIGHEST = 0.88;
 const floors = new Map<string, number>(); // the rasteriser asks for every triangle
-const shadeFloorOf = (color: number, lowest: number, edges = true): number => {
-  const key = `${color} ${lowest} ${edges}`;
+const shadeFloorOf = (color: number, lowest: number, rule: boolean | number = true, lines: readonly number[] = LINES): number => {
+  const apart = rule === true ? LINE_APART : rule === false ? 0 : rule;
+  const key = `${color} ${lowest} ${apart} ${lines.join()}`;
   let floor = floors.get(key);
-  if (floor === undefined) floors.set(key, (floor = Math.min(HIGHEST, Math.max(lowest, ownFloor(color, lowest), edges ? edgeFloor(color, lowest) : 0))));
+  if (floor === undefined) floors.set(key, (floor = Math.min(HIGHEST, Math.max(lowest, ownFloor(color, lowest), apart > 0 ? lineFloor(color, lowest, apart, lines) : 0))));
   return floor;
 };
 
@@ -1410,10 +1414,10 @@ guard('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of a
   };
   table(
     '10b colours of a model',
-    ['colour', 'its name', 'round 1 by steps', 'round 1 exact', 'own name exact', 'the first other name', 'drawn from, at a lowest shade of 0.5', '0.64', '0.72', '0.75', 'D82', 'at 0.75 with the rule of the edges', 'the darkest face from the colour of a line: by the name alone / with the rule / D82'],
+    ['colour', 'its name', 'round 1 by steps', 'round 1 exact', 'own name exact', 'the first other name', 'drawn from, at a lowest shade of 0.5', '0.64', '0.72', '0.75', 'D82', 'at 0.75 with the rule of the lines, apart 16', 'apart 24', 'the darkest face from the colour of an edge: by the name alone / at 16 / at 24 / D82', 'from the colour of a helix: by the name alone / at 16 / D82'],
     colours.map(([label, color]) => {
       const next = shadesOf(color, 0.3).find((stretch) => stretch.name !== colorName(color));
-      return [`${hexOf(color)}${label ? ` (${label})` : ''}`, colorName(color), scan(color).toFixed(2), Math.max(0.5, othersFloor(color)).toFixed(2), ownFloor(color).toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(color, lowest, false).toFixed(2)), '0.88', shadeFloorOf(color, 0.75).toFixed(2), `${apartOf(timesColor(color, shadeFloorOf(color, 0.75, false)), EDGE)} / ${apartOf(timesColor(color, shadeFloorOf(color, 0.75)), EDGE)} / ${apartOf(timesColor(color, 0.88), EDGE)}`];
+      return [`${hexOf(color)}${label ? ` (${label})` : ''}`, colorName(color), scan(color).toFixed(2), Math.max(0.5, othersFloor(color)).toFixed(2), ownFloor(color).toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(color, lowest, false).toFixed(2)), '0.88', shadeFloorOf(color, 0.75).toFixed(2), shadeFloorOf(color, 0.75, 24).toFixed(2), `${apartOf(timesColor(color, shadeFloorOf(color, 0.75, false)), EDGE)} / ${apartOf(timesColor(color, shadeFloorOf(color, 0.75)), EDGE)} / ${apartOf(timesColor(color, shadeFloorOf(color, 0.75, 24)), EDGE)} / ${apartOf(timesColor(color, 0.88), EDGE)}`, `${apartOf(timesColor(color, shadeFloorOf(color, 0.75, false)), THREAD)} / ${apartOf(timesColor(color, shadeFloorOf(color, 0.75)), THREAD)} / ${apartOf(timesColor(color, 0.88), THREAD)}`];
     }),
   );
   // a grid of colours, every fifth value of each byte: 52³ (the full run: a quarter of a minute)
@@ -1426,9 +1430,10 @@ guard('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of a
       expect(floor).toBeLessThanOrEqual(HIGHEST);
       if (ownFloor(entry.color) <= HIGHEST) for (const stretch of shadesOf(entry.color, floor)) expect(stretch.name).toBe(entry.name);
     }
-    // the rule of the edges moves no entry of the palette: every entry at 0.75 but pink
+    // the rule of the lines moves no entry of the palette, at 16 or at 24: every entry at 0.75 but pink
+    expect(shadeFloorOf(entry.color, 0.75, 24)).toBe(entry.name === 'pink' ? 0.87 : 0.75);
     expect(shadeFloorOf(entry.color, 0.75)).toBe(entry.name === 'pink' ? 0.87 : 0.75);
-    expect(apartOf(timesColor(entry.color, shadeFloorOf(entry.color, 0.75)), EDGE)).toBeGreaterThanOrEqual(EDGE_APART);
+    for (const line of LINES) expect(apartOf(timesColor(entry.color, shadeFloorOf(entry.color, 0.75)), line)).toBeGreaterThanOrEqual(24);
   }
   // The floor itself, as the rasteriser multiplies it: the colour of a face turned from the light
   // has the name of its body. The colours the reviews of round 2 found, and a grid.
@@ -1447,11 +1452,11 @@ guard('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of a
   console.log(`10d of ${asked} colours of a grid (and the same with each byte at 75) with a floor of their own name not above ${HIGHEST}, ${wrong} have another name at the floor itself`);
   expect(wrong).toBe(0);
   // the greys: how many of the 256 levels are drawn from 0.88, as by D82
-  const greys = (edges: boolean): number => Array.from({ length: 256 }, (_, level) => shadeFloorOf((level << 16) | (level << 8) | level, 0.75, edges)).filter((floor) => floor === HIGHEST).length;
-  console.log(`10e of the 256 levels of grey, drawn from ${HIGHEST} as by D82 at a lowest shade of 0.75: ${greys(false)} by the name alone, ${greys(true)} with the rule of the edges`);
+  const greys = (edges: boolean | number): number => Array.from({ length: 256 }, (_, level) => shadeFloorOf((level << 16) | (level << 8) | level, 0.75, edges)).filter((floor) => floor === HIGHEST).length;
+  console.log(`10e of the 256 levels of grey, drawn from ${HIGHEST} as by D82 at a lowest shade of 0.75: ${greys(false)} by the name alone, ${greys(16)} with the rule of the lines at 16, ${greys(24)} at 24`);
 });
 function grid(lowests: number[]): void {
-  const counts = { all: 0, round1Above: 0, ownAbove: 0, ownAt: [0, 0, 0, 0], heldByEdges: 0, nearByName: 0, nearByD82: 0, nearWithRule: 0 };
+  const counts = { all: 0, round1Above: 0, ownAbove: 0, ownAt: [0, 0, 0, 0] };
   for (let r = 0; r < 256; r += 5) for (let g = 0; g < 256; g += 5) for (let b = 0; b < 256; b += 5) {
     const color = (r << 16) | (g << 8) | b;
     counts.all++;
@@ -1461,15 +1466,30 @@ function grid(lowests: number[]): void {
     lowests.forEach((lowest, i) => {
       if (own <= lowest) counts.ownAt[i]++;
     });
-    // the darkest face against the colour of a line, at a lowest shade of 0.75
-    if (shadeFloorOf(color, 0.75) > shadeFloorOf(color, 0.75, false)) counts.heldByEdges++;
-    if (apartOf(timesColor(color, shadeFloorOf(color, 0.75, false)), EDGE) < 16) counts.nearByName++;
-    if (apartOf(timesColor(color, shadeFloorOf(color, 0.75)), EDGE) < 16) counts.nearWithRule++;
-    if (apartOf(timesColor(color, HIGHEST), EDGE) < 16) counts.nearByD82++;
   }
   const share = (count: number): string => `${count} (${fmt((100 * count) / counts.all, 1)} %)`;
   console.log(`\n10c of ${counts.all} colours of a grid: by the rule of round 1 a floor above ${HIGHEST} (flatter than D82): ${share(counts.round1Above)}; by the own name a floor above ${HIGHEST} before the clamp (drawn from ${HIGHEST}, as by D82): ${share(counts.ownAbove)}; drawn from the lowest shade itself: ${lowests.map((lowest, i) => `${lowest}: ${share(counts.ownAt[i])}`).join(', ')}`);
-  console.log(`10c the darkest face within 16 of 255 of the colour of a line: ${share(counts.nearByD82)} by D82, ${share(counts.nearByName)} at 0.75 by the name alone, ${share(counts.nearWithRule)} with the rule of the edges, which holds ${share(counts.heldByEdges)} of the colours above the floor of their name`);
+  // The rule of the lines by how far a face is kept from a line (round 3 of the reviews): what it
+  // holds above the floor of the name, and how near the darkest face of a colour still comes.
+  const colours: number[] = [];
+  for (let r = 0; r < 256; r += 5) for (let g = 0; g < 256; g += 5) for (let b = 0; b < 256; b += 5) colours.push((r << 16) | (g << 8) | b);
+  const percent = (count: number): string => `${fmt((100 * count) / colours.length, 2)} %`;
+  const within = (floorOf: (color: number) => number, line: number, near: number): number => colours.filter((color) => apartOf(timesColor(color, floorOf(color)), line) < near).length;
+  const row = (label: string, floorOf: (color: number) => number): string[] => {
+    const held = colours.filter((color) => floorOf(color) > shadeFloorOf(color, 0.75, false));
+    const greys = Array.from({ length: 256 }, (_, level) => floorOf((level << 16) | (level << 8) | level)).filter((floor) => floor === HIGHEST).length;
+    return [label, `${held.length} (${percent(held.length)})`, `${held.filter((color) => floorOf(color) === HIGHEST).length} (${percent(held.filter((color) => floorOf(color) === HIGHEST).length)})`, floorOf(0x34495e).toFixed(2), floorOf(0x2c3e50).toFixed(2), floorOf(0x404040).toFixed(2), `${within(floorOf, EDGE, 12)} / ${within(floorOf, EDGE, 16)}`, `${within(floorOf, THREAD, 12)} / ${within(floorOf, THREAD, 16)} / ${within(floorOf, THREAD, 24)}`, String(greys)];
+  };
+  table('10f the rule of the lines by its distance, over the grid, at a lowest shade of 0.75', ['the rule', 'held above the floor of the name', 'of them drawn from 0.88', 'slate #34495e from', 'navy #2c3e50', 'anthracite #404040', 'the darkest face within 12 / 16 of an edge', 'within 12 / 16 / 24 of a helix', 'greys drawn from 0.88'], [
+    row('D82 (0.88 for every colour)', () => HIGHEST),
+    row('the name alone', (color) => shadeFloorOf(color, 0.75, false)),
+    ...[13, 16, 20, 24, 32].map((apart) => row(`from an edge, ${apart}`, (color) => shadeFloorOf(color, 0.75, apart, [EDGE]))),
+    ...[16, 24].map((apart) => row(`from an edge and a helix, ${apart}`, (color) => shadeFloorOf(color, 0.75, apart))),
+  ]);
+  // the share held at the other lowest shades of question 60, and what the helix adds
+  const heldAt = (lowest: number, apart: number, lines: readonly number[]): number => colours.filter((color) => shadeFloorOf(color, lowest, apart, lines) > shadeFloorOf(color, lowest, false)).length;
+  console.log(`10f held above the floor of the name by the rule (an edge and a helix / an edge alone), at 16: ${[0.8, 0.75, 0.64].map((lowest) => `${lowest}: ${percent(heldAt(lowest, 16, LINES))} / ${percent(heldAt(lowest, 16, [EDGE]))}`).join(', ')}; at 24: ${[0.8, 0.75, 0.64].map((lowest) => `${lowest}: ${percent(heldAt(lowest, 24, LINES))} / ${percent(heldAt(lowest, 24, [EDGE]))}`).join(', ')}`);
+  console.log(`10f the palette, the darkest face of an entry from the colour of an edge / of a helix at 0.75: ${PALETTE.map((entry) => `${entry.name} ${apartOf(timesColor(entry.color, shadeFloorOf(entry.color, 0.75)), EDGE)} / ${apartOf(timesColor(entry.color, shadeFloorOf(entry.color, 0.75)), THREAD)}`).join(', ')}`);
 }
 
 // The mean of the three bytes of a pixel.
@@ -1560,6 +1580,34 @@ round2('12 the cut beside the faces: the colour of a cut inside the range of the
   table('12b the colour of a cut by the entry of the palette', ['entry', '0.7', 'its name', '0.6', 'its name', '0.5', 'its name', 'half way to white', 'its name', 'from the background, of 255'], PALETTE.map((entry) => [entry.name, ...[0.7, 0.6, 0.5].flatMap((factor) => [hexOf(timesColor(entry.color, factor)), colorName(timesColor(entry.color, factor))]), hexOf(towardsWhite(entry.color, 0.5)), colorName(towardsWhite(entry.color, 0.5)), String(apartOf(towardsWhite(entry.color, 0.5), BACKGROUND))]));
 });
 
+// The rules of the shade that 12c and 12d compare: D82's, a lowest shade of 0.75 by the name alone,
+// and the same with a face kept 16 and 24 from the colours of the lines.
+const RULES: [string, number, number, boolean | number][] = [['D82: 0.88, the cut 0.7', 0.88, 0.7, false], ['0.75 by the name alone, the cut 0.6', 0.75, 0.6, false], ['0.75, a face 16 from a line, the cut 0.6', 0.75, 0.6, 16], ['0.75, a face 24 from a line, the cut 0.6', 0.75, 0.6, 24]];
+// The pixels of a picture that are the colour of an edge, by what they are drawn over (the same
+// picture without its lines): a pure face (an exact shade of a body, not under its floor), a cut,
+// or anything else (a blend at a rim). `weak`: within 12 of 255 of the colour of an edge.
+function edgesOver(model: PictureModel, view: ViewCamera, width: number, height: number, floor: (color: number) => number, cuts: Set<number>): { face: number; weakFace: number; cut: number; weakCut: number; blend: number; weakBlend: number; darkest: number; lightest: number } {
+  const whole = d82(model, view, width, height, { floor }).rgb;
+  const noLines = d82({ ...model, lines: [] }, view, width, height, { floor }).rgb;
+  const pureFace = (pixel: number): boolean => model.bodies.some((body) => (shadeOfColor(pixel, body.color) ?? 0) >= floor(body.color) - 0.005);
+  const counts = { face: 0, weakFace: 0, cut: 0, weakCut: 0, blend: 0, weakBlend: 0, darkest: 255, lightest: 0 };
+  for (let i = 0; i < whole.length; i += 3) {
+    const under = packed(noLines, i);
+    if (under !== BACKGROUND && !cuts.has(under) && pureFace(under)) {
+      // the brightness of the faces of the picture, lines or not: how much shade the bodies have
+      const light = (noLines[i] + noLines[i + 1] + noLines[i + 2]) / 3;
+      counts.darkest = Math.min(counts.darkest, light);
+      counts.lightest = Math.max(counts.lightest, light);
+    }
+    if (packed(whole, i) !== EDGE || under === BACKGROUND || under === EDGE) continue;
+    const weak = apartOf(under, EDGE) < 12 ? 1 : 0;
+    if (cuts.has(under)) (counts.cut++, (counts.weakCut += weak));
+    else if (pureFace(under)) (counts.face++, (counts.weakFace += weak));
+    else (counts.blend++, (counts.weakBlend += weak));
+  }
+  return counts;
+}
+
 round2('12c dark colours of a model: the edges on the faces and on the cut', () => {
   // The bowl and the lid in colours a model gives them (`colors: "model"`), cut, from iso. A pixel
   // of an edge is weak when what it is drawn over is within 12 of 255 of the colour of a line.
@@ -1568,31 +1616,39 @@ round2('12c dark colours of a model: the edges on the faces and on the cut', () 
   for (const [label, bowl, lid] of [['the palette', 0x4e79a7, 0xf28e2b], ['a dark housing', 0x34495e, 0x555555], ['navy and brown', 0x2c3e50, 0x4b3621], ['slate and anthracite', 0x708090, 0x404040]] as [string, number, number][]) {
     const byOld = new Map<number, number>(s.legend.map((entry, i) => [parse(entry.color), [bowl, lid][i]]));
     const cutBody = new Map<number, number>(s.legend.filter((entry) => entry.cutColor).map((entry) => [parse(entry.cutColor as string), byOld.get(parse(entry.color)) as number]));
-    for (const [way, lowest, cut, edges] of [['D82: 0.88, the cut 0.7', 0.88, 0.7, false], ['0.75 by the name alone, the cut 0.6', 0.75, 0.6, false], ['0.75 with the rule of the edges, the cut 0.6', 0.75, 0.6, true]] as [string, number, number, boolean][]) {
+    for (const [way, lowest, cut, rule] of RULES) {
       const model: PictureModel = { ...s.model, bodies: s.model.bodies.map((body) => ({ ...body, color: byOld.get(body.color) as number })), fills: s.model.fills.map((fill) => ({ ...fill, color: timesColor(cutBody.get(fill.color) as number, cut) })) };
-      const floor = (color: number): number => shadeFloorOf(color, lowest, edges);
-      const whole = d82(model, s.view, s.width, s.height, { floor }).rgb;
-      const noLines = d82({ ...model, lines: [] }, s.view, s.width, s.height, { floor }).rgb;
-      const cuts = new Set([bowl, lid].map((color) => timesColor(color, cut)));
-      let [onFaces, weakOnFaces, onCuts, weakOnCuts] = [0, 0, 0, 0];
-      for (let i = 0; i < whole.length; i += 3) {
-        if (packed(whole, i) !== EDGE) continue;
-        const under = packed(noLines, i);
-        if (under === BACKGROUND || under === EDGE) continue;
-        const weak = apartOf(under, EDGE) < 12;
-        if (cuts.has(under)) {
-          onCuts++;
-          if (weak) weakOnCuts++;
-        } else {
-          onFaces++;
-          if (weak) weakOnFaces++;
-        }
-      }
-      keep(`dark-${label.replace(/ /g, '-')}-${way.replace(/[ ,:]+/g, '-')}`, whole, s.width, s.height);
-      rows.push([label, way, [bowl, lid].map((color) => `${hexOf(color)} ${floor(color).toFixed(2)}`).join(', '), [bowl, lid].map((color) => String(apartOf(timesColor(color, floor(color)), EDGE))).join(', '), [bowl, lid].map((color) => String(apartOf(timesColor(color, cut), EDGE))).join(', '), `${weakOnFaces} of ${onFaces}`, `${weakOnCuts} of ${onCuts}`]);
+      const floor = (color: number): number => shadeFloorOf(color, lowest, rule);
+      const over = edgesOver(model, s.view, s.width, s.height, floor, new Set([bowl, lid].map((color) => timesColor(color, cut))));
+      keep(`dark-${label.replace(/ /g, '-')}-${way.replace(/[ ,:]+/g, '-')}`, d82(model, s.view, s.width, s.height, { floor }).rgb, s.width, s.height);
+      rows.push([label, way, [bowl, lid].map((color) => `${hexOf(color)} ${floor(color).toFixed(2)}`).join(', '), [bowl, lid].map((color) => String(apartOf(timesColor(color, floor(color)), EDGE))).join(', '), [bowl, lid].map((color) => String(apartOf(timesColor(color, cut), EDGE))).join(', '), `${over.weakFace} of ${over.face}`, `${over.weakBlend} of ${over.blend}`, `${over.weakCut} of ${over.cut}`]);
     }
   }
-  table('12c the bowl and the lid, cut, iso, in colours of a model: the pixels of edges that are weak', ['colours', 'the lowest shade and the cut', 'the floors', 'the darkest face from a line, of 255', 'the cut from a line', 'weak pixels of edges over faces', 'over a cut'], rows);
+  table('12c the bowl and the lid, cut, iso, in colours of a model: the pixels of edges that are weak', ['colours', 'the lowest shade and the cut', 'the floors', 'the darkest face from an edge, of 255', 'the cut from an edge', 'weak pixels of edges over a pure face', 'over a blend at a rim', 'over a cut'], rows);
+});
+
+round2('12d dark colours of a model, not cut: the edges on the faces and the shade the body gains, by the rule', () => {
+  // Pictures with no cut, so that what is under an edge is a face or a blend of two faces: the
+  // slate bowl alone, the bowl with the lid lifted, the plain part and the tapped plate in slate.
+  const rows: string[][] = [];
+  for (const [label, engine, args, colours] of [
+    ['the bowl alone, slate', bowlAndLid(14), { bodies: ['bowl'] }, [0x34495e]],
+    ['the bowl and the lid lifted, slate and anthracite', bowlAndLid(14), {}, [0x34495e, 0x404040]],
+    ['the bowl alone, navy', bowlAndLid(14), { bodies: ['bowl'] }, [0x2c3e50]],
+    ['the plain part, slate', plainPart(), {}, [0x34495e]],
+    ['the tapped plate, slate', tappedPlate(), {}, [0x34495e]],
+  ] as [string, Engine, Args, number[]][]) {
+    const s = ask(engine, args);
+    const byOld = new Map<number, number>(s.legend.map((entry, i) => [parse(entry.color), colours[i % colours.length]]));
+    const model: PictureModel = { ...s.model, bodies: s.model.bodies.map((body) => ({ ...body, color: byOld.get(body.color) as number })) };
+    for (const [way, lowest, , rule] of RULES) {
+      const floor = (color: number): number => shadeFloorOf(color, lowest, rule);
+      const over = edgesOver(model, s.view, s.width, s.height, floor, new Set());
+      keep(`dark-not-cut-${label.replace(/[ ,]+/g, '-')}-${way.replace(/[ ,:]+/g, '-')}`, d82(model, s.view, s.width, s.height, { floor }).rgb, s.width, s.height);
+      rows.push([label, way.replace(/, the cut 0\.\d/, ''), colours.map((color) => `${hexOf(color)} ${floor(color).toFixed(2)}`).join(', '), `${over.weakFace} of ${over.face}`, `${over.weakBlend} of ${over.blend}`, `${fmt(over.darkest)} to ${fmt(over.lightest)}`, `${fmt(100 * (1 - over.darkest / over.lightest))} %`]);
+    }
+  }
+  table('12d colours of a model, not cut, iso: the pixels of edges that are weak, and the shade of the faces', ['picture', 'the rule', 'the floors', 'weak pixels of edges over a pure face', 'over a blend at a rim', 'the brightness of the faces', 'from the darkest to the lightest'], rows);
 });
 
 round2('13 a detail by the rasteriser of D82: the tolerances, the lines, the border, the time', () => {
@@ -1858,15 +1914,16 @@ round2('15d the hollow of the bowl by points derived from the camera', () => {
   // side away from the camera, and five on its outer wall under the thread (radius 40, z = 14) on
   // the side of the camera, each 25° from the next; where they land is asked of the camera.
   const rows: string[][] = [];
-  // the points 25° apart, as the scenario has them, and (at 800 x 600) 30° and 32.5° apart
-  for (const [width, height, apart] of [[800, 600, 25], [1600, 1200, 25], [400, 300, 25], [800, 600, 30], [800, 600, 32.5]] as const) {
+  // the points 25° apart, as the scenario has them, and (at 800 x 600) other spreads: the window
+  // in which the assertion holds (round 3 of the reviews)
+  for (const [width, height, apart] of [[800, 600, 25], [1600, 1200, 25], [400, 300, 25], [800, 600, 20], [800, 600, 22.5], [800, 600, 27.5], [800, 600, 30], [800, 600, 32.5], [800, 600, 35], [800, 600, 40]] as const) {
     const s = ask(bowlAndLid(14), { bodies: ['bowl'], width, height });
     const color = parse(s.legend[0].color);
     const towards = Math.atan2(s.fitted.back[1], s.fitted.back[0]); // the side of the camera, about the axis of the bowl
     const angles = [-2, -1, 0, 1, 2].map((step) => (step * apart * Math.PI) / 180);
     const pocket = angles.map((angle) => pixelOf(s.fitted, width, height, [37 * Math.cos(towards + Math.PI + angle), 37 * Math.sin(towards + Math.PI + angle), 30]));
     const outer = angles.map((angle) => pixelOf(s.fitted, width, height, [40 * Math.cos(towards + angle), 40 * Math.sin(towards + angle), 14]));
-    for (const floor of [0.88, 0.8, 0.75, 0.64]) {
+    for (const floor of width === 800 && apart === 25 ? [0.88, 0.8, 0.78, 0.77, 0.75, 0.64] : [0.88, 0.8, 0.75, 0.64]) {
       const { rgb } = d82(s.model, s.view, width, height, { floor: () => floor });
       const at = ([x, y]: [number, number]): number => packed(rgb, 3 * (y * width + x));
       const shades = [...pocket, ...outer].map((pixel) => shadeOfColor(at(pixel), color));
@@ -1876,12 +1933,13 @@ round2('15d the hollow of the bowl by points derived from the camera', () => {
         // the pair the scenario asserts: the pocket on its dark side against the wall in the same column, by their shades
         const [inner, wall] = [shades.slice(0, 5).map((shade) => shade ?? 1), shades.slice(5).map((shade) => shade ?? 1)];
         const dark = inner.indexOf(Math.min(...inner));
-        return `${fmt(100 * (1 - inner[dark] / wall[4 - dark]), 1)} % (columns ${pocket[dark][0]} and ${outer[4 - dark][0]}); the other side ${fmt(100 * (1 - wall[dark] / inner[4 - dark]), 1)} % the other way`;
-      })()]);
+        return `${fmt(100 * (1 - inner[dark] / wall[4 - dark]), 2)} % (columns ${pocket[dark][0]} and ${outer[4 - dark][0]}); the other side ${fmt(100 * (1 - wall[dark] / inner[4 - dark]), 2)} % the other way`;
+      })(), // a point of the pocket and the point of the wall at its angle share a normal: how far their two shades are apart
+      fmt(Math.max(...[0, 1, 2, 3, 4].map((i) => Math.abs((shades[i] ?? 9) - (shades[5 + i] ?? 0)))), 3)]);
     }
     if (width === 800 && apart === 25) console.log(`\n15d at 800 x 600 the points of the pocket land at ${pocket.map((p) => p.join(',')).join(' ')} and those of the wall at ${outer.map((p) => p.join(',')).join(' ')}`);
   }
-  table('15d the bowl alone, iso: five pixels of the pocket and five of the outer wall, by the camera', ['size', 'the points apart', 'floor', 'shades of the body', 'the pocket, sorted', 'the outer wall, sorted', 'the median of the pocket under the lightest of the wall', 'the darkest of the pocket under it', 'the darkest shade under the lightest, of the ten', 'the pocket on its dark side under the wall in its column'], rows);
+  table('15d the bowl alone, iso: five pixels of the pocket and five of the outer wall, by the camera', ['size', 'the points apart', 'floor', 'shades of the body', 'the pocket, sorted', 'the outer wall, sorted', 'the median of the pocket under the lightest of the wall', 'the darkest of the pocket under it', 'the darkest shade under the lightest, of the ten', 'the pocket on its dark side under the wall in its column, by the factors', 'a point of the pocket against the point of the wall at its angle: the largest difference of the two factors'], rows);
 });
 
 // The length of the loops of a region, in millimetres.

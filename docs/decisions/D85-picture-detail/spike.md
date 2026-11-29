@@ -1,6 +1,6 @@
 # D85 The picture of the server: the spike
 
-**State: measured on 2026-11-28 and, after each of the two rounds of reviews of the design, on 2026-11-29, on the branch `d85/picture-detail` (`d77/picture` until the number was taken). Sections A to J were measured on `master` at `9b60193`, before it had a rasteriser; K and L on `master` at `1ed7b8d`, which has D82; M to R ("Round 2" of the measuring, which holds what both rounds of reviews asked for) on the same `master`, with a copy of the rasteriser of D82. Where round 2 corrects a claim of the first day, the claim is corrected in place and says so.** The prototype lives in the spike, [`spikes/picture.spike.ts`](../../../spikes/picture.spike.ts), and is not engine code.
+**State: measured on 2026-11-28 and, after each of the three rounds of reviews of the design, on 2026-11-29, on the branch `d85/picture-detail` (`d77/picture` until the number was taken). Sections A to J were measured on `master` at `9b60193`, before it had a rasteriser; K and L on `master` at `1ed7b8d`, which has D82; M to R ("Round 2" of the measuring, which holds what the rounds of reviews asked for) on the same `master`, with a copy of the rasteriser of D82. Where round 2 corrects a claim of the first day, the claim is corrected in place and says so.** The prototype lives in the spike, [`spikes/picture.spike.ts`](../../../spikes/picture.spike.ts), and is not engine code.
 
 **How the question changed.** The spike was written for the row "A picture of the model without the app" of the backlog: can a rasteriser of the bodies' meshes, written in plain TypeScript with no library, draw the bodies of the engine well enough for an AI to check a shape by, and what does it cost? While it was measured, `master` merged the branch of the Gridfinity findings, which had designed, reviewed and implemented that row as D82 (`packages/mcp/src/picture/`: `rasterPicture`, `pngOf`, `serverView`; [gridfinity/m7-render-without-app.md](../../gridfinity/m7-render-without-app.md)). So the first question is answered twice, by two rasterisers written apart, and the spike went on to a second: **what does the picture of the server, as D82 draws it, still lack?** The design is [design.md](design.md).
 
@@ -12,7 +12,7 @@
 4. **The rasteriser of D82 is two to five times slower than a scan by rows** where faces lie over each other: 136 and 364 ms against 93 and 86 ms on the joint cut at 800 by 600, 8.3 s against 1.8 s on its own worst case and 12.3 s against 2.0 to 3.0 s on that case cut (K, Q). The triangles a cut removes whole are walked for nothing: leaving them out takes 7 to 31 % off a cut view in the last run (3 to 23 % in the one before), with the same bytes (Q).
 5. **A detail by D82's rasteriser needs three small rules** (P): the allowance of a hidden line by the pixel, not by the model (34 of 46 details are the same picture either way; where they differ a hidden stub shows); the neighbours of a line outside the picture left out (ticks on the border otherwise); of the walk of a segment only the steps that can land in the picture (1.8 s of lines at a span of 0.02 mm otherwise). `SAME_DEPTH` must stay by the size of the model, and the model of a detail can stay that of the whole request: leaving out the bodies the frame does not reach changes no pixel and saves no time.
 6. **What a picture can be asked in a test** (R): the area of a cut within a pixel along its outline; whether two cuts keep apart, in pixels of a row; the silhouette of a thread to a pixel; a hollow, by the shade of points of the model found through the camera of the picture.
-7. **A floor by the name of a colour alone costs a dark colour of a model its edges** (O): the darkest face of a slate comes from 23 to 11 of 255 from the colour of a line. Held 24 from that colour, a dark body is drawn as D82 draws it, and no entry of the palette is moved.
+7. **A floor by the name of a colour alone costs a dark colour of a model its edges** (M, O): the darkest face of a slate comes from 23 to 11 of 255 from the colour of an edge, and 1 852 of 15 789 pixels of the edges of a slate bowl lie over a face within 12 of their colour, where D82 has none. With a face kept 16 from the colours of the lines there are none again and the slate keeps part of the shade (19 % between its darkest and lightest face, against 24 % and D82's 12); kept 24, it is D82's picture. No entry of the palette is moved by either.
 
 ## What was built
 
@@ -265,11 +265,11 @@ D82 draws a face in its colour times `floor + (1 − floor) · max(0, n · l)` w
 
 ## Round 2: after the reviews of the design
 
-Measured on 2026-11-29, on the branch `d85/picture-detail` with `master` at `1ed7b8d`, for the two revisions of the design after its two rounds of reviews ([design.md](design.md), "Reviews"); what the second round asked for is marked "second round". The reviews asked for D82's own rasteriser where the first half had used the prototype, so tests 10 to 15 of the spike draw with **a copy of `packages/mcp/src/picture/raster.ts` made at run time**: its source read as text, twelve named replacements, each of which must hit exactly once, and the result imported from a temporary directory. The copy takes a `Probe`: a camera in place of the fitted one, a floor of the shade per colour, the two tolerances as functions, and three switches (the walk of a line entered and left at the picture, by the index of its steps; a neighbour of a line outside the picture left out of the nine; a triangle whose corners are all cut away not walked). Without a probe it is D82's code line for line, and test 10 holds two pictures of it to the bytes of `rasterPicture`; with the three switches on, the same two pictures of fitted views are still those bytes. The way of patching is that of the probe of the internal reviewer of round 1. When `raster.ts` changes so that a replacement no longer hits, tests 10 to 15 are skipped with a line that says so: the first commit of the implementation that edits a replaced line retires them (design, "What is pinned").
+Measured on 2026-11-29, on the branch `d85/picture-detail` with `master` at `1ed7b8d`, for the three revisions of the design after its three rounds of reviews ([design.md](design.md), "Reviews"); what the second and the third round asked for is marked "second round" and "third round". The reviews asked for D82's own rasteriser where the first half had used the prototype, so tests 10 to 15 of the spike draw with **a copy of `packages/mcp/src/picture/raster.ts` made at run time**: its source read as text, twelve named replacements, each of which must hit exactly once, and the result imported from a temporary directory. The copy takes a `Probe`: a camera in place of the fitted one, a floor of the shade per colour, the two tolerances as functions, and three switches (the walk of a line entered and left at the picture, by the index of its steps; a neighbour of a line outside the picture left out of the nine; a triangle whose corners are all cut away not walked). Without a probe it is D82's code line for line, and test 10 holds two pictures of it to the bytes of `rasterPicture`; with the three switches on, the same two pictures of fitted views are still those bytes. The way of patching is that of the probe of the internal reviewer of round 1. When `raster.ts` changes so that a replacement no longer hits, tests 10 to 15 are skipped with a line that says so: the first commit of the implementation that edits a replaced line retires them (design, "What is pinned").
 
-**What runs by default.** Tests 11 to 15, the grid of colours of test 10 and the repeats of the times of tests 1 to 9 run only with `PICTURE_SPIKE_FULL=1`, as the sweeps of the other spikes do (second round: the file had become the longest of the checks before a commit). The default run keeps tests 1 to 9, each picture drawn once, and of test 10 the byte check of the copy against `rasterPicture` and the floors of the palette and of the colours of a model: 40 s (39.0 and 40.4 s in two runs), where it took two and a half minutes.
+**What runs by default.** Tests 11 to 15, the grid of colours of test 10 and the repeats of the times of tests 1 to 9 run only with `PICTURE_SPIKE_FULL=1`, as the sweeps of the other spikes do (second round: the file had become the longest of the checks before a commit). The default run keeps tests 1 to 9, each picture drawn once, and of test 10 the byte check of the copy against `rasterPicture` and the floors of the palette and of the colours of a model: 40 s (39.0 and 40.4 s in two runs), where it took two and a half minutes. **A skipped test 10 is not a pass** (third round: Opus): when a replacement no longer hits, the run stays green with a line that says so, and that line means "retire tests 10 to 15 now", in the commit that edited `raster.ts`.
 
-The times are of the same machine as above (Apple M5, Node 25.9, one thread). The tables below are those of one full run made after the second round (`PICTURE_SPIKE_FULL=1`, tests 10 to 15: 8 min 34 s); the times of P and Q are the smallest of five runs, of two for the stacks of plates; the times of the lines by the span and of the details of the joint are of one run. Between two full runs a time moves by a tenth or more, so where the design quotes a range it is that of this run.
+The times are of the same machine as above (Apple M5, Node 25.9, one thread). The tables below are those of one full run made after the second round (`PICTURE_SPIKE_FULL=1`, tests 10 to 15: 8 min 34 s), and those of the rule of the lines and of the hollow (M, O, R) of a run of their tests after the third (test 10 then takes two and a half minutes for its grid, so the full run about eleven); the times of P and Q are the smallest of five runs, of two for the stacks of plates; the times of the lines by the span and of the details of the joint are of one run. Between two full runs a time moves by a tenth or more, so where the design quotes a range it is that of this run.
 
 ### M. The floor of a colour, exactly
 
@@ -293,40 +293,59 @@ Two criteria: **no name of another entry of the palette** (D82's test, asked of 
 - By its own name blue and orange hold from 0.63, green from 0.64, pink from 0.87, the other six from 0.52 or lower. **At a lowest shade of 0.64 or more every entry but pink is drawn from the lowest shade**, and the two criteria give the same floors.
 - "dark blue" is not the name of another entry, so D82's criterion lets blue go to 0.5; by its own name it stops at 0.63.
 
-**Colours of a model** the reviews named, one that a scan by steps passes wrongly, one whose floor falls on a change of a byte, and dark ones (second round). The last two columns are of the rule of the edges, below:
+**Colours of a model** the reviews named, one that a scan by steps passes wrongly, one whose floor falls on a change of a byte, and dark ones (second round). The last four columns are of the rule of the lines, below (third round):
 
-| Colour | Its name | The first design, by steps | The first design, exact | Its own name, exact | The first other name | Drawn from, at a lowest shade of 0.5 | 0.64 | 0.72 | 0.75 | D82 | At 0.75 with the rule of the edges | The darkest face from the colour of a line, of 255: by the name alone / with the rule / D82 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| #c0c0c0 (silver) | light grey | 1.00 | 1.00 | 1.00 | grey under 0.9974 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 131 / 131 / 131 |
-| #cccccc | light grey | 0.94 | 0.94 | 0.94 | grey under 0.9387 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 142 / 142 / 142 |
-| #d3d3d3 (light grey) | light grey | 0.91 | 0.91 | 0.91 | grey under 0.9076 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 148 / 148 / 148 |
-| #d0d5db | light grey | 0.90 | 0.90 | 0.90 | grey under 0.8966 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 145 / 145 / 145 |
-| #e5e4e2 | light grey | 0.85 | 0.85 | 0.85 | grey under 0.8406 | 0.85 | 0.85 | 0.85 | 0.85 | 0.88 | 0.85 | 157 / 157 / 164 |
-| #add8e6 (light blue) | light blue | 0.95 | 0.95 | 0.95 | blue under 0.9500 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 142 / 142 / 142 |
-| #9ecae1 | light blue | 1.00 | 1.00 | 1.00 | blue under 0.9978 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 138 / 138 / 138 |
-| #fa8072 (salmon) | pink | 0.99 | 0.99 | 0.99 | red under 0.9820 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 182 / 182 / 182 |
-| #ffffa0 | light yellow | 0.93 | 0.93 | 0.93 | yellow under 0.9219 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 186 / 186 / 186 |
-| #d8bfd8 (thistle) | light purple | 0.94 | 0.94 | 0.94 | purple under 0.9398 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 152 / 152 / 152 |
-| #f08a8a | pink | 0.95 | 0.95 | 0.95 | red under 0.9457 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 173 / 173 / 173 |
-| #00b6d9 (codex 5) | teal | 0.50 | 0.78 | 0.78 | blue under 0.7720 | 0.78 | 0.78 | 0.78 | 0.78 | 0.88 | 0.78 | 109 / 109 / 131 |
-| #34495e (a dark housing) | dark blue | 0.50 | 0.50 | 0.50 | black under 0.4947 | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.88 | 11 / 23 / 23 |
-| #1abc9c | teal | 0.50 | 0.50 | 0.72 | dark teal under 0.7115 | 0.72 | 0.72 | 0.72 | 0.75 | 0.88 | 0.75 | 93 / 93 / 117 |
-| #c0392b | red | 0.50 | 0.50 | 0.65 | dark red under 0.6484 | 0.65 | 0.65 | 0.72 | 0.75 | 0.88 | 0.75 | 106 / 106 / 131 |
-| #4b24bd (round 2) | purple | 0.83 | 0.83 | 0.83 | blue under 0.8200 | 0.83 | 0.83 | 0.83 | 0.83 | 0.88 | 0.83 | 97 / 97 / 106 |
-| #2c3e50 (navy) | dark blue | 0.50 | 0.50 | 0.59 | black under 0.5813 | 0.59 | 0.64 | 0.72 | 0.75 | 0.88 | 0.88 | 5 / 10 / 10 |
-| #555555 | dark grey | 0.50 | 0.50 | 0.60 | black under 0.5941 | 0.60 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 26 / 26 / 37 |
-| #404040 (anthracite) | dark grey | 0.50 | 0.50 | 0.79 | black under 0.7891 | 0.79 | 0.79 | 0.79 | 0.79 | 0.88 | 0.88 | 13 / 18 / 18 |
-| #1f1f1f | black | 0.50 | 0.50 | 0.30 | none | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 37 / 37 / 33 |
-| #708090 (slate) | grey | 0.50 | 0.50 | 0.70 | dark grey under 0.6979 | 0.70 | 0.70 | 0.72 | 0.75 | 0.88 | 0.75 | 48 / 48 / 67 |
-| #4b3621 | brown | 0.50 | 0.50 | 0.49 | black under 0.4867 | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 35 / 35 / 31 |
-| #8b0000 | dark red | 0.50 | 0.50 | 0.30 | none | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 66 / 66 / 84 |
+| Colour | Its name | The first design, by steps | The first design, exact | Its own name, exact | The first other name | Drawn from, at a lowest shade of 0.5 | 0.64 | 0.72 | 0.75 | D82 | At 0.75 with a face kept 16 from the colours of the lines | Kept 24 | The darkest face from the colour of an edge, of 255: by the name alone / at 16 / at 24 / D82 | From the colour of a helix: by the name alone / at 16 / D82 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| #c0c0c0 (silver) | light grey | 1.00 | 1.00 | 1.00 | grey under 0.9974 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 131 / 131 / 131 / 131 | 154 / 154 / 154 |
+| #cccccc | light grey | 0.94 | 0.94 | 0.94 | grey under 0.9387 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 142 / 142 / 142 / 142 | 165 / 165 / 165 |
+| #d3d3d3 (light grey) | light grey | 0.91 | 0.91 | 0.91 | grey under 0.9076 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 148 / 148 / 148 / 148 | 171 / 171 / 171 |
+| #d0d5db | light grey | 0.90 | 0.90 | 0.90 | grey under 0.8966 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 145 / 145 / 145 / 145 | 168 / 168 / 168 |
+| #e5e4e2 | light grey | 0.85 | 0.85 | 0.85 | grey under 0.8406 | 0.85 | 0.85 | 0.85 | 0.85 | 0.88 | 0.85 | 0.85 | 157 / 157 / 157 / 164 | 180 / 180 / 187 |
+| #add8e6 (light blue) | light blue | 0.95 | 0.95 | 0.95 | blue under 0.9500 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 142 / 142 / 142 / 142 | 137 / 137 / 137 |
+| #9ecae1 | light blue | 1.00 | 1.00 | 1.00 | blue under 0.9978 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 138 / 138 / 138 / 138 | 124 / 124 / 124 |
+| #fa8072 (salmon) | pink | 0.99 | 0.99 | 0.99 | red under 0.9820 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 182 / 182 / 182 / 182 | 205 / 205 / 205 |
+| #ffffa0 | light yellow | 0.93 | 0.93 | 0.93 | yellow under 0.9219 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 186 / 186 / 186 / 186 | 209 / 209 / 209 |
+| #d8bfd8 (thistle) | light purple | 0.94 | 0.94 | 0.94 | purple under 0.9398 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 152 / 152 / 152 / 152 | 175 / 175 / 175 |
+| #f08a8a | pink | 0.95 | 0.95 | 0.95 | red under 0.9457 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 | 173 / 173 / 173 / 173 | 196 / 196 / 196 |
+| #00b6d9 (codex 5) | teal | 0.50 | 0.78 | 0.78 | blue under 0.7720 | 0.78 | 0.78 | 0.78 | 0.78 | 0.88 | 0.78 | 0.78 | 109 / 109 / 109 / 131 | 59 / 59 / 81 |
+| #34495e (a dark housing) | dark blue | 0.50 | 0.50 | 0.50 | black under 0.4947 | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.81 | 0.88 | 11 / 16 / 23 / 23 | 63 / 59 / 54 |
+| #1abc9c | teal | 0.50 | 0.50 | 0.72 | dark teal under 0.7115 | 0.72 | 0.72 | 0.72 | 0.75 | 0.88 | 0.75 | 0.76 | 93 / 93 / 95 / 117 | 23 / 23 / 47 |
+| #c0392b | red | 0.50 | 0.50 | 0.65 | dark red under 0.6484 | 0.65 | 0.65 | 0.72 | 0.75 | 0.88 | 0.75 | 0.75 | 106 / 106 / 106 / 131 | 129 / 129 / 154 |
+| #4b24bd (round 2) | purple | 0.83 | 0.83 | 0.83 | blue under 0.8200 | 0.83 | 0.83 | 0.83 | 0.83 | 0.88 | 0.83 | 0.83 | 97 / 97 / 97 / 106 | 88 / 88 / 86 |
+| #2c3e50 (navy) | dark blue | 0.50 | 0.50 | 0.59 | black under 0.5813 | 0.59 | 0.64 | 0.72 | 0.75 | 0.88 | 0.88 | 0.88 | 5 / 10 / 10 / 10 | 71 / 63 / 63 |
+| #555555 | dark grey | 0.50 | 0.50 | 0.60 | black under 0.5941 | 0.60 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 0.75 | 26 / 26 / 26 / 37 | 54 / 54 / 60 |
+| #404040 (anthracite) | dark grey | 0.50 | 0.50 | 0.79 | black under 0.7891 | 0.79 | 0.79 | 0.79 | 0.79 | 0.88 | 0.84 | 0.88 | 13 / 16 / 18 / 18 | 67 / 64 / 62 |
+| #1f1f1f | black | 0.50 | 0.50 | 0.30 | none | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 0.75 | 37 / 37 / 37 / 33 | 95 / 95 / 91 |
+| #708090 (slate) | grey | 0.50 | 0.50 | 0.70 | dark grey under 0.6979 | 0.70 | 0.70 | 0.72 | 0.75 | 0.88 | 0.75 | 0.75 | 48 / 48 / 48 / 67 | 69 / 69 / 84 |
+| #4b3621 | brown | 0.50 | 0.50 | 0.49 | black under 0.4867 | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 0.75 | 35 / 35 / 35 / 31 | 85 / 85 / 81 |
+| #8b0000 | dark red | 0.50 | 0.50 | 0.30 | none | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 | 0.75 | 0.75 | 66 / 66 / 66 / 84 | 118 / 118 / 118 |
 
 - **By the rule of the first design the light colours are drawn flatter than D82 draws them**: silver has no shade at all (1.00), the light greys 0.90 to 0.94, a light blue 0.95. With the floor held at 0.88 they are drawn as by D82, and no colour is flatter.
 - **`#00b6d9`** ("teal") passes a scan by hundredths down to 0.5 and is called "blue" in three stretches a few ten-thousandths wide, at 0.7168, 0.7444 and 0.7719 (found by walking the factors by 0.00001, outside the spike). Exactly, its floor is 0.78.
 - **A grid of 140 608 colours** (every fifth value of each byte; the full run): by the rule of the first design 12 040 (8.6 %) get a floor above 0.88; by the own name 19 016 (13.5 %) lose their name above 0.88 and are drawn from 0.88, as by D82; drawn from the lowest shade itself are 26.8 % at 0.5, 57.5 % at 0.64, 69.5 % at 0.72 and 73.6 % at 0.75.
 - **The floor as the rasteriser computes it** (second round; found by the internal reviewer and by `agy`). The floor is the factor of every face turned from the light, and a hundredth that falls on a change of a byte is multiplied in a double: 75 · 0.82 is 61.49999999999999 and rounds down, into the stretch below. `#4b24bd` ("purple") had a floor of 0.82 by the stretches and was drawn `#3d1e9b` ("blue") there; so `#4b348d`, `#094b34` (to "dark teal") and `#0d4b56` (to "dark blue"). `floorBy` now asks the hundredth itself, with the bytes as `Math.round(c * floor)` gives them, and takes the next one when the name differs: 0.83 for the four. Of 20 962 colours of a grid with a floor of their own name not above 0.88, and of the same grid with each byte set to 75 in turn, none has another name at its floor.
-- **The rule of the edges** (second round; proposed by the internal reviewer). A lower floor brings the darkest face of a dark colour towards the colour of a line (`#26303c`): the last column of the table, as the largest difference of a byte. `edgeFloor` of the spike is the lowest hundredth from which every shade of the colour stays 24 of 255 or more from the colour of a line (asked hundredth by hundredth from 1 down), and the floor of a colour is the larger of that and the floor of its name, still not above 0.88. A slate `#34495e` is drawn from 0.88 (23 from a line, as by D82, where the name alone gives 11), a navy `#2c3e50` from 0.88 (10; 5), anthracite `#404040` from 0.88 (18; 13); a mid grey `#555555` stays at 0.75 (26). No entry of the palette is moved. Over the grid, the darkest face lies within 16 of a line for 343 colours by D82, 592 at 0.75 by the name alone and 343 with the rule, which holds 2 287 colours (1.6 %) above the floor of their name.
-- **The greys** (second round): of the 256 levels of grey, 76 lose their name within 12 % of their brightness and are drawn from 0.88 as by D82 at a lowest shade of 0.75 (white, silver, the light greys, and bands of mid and dark grey); 102 with the rule of the edges.
+- **The rule of the lines** (second round, proposed by the internal reviewer; its distance and its second colour third round). A lower floor brings the darkest face of a dark colour towards the colour of an edge (`#26303c`). `lineFloor` of the spike is the lowest hundredth from which every shade of the colour stays a given distance (the largest difference of a byte) from the colour of an edge and from that of the helix of a cosmetic thread (`#0f766e`); the floor of a colour is the larger of that and the floor of its name, still not above 0.88. It is asked as the name is: of every colour the factors give, by the bytes, and of the hundredth as it is computed. (The second round asked hundredth by hundredth; the internal reviewer counted 1 457 dark colours with a shade one step nearer between two hundredths, and Opus 1 513 whose floor differs.) Over the grid of 140 608 colours, at a lowest shade of 0.75:
+
+| The rule | Held above the floor of the name | Of them drawn from 0.88 | Slate `#34495e` from | Navy `#2c3e50` | Anthracite `#404040` | The darkest face within 12 / 16 of an edge | Within 12 / 16 / 24 of a helix | Greys drawn from 0.88, of 256 |
+|---|---|---|---|---|---|---|---|---|
+| D82 (0.88 for every colour) | 119723 (85.15 %) | 119723 (85.15 %) | 0.88 | 0.88 | 0.88 | 125 / 343 | 150 / 343 / 1089 | 256 |
+| the name alone | 0 (0.00 %) | 0 (0.00 %) | 0.75 | 0.75 | 0.79 | 240 / 592 | 99 / 343 / 1495 | 76 |
+| from an edge, 13 | 452 (0.32 %) | 197 (0.14 %) | 0.78 | 0.88 | 0.79 | 125 / 638 | 99 / 343 / 1495 | 79 |
+| from an edge, 16 | 778 (0.55 %) | 452 (0.32 %) | 0.81 | 0.88 | 0.84 | 125 / 343 | 99 / 343 / 1495 | 85 |
+| from an edge, 20 | 1329 (0.95 %) | 829 (0.59 %) | 0.85 | 0.88 | 0.88 | 125 / 343 | 99 / 343 / 1495 | 94 |
+| from an edge, 24 | 2287 (1.63 %) | 1464 (1.04 %) | 0.88 | 0.88 | 0.88 | 125 / 343 | 99 / 343 / 1495 | 102 |
+| from an edge, 32 | 4429 (3.15 %) | 3008 (2.14 %) | 0.88 | 0.88 | 0.88 | 125 / 343 | 99 / 343 / 1495 | 119 |
+| from an edge and a helix, 16 | 1370 (0.97 %) | 876 (0.62 %) | 0.81 | 0.88 | 0.84 | 125 / 343 | 150 / 343 / 1749 | 85 |
+| from an edge and a helix, 24 | 3975 (2.83 %) | 2360 (1.68 %) | 0.88 | 0.88 | 0.88 | 125 / 343 | 150 / 343 / 1089 | 102 |
+| 10f held above the floor of th | e name by the rule (an edge and a | helix / an edge alone), a | t 16: 0.8: 0.79 % / | 0.42 %, 0.75: | 0.97 % / 0.55 %, 0.6 | 4: 1.34 % / 0.75 %; at 24: 0.8: 2.23 % / 1.2 | 8 %, 0.75: 2.83 % / 1.63 %, 0.64 | : 4.15 % / 1.99 % |
+| 10f the palette, the darkest f | ace of an entry from the colour of | an edge / of a helix at | 0.75: blue 65 / 44, | orange 144 / 1 | 67, red 131 / 154, t | eal 89 / 74, green 73 / 52, yellow 140 / 163 | , purple 94 / 117, pink 184 / 20 | 7, brown 79 / 102, grey 102 / 125 |
+
+  - **The table of the internal reviewer of the third round is reproduced** for an edge alone: 778 colours (0.55 %) held at 16 and 2 287 (1.63 %) at 24, of them 452 and 1 464 at 0.88; a slate from 0.81 and from 0.88. (At 13 and at 32 the counts differ from the reviewer's by a few colours: it asked by hundredths.)
+  - **The counts "within 12 / 16 of an edge" do not set the distance.** "Within 12" is D82's 125 at any distance from 13 up, and "within 16" D82's 343 at any from 16 up, by construction: a colour whose darkest face would come nearer is held, and one that is that near at 0.88 itself is drawn as D82 draws it. 16 is the least distance at which no colour is nearer an edge than 16 unless D82 has it there.
+  - **The helix costs the palette nothing**: the darkest face of an entry is 65 (blue) to 184 from the colour of an edge and 44 (blue) to 207 from that of a helix. Over the grid it holds 0.4 % more (0.97 % against 0.55 % at 16; 2.83 % against 1.63 % at 24). The colour of a helix is of middle brightness, so a face can pass it on the way down: with the rule the darkest face is within 12 of it for D82's 150 colours, where the name alone has 99: a face can also pass the colour of a helix above its darkest shade, which a count of the darkest face does not see, and which the rule asks of every shade.
+  - **By the lowest shade** (an edge and a helix): at 16, 0.79 % of the grid is held at a lowest shade of 0.80, 0.97 % at 0.75 and 1.34 % at 0.64; at 24, 2.23, 2.83 and 4.15 %.
+- **The greys** (second round): of the 256 levels of grey, 76 lose their name within 12 % of their brightness and are drawn from 0.88 as by D82 at a lowest shade of 0.75 (white, silver, the light greys, and bands of mid and dark grey); 85 with a face kept 16 from a line, 102 with 24.
 
 ### N. The hollow bowl at candidates of the lowest shade
 
@@ -418,26 +437,62 @@ D82 fills a cut with 0.7 of the colour of its body. With a floor under 0.7 a fac
 
 **The distances over the palette** (second round; computed). The two columns of distances above are of the bodies of each picture, the bowl in blue. Over the ten entries the cut at 0.6 lies 23 (brown) to 37 (orange) of 255 from the darkest face of its body at 0.75, and 69 for pink, where D82 has 28 to 45; and 40 to 115 from the colour of a line, where D82 has 57 to 141.
 
-**Dark colours of a model** (second round). The bowl and the lid, cut, `iso`, drawn in pairs of colours of a model by three rules: D82's; a lowest shade of 0.75 by the name alone with the cut at 0.6; the same with the rule of the edges (M). Counted: the pixels that are the colour of a line (a line over all four of their samples) and that, in the same picture drawn without its lines, are a face or a cut within 12 of 255 of the colour of a line in every byte: an edge that is hard to see.
-| Colours | The lowest shade and the cut | The floors | The darkest face from a line, of 255 | The cut from a line | Weak pixels of edges over faces | Over a cut |
-|---|---|---|---|---|---|---|
-| the palette | D82: 0.88, the cut 0.7 | #4e79a7 0.88, #f28e2b 0.88 | 87, 175 | 57, 131 | 0 of 5718 | 0 of 485 |
-| the palette | 0.75 by the name alone, the cut 0.6 | #4e79a7 0.75, #f28e2b 0.75 | 65, 144 | 40, 107 | 0 of 5718 | 0 of 485 |
-| the palette | 0.75 with the rule of the edges, the cut 0.6 | #4e79a7 0.75, #f28e2b 0.75 | 65, 144 | 40, 107 | 0 of 5718 | 0 of 485 |
-| a dark housing | D82: 0.88, the cut 0.7 | #34495e 0.88, #555555 0.88 | 23, 37 | 6, 21 | 5 of 5718 | 254 of 485 |
-| a dark housing | 0.75 by the name alone, the cut 0.6 | #34495e 0.75, #555555 0.75 | 11, 26 | 7, 13 | 529 of 5718 | 254 of 485 |
-| a dark housing | 0.75 with the rule of the edges, the cut 0.6 | #34495e 0.88, #555555 0.75 | 23, 26 | 7, 13 | 137 of 5718 | 254 of 485 |
-| navy and brown | D82: 0.88, the cut 0.7 | #2c3e50 0.88, #4b3621 0.88 | 10, 31 | 7, 37 | 603 of 5718 | 254 of 485 |
-| navy and brown | 0.75 by the name alone, the cut 0.6 | #2c3e50 0.75, #4b3621 0.75 | 5, 35 | 12, 40 | 1590 of 5718 | 0 of 485 |
-| navy and brown | 0.75 with the rule of the edges, the cut 0.6 | #2c3e50 0.88, #4b3621 0.75 | 10, 35 | 12, 40 | 635 of 5718 | 0 of 485 |
-| slate and anthracite | D82: 0.88, the cut 0.7 | #708090 0.88, #404040 0.88 | 67, 18 | 42, 15 | 5 of 5718 | 0 of 485 |
-| slate and anthracite | 0.75 by the name alone, the cut 0.6 | #708090 0.75, #404040 0.79 | 48, 13 | 29, 22 | 2 of 5718 | 0 of 485 |
-| slate and anthracite | 0.75 with the rule of the edges, the cut 0.6 | #708090 0.75, #404040 0.88 | 48, 18 | 29, 22 | 84 of 5718 | 0 of 485 |
+**Dark colours of a model** (second round; the measure and the rules third round). Four rules of the shade: D82's; a lowest shade of 0.75 by the name alone; the same with a face kept 16 from the colours of the lines; and kept 24. Counted: the pixels that are the colour of an edge (a line over all four of their samples), by what they are drawn over in the same picture without its lines: **a pure face** (an exact shade of a body, not under its floor), **a blend** (anything else: the rim of a cut, the border of two faces) or **a cut**; and of each, those within 12 of 255 of the colour of an edge in every byte: an edge that is hard to see.
 
-- **By the name alone a dark body loses edges**: 529 of 5 718 on a slate bowl with a lid in mid grey where D82 has 5; 1 590 on navy and brown where D82 has 603. With the rule of the edges: 137 and 635. The rule holds the slate and the navy at D82's 0.88, so those bodies gain no shade.
-- **The lines over the cut of a dark body are weak already in D82** (254 of 485 on the slate and grey pair, by all three rules): the cut of a dark colour is near the colour of a line at 0.7 and at 0.6. The rule of the edges is of faces.
-- **The row of slate and anthracite says nothing of the rule.** Of a neutral grey only the value 49 is within 12 of the colour of a line in every byte; no shade of the anthracite from 0.79 up is that dark, nor any of the slate. What is counted there (5, 2 and 84 pixels) can only be blended pixels, at the rim of the cut or between two faces, that happen to land on it. The measure sees a dark blue or a brown, not a grey.
-- **Looked at** (five of the twelve pictures: the slate pair by the three rules, navy and brown by the last two): they differ little to the eye. By the name alone the inner wall of the bowl has more of a gradient and the ellipse at the foot of the pocket fades on its dark side; with the rule the bowl is as flat as by D82. The teeth of the thread on the cut are hard to read in all of them. The count is of pixels; the eye finds the shape in every picture.
+*The bowl and the lid, cut, `iso`, in pairs of colours:*
+
+| Colours | The lowest shade and the cut | The floors | The darkest face from an edge, of 255 | The cut from an edge | Weak pixels of edges over a pure face | Over a blend at a rim | Over a cut |
+|---|---|---|---|---|---|---|---|
+| the palette | D82: 0.88, the cut 0.7 | #4e79a7 0.88, #f28e2b 0.88 | 87, 175 | 57, 131 | 0 of 3239 | 0 of 2479 | 0 of 485 |
+| the palette | 0.75 by the name alone, the cut 0.6 | #4e79a7 0.75, #f28e2b 0.75 | 65, 144 | 40, 107 | 0 of 3569 | 0 of 2149 | 0 of 485 |
+| the palette | 0.75, a face 16 from a line, the cut 0.6 | #4e79a7 0.75, #f28e2b 0.75 | 65, 144 | 40, 107 | 0 of 3569 | 0 of 2149 | 0 of 485 |
+| the palette | 0.75, a face 24 from a line, the cut 0.6 | #4e79a7 0.75, #f28e2b 0.75 | 65, 144 | 40, 107 | 0 of 3569 | 0 of 2149 | 0 of 485 |
+| a dark housing | D82: 0.88, the cut 0.7 | #34495e 0.88, #555555 0.88 | 23, 37 | 6, 21 | 0 of 3497 | 5 of 2221 | 254 of 485 |
+| a dark housing | 0.75 by the name alone, the cut 0.6 | #34495e 0.75, #555555 0.75 | 11, 26 | 7, 13 | 106 of 3816 | 423 of 1902 | 254 of 485 |
+| a dark housing | 0.75, a face 16 from a line, the cut 0.6 | #34495e 0.81, #555555 0.75 | 16, 26 | 7, 13 | 0 of 3630 | 392 of 2088 | 254 of 485 |
+| a dark housing | 0.75, a face 24 from a line, the cut 0.6 | #34495e 0.88, #555555 0.75 | 23, 26 | 7, 13 | 0 of 3653 | 137 of 2065 | 254 of 485 |
+| navy and brown | D82: 0.88, the cut 0.7 | #2c3e50 0.88, #4b3621 0.88 | 10, 31 | 7, 37 | 114 of 3525 | 489 of 2193 | 254 of 485 |
+| navy and brown | 0.75 by the name alone, the cut 0.6 | #2c3e50 0.75, #4b3621 0.75 | 5, 35 | 12, 40 | 1211 of 3651 | 379 of 2067 | 0 of 485 |
+| navy and brown | 0.75, a face 16 from a line, the cut 0.6 | #2c3e50 0.88, #4b3621 0.75 | 10, 35 | 12, 40 | 183 of 3648 | 452 of 2070 | 0 of 485 |
+| navy and brown | 0.75, a face 24 from a line, the cut 0.6 | #2c3e50 0.88, #4b3621 0.75 | 10, 35 | 12, 40 | 183 of 3648 | 452 of 2070 | 0 of 485 |
+| slate and anthracite | D82: 0.88, the cut 0.7 | #708090 0.88, #404040 0.88 | 67, 18 | 42, 15 | 0 of 3505 | 5 of 2213 | 0 of 485 |
+| slate and anthracite | 0.75 by the name alone, the cut 0.6 | #708090 0.75, #404040 0.79 | 48, 13 | 29, 22 | 0 of 3537 | 2 of 2181 | 0 of 485 |
+| slate and anthracite | 0.75, a face 16 from a line, the cut 0.6 | #708090 0.75, #404040 0.84 | 48, 16 | 29, 22 | 0 of 3517 | 88 of 2201 | 0 of 485 |
+| slate and anthracite | 0.75, a face 24 from a line, the cut 0.6 | #708090 0.75, #404040 0.88 | 48, 18 | 29, 22 | 0 of 3512 | 84 of 2206 | 0 of 485 |
+
+*Not cut, `iso`* (so that what lies under an edge is a face), with how much shade the faces have: the brightness, as the mean of the three bytes, of the darkest and of the lightest pure face of the picture:
+
+| Picture | The rule | The floors | Weak pixels of edges over a pure face | Over a blend at a rim | The brightness of the faces | From the darkest to the lightest |
+|---|---|---|---|---|---|---|
+| the bowl alone, slate | D82: 0.88 | #34495e 0.88 | 0 of 15389 | 0 of 2005 | 64 to 73 | 12 % |
+| the bowl alone, slate | 0.75 by the name alone | #34495e 0.75 | 1852 of 15789 | 0 of 1605 | 55 to 73 | 24 % |
+| the bowl alone, slate | 0.75, a face 16 from a line | #34495e 0.81 | 0 of 15707 | 0 of 1687 | 59 to 73 | 19 % |
+| the bowl alone, slate | 0.75, a face 24 from a line | #34495e 0.88 | 0 of 15389 | 0 of 2005 | 64 to 73 | 12 % |
+| the bowl and the lid lifted, slate and anthracite | D82: 0.88 | #34495e 0.88, #404040 0.88 | 0 of 12075 | 0 of 2014 | 56 to 73 | 23 % |
+| the bowl and the lid lifted, slate and anthracite | 0.75 by the name alone | #34495e 0.75, #404040 0.79 | 1486 of 12406 | 12 of 1683 | 51 to 73 | 30 % |
+| the bowl and the lid lifted, slate and anthracite | 0.75, a face 16 from a line | #34495e 0.81, #404040 0.84 | 0 of 12428 | 5 of 1661 | 54 to 73 | 26 % |
+| the bowl and the lid lifted, slate and anthracite | 0.75, a face 24 from a line | #34495e 0.88, #404040 0.88 | 0 of 12075 | 0 of 2014 | 56 to 73 | 23 % |
+| the bowl alone, navy | D82: 0.88 | #2c3e50 0.88 | 2251 of 15002 | 402 of 2392 | 55 to 62 | 12 % |
+| the bowl alone, navy | 0.75 by the name alone | #2c3e50 0.75 | 9223 of 15608 | 473 of 1786 | 47 to 62 | 25 % |
+| the bowl alone, navy | 0.75, a face 16 from a line | #2c3e50 0.88 | 2251 of 15002 | 402 of 2392 | 55 to 62 | 12 % |
+| the bowl alone, navy | 0.75, a face 24 from a line | #2c3e50 0.88 | 2251 of 15002 | 402 of 2392 | 55 to 62 | 12 % |
+| the plain part, slate | D82: 0.88 | #34495e 0.88 | 0 of 3528 | 0 of 1176 | 64 to 73 | 12 % |
+| the plain part, slate | 0.75 by the name alone | #34495e 0.75 | 37 of 3623 | 0 of 1081 | 55 to 73 | 24 % |
+| the plain part, slate | 0.75, a face 16 from a line | #34495e 0.81 | 0 of 3360 | 0 of 1344 | 59 to 73 | 19 % |
+| the plain part, slate | 0.75, a face 24 from a line | #34495e 0.88 | 0 of 3528 | 0 of 1176 | 64 to 73 | 12 % |
+| the tapped plate, slate | D82: 0.88 | #34495e 0.88 | 0 of 3326 | 0 of 1219 | 64 to 73 | 12 % |
+| the tapped plate, slate | 0.75 by the name alone | #34495e 0.75 | 18 of 3406 | 0 of 1139 | 55 to 73 | 25 % |
+| the tapped plate, slate | 0.75, a face 16 from a line | #34495e 0.81 | 0 of 3358 | 0 of 1187 | 59 to 73 | 19 % |
+| the tapped plate, slate | 0.75, a face 24 from a line | #34495e 0.88 | 0 of 3326 | 0 of 1219 | 64 to 73 | 12 % |
+
+- **By the name alone a dark body loses edges on its faces**: on the slate bowl alone 1 852 of 15 789 pixels of edges lie over a face within 12 of their colour, on the bowl with the lid lifted 1 486, where D82 has none. (The internal reviewer of the third round counted 2 156 and 1 736 by its own test of a pure face.)
+- **Kept 16 or 24 from a line, there are none again**, in the four pictures in slate: by construction, since a face is then 16 or more from an edge. What differs is the shade the body keeps: **the slate bowl is 19 % from its darkest face to its lightest at 16, 12 % at 24 and by D82, 24 % by the name alone.** At 24 a slate body is drawn as D82 draws it.
+- **A navy is D82's limit under every rule**: `#2c3e50` is 10 from an edge at 0.88 itself, so it is drawn from 0.88 with D82's 2 251 weak pixels at 16 and at 24, and 9 223 by the name alone.
+- **What the second round counted in the cut pictures was not faces** (third round, the internal reviewer). Its "137 with the rule against 5" on the slate pair are blends at the rim of the cut, where the fill at 0.6 meets a face: over a pure face the counts are 0, 106, 0 and 0. The blends are 5 by D82, 423 by the name alone, 392 at 16 and 137 at 24: the cut of a slate at 0.6 is 7 from the colour of an edge, and a blend of it with a face stays near that colour unless the face is light. That is the outline of the cut of a dark body, weaker than D82 draws it under every rule, least so at 24: it goes with the next point.
+- **The lines over the cut of a dark body are weak already in D82** (254 of 485 on the slate and grey pair, by every rule): the cut of a dark colour is near the colour of a line at 0.7 and at 0.6. The rule is of faces.
+- **The measure does not see a grey**: of a neutral grey only the value 49 is within 12 of the colour of an edge in every byte. The row of slate and anthracite counts blends that happen to land on it.
+- **Looked at**: in the second round, five of the cut pictures (the slate pair by three rules, navy and brown by two): they differ little to the eye; the teeth of the thread on the cut are hard to read in all of them. In the third, the slate bowl alone by the name alone, at 16 and at 24 (the internal reviewer's pictures) and the plain part in slate at 16 and at 24 (this run's): at 24 the bowl is the disc with a ring that D82 draws; at 16 the pocket is darker on its right, the left side of the plain part and the side of its boss are a shade darker than its top, and every edge is drawn. The pictures differ less than the counts.
+- **No distance but these was drawn.** The grid was counted at 13, 20 and 32 as well (M).
 
 ### P. A view of a detail by the rasteriser of D82
 
@@ -660,27 +715,51 @@ The clearance of the lid's thread, 0.3 mm, is 15 pixels at 0.02 mm a pixel; with
 
 **The silhouette of a thread.** The bowl alone from the front, 24 mm across 800 pixels (0.03 mm a pixel), the point on its threaded wall: the first pixel of a row that is not background. On the thread it runs from column 399 to 431, 0.96 mm (the depth of the thread is 0.94 mm); on the plain wall (z from 22 to 26) it is column 400 in every row. **The count of turns** (second round): a window of 3.17 pitches, as the first revision took (z from 29 to 38.5), counts 3 or 4 crossings outwards by its phase, Opus computed; over three whole pitches (29 to 38) it is 3 wherever the window starts. Counted: 3 over 29 to 38, and 3 over 29 to 38.5, 29.7 to 38.7 and 28.6 to 38.1 as well.
 
-**The hollow, by points of the model** (second round: Opus 1, internal 8). N takes fixed pixels, which are checked nowhere to be faces: a pixel on a line or on the background would pass or fail whatever the shade. Here the test finds its pixels through the camera of the picture (`fittedCamera`, as the server builds it): five points on the inner wall of the pocket (radius 37, z = 30) on the side away from the camera, and five on the outer wall under the thread (radius 40, z = 14) on the side of the camera, spread about the axis by the angle of the first column. At 800 by 600 and 25° the points of the pocket land at (614, 149), (518, 116), (399, 104), (281, 116), (185, 149) and those of the wall at (168, 426), (272, 462), (399, 475), (527, 462), (631, 426). **Every one of the ten pixels is an exact shade of the colour of the bowl** (a factor exists that gives its three bytes), at every floor, spread and size tried. Brightness as the mean of the three bytes:
+**The hollow, by points of the model** (second round: Opus 1, internal 8). N takes fixed pixels, which are checked nowhere to be faces: a pixel on a line or on the background would pass or fail whatever the shade. Here the test finds its pixels through the camera of the picture (`fittedCamera`, as the server builds it): five points on the inner wall of the pocket (radius 37, z = 30) on the side away from the camera, and five on the outer wall under the thread (radius 40, z = 14) on the side of the camera, spread about the axis by the angle of the first column. At 800 by 600 and 25° the points of the pocket land at (614, 149), (518, 116), (399, 104), (281, 116), (185, 149) and those of the wall at (168, 426), (272, 462), (399, 475), (527, 462), (631, 426). **Every one of the ten pixels is an exact shade of the colour of the bowl** (a factor exists that gives its three bytes), at every floor, spread and size tried. The columns of brightness are the mean of the three bytes; the pair and the last column are by the factors (the shade of a pixel, as the assertion compares them). The spreads other than 25°, the floors 0.78 and 0.77 and the last column are of the third round:
 
-| The points apart | Floor | The pocket, sorted | The outer wall, sorted | The median of the pocket under the lightest of the wall | The darkest of the pocket under it | The pocket on its dark side under the wall below it |
-|---|---|---|---|---|---|---|
-| 25° | 0.88 | 108 111 114 115 115 | 108 111 114 115 115 | 1.2 % | 6.4 % | 6.0 %; the other side 6.0 % the other way |
-| 25° | 0.80 | 99 104 109 111 111 | 99 104 109 111 111 | 2.1 % | 11.1 % | 10.8 %; the other side 10.3 % the other way |
-| 25° | 0.75 | 93 100 105 108 108 | 94 100 105 108 108 | 2.8 % | 14.2 % | 13.8 %; the other side 13.0 % the other way |
-| 25° | 0.64 | 80 90 98 101 102 | 81 90 98 101 102 | 3.6 % | 21.0 % | 20.5 %; the other side 20.2 % the other way |
-| 30° | 0.88 | 107 111 114 115 115 | 107 111 114 115 115 | 1.2 % | 6.9 % | 6.5 %; the other side 6.5 % the other way |
-| 30° | 0.80 | 98 104 109 110 111 | 98 103 109 110 111 | 2.1 % | 12.0 % | 11.0 %; the other side 11.0 % the other way |
-| 30° | 0.75 | 92 99 105 107 108 | 92 99 105 107 108 | 2.8 % | 15.1 % | 14.2 %; the other side 14.2 % the other way |
-| 30° | 0.64 | 78 89 98 100 102 | 78 88 98 100 102 | 3.9 % | 23.5 % | 21.7 %; the other side 21.7 % the other way |
-| 32.5° | 0.88 | 107 111 114 114 115 | 107 111 114 114 115 | 1.2 % | 6.9 % | 5.9 %; the other side 6.2 % the other way |
-| 32.5° | 0.80 | 98 103 109 109 111 | 98 103 109 109 111 | 2.1 % | 12.0 % | 10.4 %; the other side 10.7 % the other way |
-| 32.5° | 0.75 | 92 98 105 106 108 | 92 99 105 106 108 | 2.8 % | 15.1 % | 13.5 %; the other side 13.5 % the other way |
-| 32.5° | 0.64 | 78 88 98 99 102 | 78 88 98 99 102 | 3.9 % | 23.5 % | 21.0 %; the other side 21.4 % the other way |
+| The points apart | Floor | The pocket, sorted | The outer wall, sorted | The median of the pocket under the lightest of the wall | The darkest of the pocket under it | The pocket on its dark side under the wall below it, by the factors | A point of the pocket against the point of the wall at its angle: the largest difference of the two factors |
+|---|---|---|---|---|---|---|---|
+| 25° | 0.88 | 108 111 114 115 115 | 108 111 114 115 115 | 1.2 % | 6.4 % | 6.03 %; the other side 6.03 % the other way | 0.000 |
+| 25° | 0.80 | 99 104 109 111 111 | 99 104 109 111 111 | 2.1 % | 11.1 % | 10.76 %; the other side 10.30 % the other way | 0.004 |
+| 25° | 0.78 | 97 102 107 109 110 | 97 102 107 109 110 | 2.1 % | 11.9 % | 11.68 %; the other side 11.68 % the other way | 0.001 |
+| 25° | 0.77 | 95 102 107 109 109 | 96 102 107 109 109 | 2.1 % | 12.5 % | 12.24 %; the other side 11.87 % the other way | 0.003 |
+| 25° | 0.75 | 93 100 105 108 108 | 94 100 105 108 108 | 2.8 % | 14.2 % | 13.79 %; the other side 13.01 % the other way | 0.007 |
+| 25° | 0.64 | 80 90 98 101 102 | 81 90 98 101 102 | 3.6 % | 21.0 % | 20.47 %; the other side 20.19 % the other way | 0.003 |
+| 20° | 0.88 | 110 112 114 115 115 | 110 112 114 115 115 | 1.2 % | 4.9 % | 4.84 %; the other side 4.84 % the other way | 0.002 |
+| 20° | 0.80 | 101 105 109 111 111 | 102 105 109 111 111 | 2.1 % | 8.7 % | 8.81 %; the other side 8.48 % the other way | 0.003 |
+| 20° | 0.75 | 96 101 105 108 108 | 96 101 105 108 108 | 2.8 % | 11.4 % | 11.45 %; the other side 10.95 % the other way | 0.004 |
+| 20° | 0.64 | 85 92 98 101 102 | 85 92 98 101 102 | 3.9 % | 17.0 % | 17.02 %; the other side 17.02 % the other way | 0.003 |
+| 22.5° | 0.88 | 109 112 114 115 115 | 109 112 114 115 115 | 1.2 % | 5.5 % | 5.46 %; the other side 5.46 % the other way | 0.000 |
+| 22.5° | 0.80 | 100 105 109 111 111 | 100 105 109 111 111 | 2.1 % | 9.9 % | 9.93 %; the other side 9.93 % the other way | 0.000 |
+| 22.5° | 0.75 | 94 100 105 108 108 | 95 100 105 108 108 | 2.8 % | 12.7 % | 12.61 %; the other side 12.14 % the other way | 0.004 |
+| 22.5° | 0.64 | 83 91 98 102 102 | 83 91 98 102 102 | 3.6 % | 18.7 % | 18.77 %; the other side 18.77 % the other way | 0.003 |
+| 27.5° | 0.88 | 107 111 114 115 115 | 108 111 114 115 115 | 1.2 % | 6.9 % | 6.49 %; the other side 6.22 % the other way | 0.003 |
+| 27.5° | 0.80 | 98 104 109 110 111 | 98 104 109 110 111 | 2.1 % | 12.0 % | 11.32 %; the other side 10.99 % the other way | 0.003 |
+| 27.5° | 0.75 | 92 100 105 107 108 | 92 99 105 107 108 | 2.8 % | 15.1 % | 14.47 %; the other side 14.11 % the other way | 0.007 |
+| 27.5° | 0.64 | 78 89 98 101 102 | 79 89 98 101 102 | 3.6 % | 23.3 % | 22.55 %; the other side 21.76 % the other way | 0.006 |
+| 30° | 0.88 | 107 111 114 115 115 | 107 111 114 115 115 | 1.2 % | 6.9 % | 6.49 %; the other side 6.49 % the other way | 0.004 |
+| 30° | 0.80 | 98 104 109 110 111 | 98 103 109 110 111 | 2.1 % | 12.0 % | 10.97 %; the other side 10.97 % the other way | 0.006 |
+| 30° | 0.75 | 92 99 105 107 108 | 92 99 105 107 108 | 2.8 % | 15.1 % | 14.16 %; the other side 14.16 % the other way | 0.000 |
+| 30° | 0.64 | 78 89 98 100 102 | 78 88 98 100 102 | 3.9 % | 23.5 % | 21.65 %; the other side 21.65 % the other way | 0.007 |
+| 32.5° | 0.88 | 107 111 114 114 115 | 107 111 114 114 115 | 1.2 % | 6.9 % | 5.88 %; the other side 6.23 % the other way | 0.003 |
+| 32.5° | 0.80 | 98 103 109 109 111 | 98 103 109 109 111 | 2.1 % | 12.0 % | 10.39 %; the other side 10.67 % the other way | 0.003 |
+| 32.5° | 0.75 | 92 98 105 106 108 | 92 99 105 106 108 | 2.8 % | 15.1 % | 13.54 %; the other side 13.54 % the other way | 0.005 |
+| 32.5° | 0.64 | 78 88 98 99 102 | 78 88 98 99 102 | 3.9 % | 23.5 % | 20.96 %; the other side 21.36 % the other way | 0.004 |
+| 35° | 0.88 | 107 110 114 114 115 | 107 110 114 114 115 | 1.2 % | 6.9 % | 5.88 %; the other side 5.88 % the other way | 0.002 |
+| 35° | 0.80 | 98 102 109 109 111 | 98 103 108 109 111 | 2.1 % | 12.0 % | 9.65 %; the other side 10.09 % the other way | 0.004 |
+| 35° | 0.75 | 92 97 105 105 108 | 92 98 105 105 108 | 2.8 % | 15.1 % | 12.85 %; the other side 12.85 % the other way | 0.002 |
+| 35° | 0.64 | 78 87 98 98 102 | 78 87 97 98 102 | 3.9 % | 23.5 % | 19.96 %; the other side 20.44 % the other way | 0.005 |
+| 40° | 0.88 | 110 114 115 120 120 | 107 110 113 114 115 | 0.0 % | 4.9 % | 4.84 %; the other side 4.84 % the other way | 0.101 |
+| 40° | 0.80 | 101 109 111 118 118 | 98 102 107 109 111 | 0.0 % | 8.7 % | 8.81 %; the other side 8.48 % the other way | 0.167 |
+| 40° | 0.75 | 96 105 108 117 117 | 92 96 103 105 108 | 0.0 % | 11.4 % | 11.45 %; the other side 10.95 % the other way | 0.207 |
+| 40° | 0.64 | 85 98 102 115 115 | 78 85 95 98 102 | 0.0 % | 17.0 % | 17.02 %; the other side 17.02 % the other way | 0.301 |
 
 - **The median says nothing** (the internal reviewer asked for it in place of the darkest): a point of the pocket and the point of the wall at the same angle have the same normal, so the two sets are the same shades, and their medians are 1 to 4 % apart at any floor.
 - **What reads as a hollow is the pair**: the points land on opposite sides of the picture, so where the pocket is darkest the wall below it is lightest. That difference is 6.0 % by D82, 10.8 % at a lowest shade of 0.80, 13.8 % at 0.75 and 20.5 % at 0.64, and the other side of the picture has it the other way round (6.0, 10.3, 13.0, 20.2 %).
 - **The same at 400 by 300 and at 1600 by 1200**, to the tenth of a per cent: it is a measure of the shade, not of the mesh or of the size.
-- **A threshold of 12 %** is the most two faces of a body can differ by under D82 (1 − 0.88). 0.80 does not pass it (10.8 %); 0.75 passes by two points.
+- **A threshold of 12 %** is the most two faces of a body can differ by under D82 (1 − 0.88; 12.1 % with the rounding of a byte, Opus computed). 0.80 does not pass it (10.8 %); 0.75 passes by 1.8 points here.
+- **The margin and the window** (third round, the internal reviewer; reproduced). The assertion passes from a lowest shade of 0.77 down (12.24 %) and fails at 0.78 (11.68 %). It passes for points 22.5° to 35° from each other (12.61 % and 12.85 %; 14.47 % at 27.5°) and fails at 20° and at 40° (11.45 %). The reviewer drew it at eight sizes and five chord tolerances: 40 of 40 pass at 0.75, between 13.01 % (chord 0.05 and 0.1) and 13.79 % (0.01): the mesh moves the pair by one step of a byte, and the true cylinder gives 13.53 %. So the margin is 1.0 to 1.8 points.
+- **Which face** (third round). "A shade of the bowl" does not say that a pixel is on a round wall: with the points 40° apart the outermost of the pocket land on another face and are still shades of the bowl. A point of the pocket and the point of the wall at the same angle share a normal, so their two factors agree: within 0.007 at every spread from 20° to 35° and every floor here (0.008 at most in the reviewer's 160 pictures), and 0.10 to 0.30 apart at 40°. The scenario asserts that they agree within 0.01.
 
 ## Not measured
 
@@ -689,7 +768,7 @@ The clearance of the lid's thread, 0.3 mm, is 15 pixels at 0.02 mm a pixel; with
 - A place where the query `section` dropped a point of a loop, seen so close that the outline of the fill stands off the faces (P measured one place, where it does not).
 - A detail of the joint at 1600 by 1200 (P has it at 800 by 600: up to 0.9 s cut; four times the samples would be about 3.5 s).
 - Two small bodies drawn alone far from the origin, whose faces share a plane only to the rounding of a coordinate: a limit of D82 that Opus computed in the second round (design, "Known limits").
-- The rule of the edges on more than one model; the measure of a weak edge does not see a grey (O).
+- A distance of the rule of the lines other than 16 and 24 in a picture; a teal part with a cosmetic thread drawn by the rule (the helix is in the rule by a computation over the grid, M); the measure of a weak edge does not see a grey (O).
 - A model made to break the rule that hides a line, in a fitted view or in a detail, or the threshold of the outline: a thin plate seen nearly edge-on, a hole behind a wall a sample thick.
 - More than ten bodies, a body with a colour of its own, a pose: `pictureModel` handles them and the spike did not ask for them.
 - The memory in fact used; the table of G counts the arrays.
@@ -697,6 +776,6 @@ The clearance of the lid's thread, 0.3 mm, is 15 pixels at 0.02 mm a pixel; with
 
 ## The pictures
 
-Written to a scratch directory of the session, not to the repository: `PICTURE_SPIKE_OUT=<directory> npx vitest run --config spikes/vitest.config.ts spikes/picture.spike.ts` writes them again. Tests 1 to 9 write 71 files (4.4 MB, one of them stored without a compressor; those of D82 are named `d82-…`, those of L `floor-…`); tests 10 to 15 write 133 more, in the full run only (the bowl at six floors, three views of it and three other models at four; four cut views at ten pairs of a shade and a cut; every detail of P at 800 by 600 by the rules of the revised design and by D82's allowance; the bowl and the lid in four pairs of colours of a model by three rules). 24 of those of round 2 were looked at, and 6 of the internal reviewer's own.
+Written to a scratch directory of the session, not to the repository: `PICTURE_SPIKE_OUT=<directory> npx vitest run --config spikes/vitest.config.ts spikes/picture.spike.ts` writes them again. Tests 1 to 9 write 71 files (4.4 MB, one of them stored without a compressor; those of D82 are named `d82-…`, those of L `floor-…`); tests 10 to 15 write 157 more, in the full run only (the bowl at six floors, three views of it and three other models at four; four cut views at ten pairs of a shade and a cut; every detail of P at 800 by 600 by the rules of the revised design and by D82's allowance; the bowl and the lid in four pairs of colours of a model by four rules, and five pictures not cut in dark colours by the same four). 26 of those of round 2 were looked at, and 6 of the internal reviewer's own.
 
-The default run of the spike takes 40 s (tests 1 to 9, most of it building the models, and the byte check and the floors of test 10) and writes nothing. With `PICTURE_SPIKE_FULL=1` tests 10 to 15 alone take eight and a half minutes, most of it the details of test 13 and the cuts of test 14, five times each.
+The default run of the spike takes 40 s (tests 1 to 9, most of it building the models, and the byte check and the floors of test 10) and writes nothing. With `PICTURE_SPIKE_FULL=1` tests 10 to 15 alone take about eleven minutes, most of it the details of test 13 and the cuts of test 14, five times each, and the grid of colours of test 10.

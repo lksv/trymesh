@@ -20,10 +20,10 @@ import { VIEW_IMAGE_ARGS } from '../../../packages/mcp/src/view-image';
 // The smallest span of a detail, in millimetres. Under it the check of the arguments refuses the
 // call (`invalidArguments`), as it refuses a width under 64. It is a floor for time and sense
 // that a description of an argument can state without a model in hand, not the limit of a model:
-// at 0.1 mm across 1600 pixels a pixel is 0.06 µm, the precision of the coordinates of a model of
-// about 60 mm. A larger model is under its precision at a wider span (`underPrecision` of the
-// answer says when), a smaller one is not yet under it at this one. (design.md, "The smallest
-// span".)
+// at 0.1 mm across 1600 pixels a pixel is 0.06 µm, the precision of the coordinates of a model
+// whose largest coordinate is about 60 mm. A model that reaches further from the origin is under
+// its precision at a wider span (`underPrecision` of the answer says when), one that stays nearer
+// is not yet under it at this one. (design.md, "The smallest span".)
 export const SMALLEST_SPAN = 0.1;
 
 // `detail`: the picture shows `span` millimetres of the model across its width, with the point
@@ -37,7 +37,7 @@ export const DETAIL_ARG = {
     kind: 'fields',
     title: 'Detail',
     summary:
-      'A close view, for what is small on a large part (a thread, a chamfer, a gap): `span` mm of the model across the width of the picture, with the point `at` of the model (mm, in the state asked about, where a pose puts the bodies) in its middle, seen from the direction of `view`. The height of the picture shows span × height / width. Without it the view is fitted to the bodies drawn. `at` only aims the picture: whatever stands between the camera and the point hides it, so cut the model (`section`) or leave bodies out (`bodies`) to see inside. The answer lists the bodies whose box is in the frame: such a body may still be hidden behind another or show nothing there. No body listed: nothing of the model is in the frame (the point is off the model, or what was there is cut away: `section.cutAway`). Once a pixel is smaller than the chord tolerance of the document (a span under about 10 mm) round faces show the flats of their mesh, which are not on the part; under about a thousandth of the size of the model across the picture the rounding of its coordinates shows, and the answer says so (`underPrecision`). Not with `view: current`.',
+      'A close view, for what is small on a large part (a thread, a chamfer, a gap): `span` mm of the model across the width of the picture, with the point `at` of the model (mm, in the state asked about, where a pose puts the bodies) in its middle, seen from the direction of `view`. The height of the picture shows span × height / width. Without it the view is fitted to the bodies drawn. `at` only aims the picture: whatever stands between the camera and the point hides it, so cut the model (`section`) or leave bodies out (`bodies`) to see inside. The answer lists the bodies whose box is in the frame: such a body may still be hidden behind another or show nothing there. No body listed: nothing of the bodies drawn is in the frame (the point is off them, or the body there is not among `bodies`, or it is cut away: `section.cutAway`). Once a pixel is smaller than the chord tolerance of the document (a span under about 10 mm) round faces show the flats of their mesh, which are not on the part. Once a pixel is smaller than a millionth of the largest coordinate of the bodies drawn (how far they reach from the origin, not their size) the answer says `underPrecision`: the outline of a cut may then stand off its faces, so widen the span and take sizes from the queries (`measure`, `section`). Not with `view: current`.',
     optional: true,
     fields: {
       at: { kind: 'vector', title: 'At', summary: 'the point of the model in the middle of the picture, in mm' },
@@ -61,14 +61,22 @@ export interface ImageRequestAfter extends Omit<ImageRequest, 'camera'> {
 // What the answer says beside the picture (`about`), with the member D85 adds.
 // - `detail`: the point and the span as they were given. `scale` is the span over the width,
 //   rounded to six digits as every `scale` of the operation is (16 mm over 600 pixels: 0.0266667).
-// - `detail.underPrecision`: there, and true, when a pixel is smaller than the precision of the
-//   coordinates of the bodies drawn (`coordinatePrecision` of the engine: a millionth of their
-//   largest coordinate): the picture then shows the rounding of the model, not its shape.
-// - With `detail`, what is listed goes by the frame (`reachedBy`): `bodies` are the bodies whose
-//   box the frame reaches, `section.cut` those of them the plane goes through, `section.cutAway`
-//   those of them the section removes whole. A body listed may show nothing: it can be hidden
-//   behind another, or its shape may not be where its box is. No body listed: nothing of the
-//   model is in the frame; with an entry in `cutAway`, what was there is cut away.
+// - `detail.underPrecision`: there, and true, when `span / width` is smaller than
+//   `coordinatePrecision` of the engine over the bodies the request draws, their boxes where the
+//   pose puts them: a millionth of their largest coordinate (how far they reach from the origin,
+//   not their size). It is the tolerance the query `section` takes a cut with (its `below`, over
+//   the same bodies), so the outline of a cut may then stand off its faces. It is early for a
+//   picture without a cut (the precision is 8 to 17 steps of a coordinate held in 32 bits) and it
+//   reads every body drawn, not the one in the frame: a known limit. The allowance of a line
+//   reaches its lower end about there, not at the same span: that goes by the diagonal of the model.
+// - With `detail`, what is listed goes by the frame (`reachedBy`). Of the bodies of the request
+//   whose box the frame reaches, `bodies` lists those drawn, `section.cut` those the plane goes
+//   through, `section.cutAway` those the section removes whole (a body cut away whole is never
+//   in `bodies`). `sharedWith` of an entry names only bodies listed. `pose` and `blocked` are of
+//   the bodies of the request, as without a detail: they say what state the picture is of.
+// - A body listed may show nothing: it can be hidden behind another, or its shape may not be
+//   where its box is. No body listed: nothing of the bodies drawn is in the frame (the point is
+//   off them, or the body there is not among `bodies`, or it is cut away: `section.cutAway`).
 export interface ViewImageAbout {
   width: number;
   height: number;
@@ -158,9 +166,10 @@ export declare function rasterPicture(model: PictureModel, camera: ViewCameraAft
 //   is D82's rule, as in the fitted view: 1.6 samples at 800 pixels with the span the size of the
 //   model, 0.13 at 64.
 // - Narrower than that the millionth holds it up: at a span of 0.1 mm across 1600 pixels, 3.2
-//   samples on a model of 100 mm and 64 on one of 2 m. There a pixel is under the precision of
-//   the coordinates (`underPrecision`), and nothing finer than the rounding of a depth can be
-//   asked of a line.
+//   samples on a model of 100 mm and 64 on one of 2 m (their diagonals). Nothing finer than the
+//   rounding of a depth can be asked of a line. The answer says `underPrecision` about there, not
+//   at the same span: the flag goes by the largest coordinate of the bodies, this by their
+//   diagonal (1.7 to 3.5 times apart on a box).
 export const detailAllowance = (size: number, scale: number): number => Math.min(0.001 * size, Math.max(scale, 1e-6 * size));
 
 // ================================================================ part 2: the shade
@@ -170,29 +179,33 @@ export const detailAllowance = (size: number, scale: number): number => Math.min
 // The darkest a face is drawn at all, as a factor of its colour (question 60: 0.75 is the
 // recommendation; D82 has 0.88 for every colour).
 export const LOWEST_SHADE = 0.75;
-// The floor no colour goes above: D82's one floor, which stays under its name in `raster.ts`.
-// No picture is flatter than D82 draws it.
+// The floor no colour goes above: D82's one floor. `shadeFloor` needs it in `model.ts`, which
+// `raster.ts` imports: the constant moves there, and `raster.ts` exports it on under the name it
+// has today (`SHADE_FLOOR`). No picture is flatter than D82 draws it.
 export const HIGHEST_FLOOR = 0.88;
-// How near the colour of an edge (`EDGE_COLOR`) the shade of a face may come: the largest
-// difference of a byte, of 255.
-export const EDGE_APART = 24;
+// How near the colour of a line the shade of a face may come: the largest difference of a byte,
+// of 255. The lines of a picture have two colours, both of `model.ts`: `EDGE_COLOR` (the edges
+// and the outline of a cut) and `THREAD_COLOR` (the helix of a cosmetic thread).
+// 16 is the recommendation of question 60; 24 and no rule are its other answers.
+export const LINE_APART = 16;
 // The floor of the shade of a colour: the lowest hundredth, not under `LOWEST_SHADE` and not
 // above `HIGHEST_FLOOR`, from which, at every factor up to 1,
 // 1. the colour keeps its own name (`colorName`), and
-// 2. it stays `EDGE_APART` or more from the colour of an edge, so that the edges of a dark body
+// 2. it stays `LINE_APART` or more from each colour of a line, so that the lines on a dark body
 //    do not sink into its faces.
-// - "Every factor" of (1) is every colour the factors give, not a scan by steps: a byte c of the
-//   colour changes at the factors (k + 0.5) / c, and between two such factors the colour is one.
+// - "Every factor", of (1) and of (2) alike, is every colour the factors give, not a scan by
+//   steps: a byte c of the colour changes at the factors (k + 0.5) / c, and between two such
+//   factors the colour is one. (Asked by hundredths alone, 1 457 dark colours have a shade a step
+//   nearer a line between two hundredths: review, round 3.)
 // - **The hundredth itself is asked as the rasteriser computes it** (`Math.round(c * floor)` for
 //   each byte): it is the factor of every face turned from the light, and 75 · 0.82 is
-//   61.49999999999999 in a double. When the name differs there, the next hundredth is taken.
+//   61.49999999999999 in a double. When (1) or (2) fails there, the next hundredth is taken.
 //   (`#4b24bd`, "purple": 0.83, where the stretches give 0.82 and a face of "blue".)
-// - (2) is asked hundredth by hundredth from 1 down, of the colour as the rasteriser computes it.
 // - It reads the colour alone: no other body, no palette. The same body has the same shade in
 //   every picture.
 // - A colour that loses its name above 0.88 (a light grey, a pink), or that is within
-//   `EDGE_APART` of the colour of an edge above 0.88 (a dark slate), is drawn from 0.88, as D82
-//   draws it, with D82's known limit for it.
+//   `LINE_APART` of the colour of a line above 0.88 (a navy), is drawn from 0.88, as D82 draws
+//   it, with D82's known limit for it.
 // - A face is its colour times `floor + (1 − floor) · max(0, n · l)`, as in D82. The rasteriser
 //   asks once a body; `PictureModel` is unchanged.
 // - It sits beside `colorName` in `model.ts`, which `raster.ts` imports already.

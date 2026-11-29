@@ -1,15 +1,17 @@
 # D85 The picture of the server: the spike
 
-**State: measured on 2026-11-28, on the branch `d77/picture`. Sections A to J were measured on `master` at `9b60193`, before it had a rasteriser; K and L on `master` at `1ed7b8d`, which has D82.** The prototype lives in the spike, [`spikes/picture.spike.ts`](../../../spikes/picture.spike.ts), and is not engine code.
+**State: measured on 2026-11-28 and, after the first round of reviews of the design, on 2026-11-29, on the branch `d85/picture-detail` (`d77/picture` until the number was taken). Sections A to J were measured on `master` at `9b60193`, before it had a rasteriser; K and L on `master` at `1ed7b8d`, which has D82; M to R ("Round 2") on the same `master`, with a copy of the rasteriser of D82. Where round 2 corrects a claim of the first day, the claim is corrected in place and says so.** The prototype lives in the spike, [`spikes/picture.spike.ts`](../../../spikes/picture.spike.ts), and is not engine code.
 
 **How the question changed.** The spike was written for the row "A picture of the model without the app" of the backlog: can a rasteriser of the bodies' meshes, written in plain TypeScript with no library, draw the bodies of the engine well enough for an AI to check a shape by, and what does it cost? While it was measured, `master` merged the branch of the Gridfinity findings, which had designed, reviewed and implemented that row as D82 (`packages/mcp/src/picture/`: `rasterPicture`, `pngOf`, `serverView`; [gridfinity/m7-render-without-app.md](../../gridfinity/m7-render-without-app.md)). So the first question is answered twice, by two rasterisers written apart, and the spike went on to a second: **what does the picture of the server, as D82 draws it, still lack?** The design is [design.md](design.md).
 
 **The answers.**
 
-1. **D82 holds.** Two rasterisers written apart put the same things in the same pixels (30 to 290 pixels of 480 000 differ in what is background, all on rims), and a count of pixels of D82's picture gives the areas of the part and of its cut to three parts in ten thousand (K). Its choices are the ones the spike reached on its own: the cut filled from the loops of the query `section` (the back faces of the mesh are wrong on 39 % of the cut of an assembly, C), rows of the PNG without a filter (F), stored blocks without a compressor (F), four samples a pixel (E).
-2. **A small thing on a large part cannot be judged in a view fitted to the part**, at any size the operation allows; the same thing 16 to 30 mm across the picture is plain (I). Neither drawer has such a view.
-3. **The one floor of the shade, 0.88, hides a hollow.** A bowl drawn by D82 reads as a solid disc: its inner wall and its outer wall differ by a few per cent of brightness and no edge lies between them. With the floor each colour can take by D82's own criterion (0.5 for eight entries of the palette, 0.63 for orange, 0.87 for pink) the same bowl is plainly hollow (L).
-4. **The rasteriser of D82 is two to five times slower than a scan by rows** where faces lie over each other: 190 to 356 ms against 78 to 90 ms on cut assemblies at 800 by 600, 8.2 s against 1.8 s on its own worst case (K).
+1. **D82 holds.** Two rasterisers written apart agree on the silhouettes (30 to 290 pixels of 480 000 differ in what is background, all on rims; the shades and the lines inside were looked at, not counted, and one function of the camera fits both), and a count of pixels of D82's picture, with the lines left out of the model, gives the areas of the part and of a rectangle cut to three parts in ten thousand (K). As the operation draws a cut, with its outline, the colour of the cut is short by a strip one pixel wide along the outline (R). Its choices are the ones the spike reached on its own: the cut filled from the loops of the query `section` (the back faces of the mesh are wrong on 39 % of the cut of an assembly, C), rows of the PNG without a filter (F), stored blocks where there is no compressor (F; the server of D82 compresses with Node's own), four samples a pixel (E).
+2. **A small thing on a large part cannot be judged in a view fitted to the part**, at any size the operation allows; the same thing 16 to 30 mm across the picture is plain (I, and by D82's rasteriser P). Neither drawer has such a view.
+3. **The one floor of the shade, 0.88, hides a hollow.** A bowl drawn by D82 reads as a solid disc: the darkest of its pocket and the lightest of its outer wall are 7 % apart and no edge lies between them. At a floor of 0.75 they are 15 % apart and the bowl reads as hollow, at 0.64 24 % (N). *Corrected in round 2*: the first day proposed a floor per colour down to 0.5 by D82's criterion (L). That puts the colour of a cut (0.7) inside the shades of the faces, draws the light colours of a model flatter than D82 does, and rests on a scan that misses names (M, O).
+4. **The rasteriser of D82 is two to five times slower than a scan by rows** where faces lie over each other: 190 to 377 ms against 80 to 100 ms on cut assemblies at 800 by 600, 8.2 to 9.0 s against 1.8 to 1.9 s on its own worst case and 13.2 s against 2.1 to 3.3 s on that case cut (K, Q). The triangles a cut removes whole are walked for nothing: leaving them out is 3 to 23 % of a cut view, with the same bytes (Q).
+5. **A detail by D82's rasteriser needs three small rules** (P): the allowance of a hidden line by the pixel, not by the model (34 of 46 details are the same picture either way; where they differ a hidden stub shows); the neighbours of a line outside the picture left out (ticks on the border otherwise); the segments clipped to the picture (1.9 s of lines at a span of 0.02 mm otherwise). `SAME_DEPTH` must stay by the size of the model.
+6. **What a picture can be asked in a test** (R): the area of a cut within a pixel along its outline; whether two cuts keep apart, in pixels of a row; the silhouette of a thread to a pixel.
 
 ## What was built
 
@@ -59,7 +61,7 @@ The pictures were written as PNG files, and 26 of the 52 of tests 1 to 6 were re
 |---|---|---|
 | The plain part, iso | The block, the boss with its chamfer, the two holes, three shades on the three sides | |
 | The same from the top | The outline and the circles | Every horizontal face has one shade: a step shows only by its edge |
-| The same cut, iso and front | The blind hole and the through hole in the cut; the cut darker than the faces | |
+| The same cut, iso and front | The blind hole and the through hole in the cut; the cut darker than the faces (by the prototype's own shade, and by D82's 0.88; not at a floor under 0.7: O) | |
 | The bowl and the lid, iso | Two bodies in two colours, the thread of the bowl below the lid: four ridges, with the lead | |
 | The bowl alone, iso | The thread, its start, the lead-in chamfer, the pocket | |
 | The lid alone from the bottom | That it is a cap with a socket | The thread, seen along its axis, is two circles a little off centre: nothing says "thread" |
@@ -226,10 +228,10 @@ The same models of pictures drawn by `rasterPicture` of `packages/mcp/src/pictur
 | The lid seated on the bowl, cut, front (full run) | 1600 x 1200 | 27 736 | 258 ms | 313 ms | 28.3 kB | 25.5 kB | 31 |
 | The tapped plate, cut, front (full run) | 1600 x 1200 | 15 184 | 96 ms | 253 ms | 24.9 kB | 29.4 kB | 46 |
 
-- **The same picture.** The two differ in what is background on 30 to 290 pixels of 480 000 (or of 1 920 000): pixels of a rim, where D82 takes a sample on the side of a triangle for both triangles and the prototype for one, and where the prototype draws its outline. The scales are equal to the last bit (one function fits both).
-- **The areas of D82's picture**, measured as in A: the top view of the plain part holds 3922.6 mm² (the outline 3921.5), the colour of its cut from the front 1115.8 mm² (the query `section` 1116.1). The numbers are those of the prototype to the digit.
-- **The time.** D82 fills a triangle by walking the box about it and asking every sample for its three weights, with two divisions; the prototype walks the rows of the triangle and adds. Where one layer of large faces is seen the two are alike, and where the prototype's own fill of a cut is slow (it walks every side of a loop for every row) D82 is the faster. Where faces lie over each other, or thin triangles lie askew (the cap of a round body, a cut assembly), D82 takes two to four times as long.
-- **The worst case D82 records** (plates seen face on, every sample covered by every plate, 1600 by 1600): ten plates 805 ms against 436 ms; a hundred plates 8.2 s against 1.75 s (full run). D82 measured 7.5 s for the hundred.
+- **The same silhouettes.** The two differ in what is background on 30 to 290 pixels of 480 000 (or of 1 920 000): pixels of a rim, where D82 takes a sample on the side of a triangle for both triangles and the prototype for one, and where the prototype draws its outline. The scales are equal to the last bit (one function fits both, so this says nothing of that function). What lies inside a silhouette (the shades, the hidden lines) was looked at, not counted.
+- **The areas of D82's picture**, measured as in A, with the lines left out of the model (as the operation draws a cut the count is short by a pixel along its outline: R): the top view of the plain part holds 3922.6 mm² (the outline 3921.5), the colour of its cut from the front 1115.8 mm² (the query `section` 1116.1). The numbers are those of the prototype to the digit.
+- **The time.** D82 fills a triangle by walking the box about it and asking every sample for its three weights, with two divisions; the prototype walks the rows of the triangle and adds. Where one layer of large faces is seen the two are alike, and where the prototype's own fill of a cut is slow (it walks every side of a loop for every row) D82 is the faster. Where faces lie over each other, or thin triangles lie askew (the cap of a round body, a cut assembly), D82 takes two to five times as long (Q has the cut views one by one).
+- **The worst case D82 records** (plates seen face on, every sample covered by every plate, 1600 by 1600): ten plates 805 ms against 436 ms; a hundred plates 8.2 s against 1.75 s (full run), not cut. D82 measured 7.5 s for the hundred, and 16.3 s with a cut; cut, see Q.
 
 Looked at, of D82's pictures: the plain part (iso), the bowl alone, the joint cut along its axis. The first and the third read as the prototype's do, with flatter shades. The second is the subject of L.
 
@@ -256,17 +258,333 @@ D82 draws a face in its colour times `floor + (1 − floor) · max(0, n · l)` w
 
 (D82's design measured the same two borders: "orange keeps its name from 0.63, pink from 0.87, the other eight at every factor down to 0.5".) So one entry of ten sets the floor of all.
 
+*Corrected in round 2 (M):* the table is by steps of 0.01 and by D82's criterion, under which "dark blue" is not the name of another entry. Checked over every colour the factors give, the palette comes out the same; a colour of a model can come out wrong (`#00b6d9`). By its own name blue stops at 0.63 and green at 0.64.
+
 **Looked at**, drawn by the prototype with the formula of D82 and no outline: the bowl alone with a floor per colour (blue, 0.5: hollow, as plain as in B) and the joint with a floor per colour (the purple housing and the orange plate round, the pink cover flat and still pink). The same two with the one floor of 0.88 are D82's pictures.
+
+## Round 2: after the first reviews of the design
+
+Measured on 2026-11-29, on the branch `d85/picture-detail` with `master` at `1ed7b8d`, for the revision of the design after its first round of reviews ([design.md](design.md), "Reviews"). The reviews asked for D82's own rasteriser where the first half had used the prototype, so tests 10 to 15 of the spike draw with **a copy of `packages/mcp/src/picture/raster.ts` made at run time**: its source read as text, twelve named replacements, each of which must hit exactly once, and the result imported from a temporary directory. The copy takes a `Probe`: a camera in place of the fitted one, a floor of the shade per colour, the two tolerances as functions, and three switches (the segments of lines clipped to the picture; a neighbour of a line outside the picture left out of the nine; a triangle whose corners are all cut away not walked). Without a probe it is D82's code line for line, and test 10 holds two pictures of it to the bytes of `rasterPicture`; with the three switches on, the same two pictures of fitted views are still those bytes. The way of patching is that of the probe of the internal reviewer of round 1. When `raster.ts` changes so that a replacement no longer hits, tests 10 to 15 are skipped with a line that says so.
+
+The times are of the same machine as above (Apple M5, Node 25.9, one thread). Those of the tables of P and Q are from the full run (`PICTURE_SPIKE_FULL=1`): the smallest of five runs, of two for the stacks of plates; the times of the lines by the span are of one run.
+
+### M. The floor of a colour, exactly
+
+A face is drawn in its colour times a factor, each byte rounded. A byte c changes at the factors (k + 0.5) / c, so between two such factors the colour is one: the spike walks those stretches from 1 down and asks `colorName` of each (`shadesOf`, `floorBy`), where the first half scanned by steps of 0.01 (`floorOf`, L). The floor is then rounded up to a hundredth.
+
+Two criteria: **no name of another entry of the palette** (D82's test, asked of one colour: what the first design proposed) and **its own name** (the proposal of the internal reviewer). The last four columns are the floor the revised design gives: by the own name, not under the lowest shade of the heading and not above D82's 0.88.
+
+| Entry | Colour | By steps of 0.01 (L) | No other entry, exact | Its own name, exact | The first other name | At a lowest shade of 0.5 | 0.64 | 0.72 | 0.75 |
+|---|---|---|---|---|---|---|---|---|---|
+| blue | #4e79a7 | 0.50 | 0.30 or lower | 0.63 | dark blue under 0.6218 | 0.63 | 0.64 | 0.72 | 0.75 |
+| orange | #f28e2b | 0.63 | 0.63 | 0.63 | brown under 0.6260 | 0.63 | 0.64 | 0.72 | 0.75 |
+| red | #e15759 | 0.50 | 0.30 or lower | 0.49 | dark red under 0.4885 | 0.50 | 0.64 | 0.72 | 0.75 |
+| teal | #76b7b2 | 0.50 | 0.30 or lower | 0.51 | dark teal under 0.5055 | 0.51 | 0.64 | 0.72 | 0.75 |
+| green | #59a14f | 0.50 | 0.30 or lower | 0.64 | dark green under 0.6366 | 0.64 | 0.64 | 0.72 | 0.75 |
+| yellow | #edc948 | 0.50 | 0.30 or lower | 0.50 | dark yellow under 0.4931 | 0.50 | 0.64 | 0.72 | 0.75 |
+| purple | #b07aa1 | 0.50 | 0.30 or lower | 0.52 | dark purple under 0.5123 | 0.52 | 0.64 | 0.72 | 0.75 |
+| pink | #ff9da7 | 0.87 | 0.87 | 0.87 | red under 0.8686 | 0.87 | 0.87 | 0.87 | 0.87 |
+| brown | #9c755f | 0.50 | 0.30 or lower | 0.35 | black under 0.3429 | 0.50 | 0.64 | 0.72 | 0.75 |
+| grey | #bab0ac | 0.50 | 0.30 or lower | 0.50 | dark grey under 0.4973 | 0.50 | 0.64 | 0.72 | 0.75 |
+
+- By its own name blue and orange hold from 0.63, green from 0.64, pink from 0.87, the other six from 0.52 or lower. **At a lowest shade of 0.64 or more every entry but pink is drawn from the lowest shade**, and the two criteria give the same floors.
+- "dark blue" is not the name of another entry, so D82's criterion lets blue go to 0.5; by its own name it stops at 0.63.
+
+
+**Colours of a model** the reviews named, and one that a scan by steps passes wrongly:
+
+| Colour | Its name | The first design, by steps | The first design, exact | Its own name, exact | The first other name | Drawn from, at a lowest shade of 0.5 | 0.64 | 0.72 | 0.75 | D82 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| #c0c0c0 (silver) | light grey | 1.00 | 1.00 | 1.00 | grey under 0.9974 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #cccccc | light grey | 0.94 | 0.94 | 0.94 | grey under 0.9387 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #d3d3d3 (light grey) | light grey | 0.91 | 0.91 | 0.91 | grey under 0.9076 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #d0d5db | light grey | 0.90 | 0.90 | 0.90 | grey under 0.8966 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #e5e4e2 | light grey | 0.85 | 0.85 | 0.85 | grey under 0.8406 | 0.85 | 0.85 | 0.85 | 0.85 | 0.88 |
+| #add8e6 (light blue) | light blue | 0.95 | 0.95 | 0.95 | blue under 0.9500 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #9ecae1 | light blue | 1.00 | 1.00 | 1.00 | blue under 0.9978 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #fa8072 (salmon) | pink | 0.99 | 0.99 | 0.99 | red under 0.9820 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #ffffa0 | light yellow | 0.93 | 0.93 | 0.93 | yellow under 0.9219 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #d8bfd8 (thistle) | light purple | 0.94 | 0.94 | 0.94 | purple under 0.9398 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #f08a8a | pink | 0.95 | 0.95 | 0.95 | red under 0.9457 | 0.88 | 0.88 | 0.88 | 0.88 | 0.88 |
+| #00b6d9 (codex 5) | teal | 0.50 | 0.78 | 0.78 | blue under 0.7720 | 0.78 | 0.78 | 0.78 | 0.78 | 0.88 |
+| #34495e (a dark housing) | dark blue | 0.50 | 0.50 | 0.50 | black under 0.4947 | 0.50 | 0.64 | 0.72 | 0.75 | 0.88 |
+| #1abc9c | teal | 0.50 | 0.50 | 0.72 | dark teal under 0.7115 | 0.72 | 0.72 | 0.72 | 0.75 | 0.88 |
+| #c0392b | red | 0.50 | 0.50 | 0.65 | dark red under 0.6484 | 0.65 | 0.65 | 0.72 | 0.75 | 0.88 |
+
+- **By the rule of the first design the light colours are drawn flatter than D82 draws them**: silver has no shade at all (1.00), the light greys 0.90 to 0.94, a light blue 0.95. With the floor held at 0.88 they are drawn as by D82, and no colour is flatter.
+- **`#00b6d9`** ("teal") passes a scan by hundredths down to 0.5 and is called "blue" in three stretches a few ten-thousandths wide, at 0.7168, 0.7444 and 0.7719 (found by walking the factors by 0.00001, outside the spike). Exactly, its floor is 0.78.
+- **A grid of 140 608 colours** (every fifth value of each byte; the full run): by the rule of the first design 12 040 (8.6 %) get a floor above 0.88; by the own name 19 016 (13.5 %) lose their name above 0.88 and are drawn from 0.88, as by D82; drawn from the lowest shade itself are 26.8 % at 0.5, 57.5 % at 0.64, 69.5 % at 0.72 and 73.6 % at 0.75.
+
+### N. The hollow bowl at candidates of the lowest shade
+
+The bowl alone, `iso`, 800 by 600, by the copy of D82's rasteriser with one floor for its colour. The brightness (the mean of the three bytes) at five pixels across the pocket (row 200) and five across the outer wall (row 480), the places the internal reviewer sampled.
+
+| Floor | Across the pocket, x = 150, 250, 400, 550, 650 | Across the outer wall | The darkest of the pocket | The lightest of the wall | Apart | From side to side of the pocket |
+|---|---|---|---|---|---|---|
+| 0.88 | 114 115 114 111 107 | 107 111 114 115 115 | 107 | 115 | 7 % | 8 |
+| 0.80 | 109 111 109 103 98 | 98 104 109 111 110 | 98 | 111 | 12 % | 13 |
+| 0.75 | 106 108 105 98 92 | 92 99 105 108 107 | 92 | 108 | 15 % | 16 |
+| 0.72 | 104 107 103 96 88 | 88 96 103 107 105 | 88 | 107 | 18 % | 19 |
+| 0.64 | 99 102 98 88 78 | 78 89 98 102 101 | 78 | 102 | 24 % | 24 |
+| 0.50 | 90 94 89 75 61 | 61 76 88 94 92 | 61 | 94 | 35 % | 33 |
+
+**Looked at**: 0.88, 0.75, 0.63 and 0.5 in the pictures of the internal reviewer, 0.80 and 0.72 in those of this run. At 0.88 the bowl is a disc with a ring on it. At 0.80 the right of the pocket is a little darker: the hollow can be found by one who looks for it. At 0.75 it reads; at 0.72 and below it is plain. Also looked at, at a lowest shade of 0.75: the joint from `iso` (the round side of the housing has its gradient, the pink cover is flat), the plain part (three shades on its three sides, the round boss round) and the tapped plate.
+
+### O. The cut beside the faces
+
+D82 fills a cut with 0.7 of the colour of its body. With a floor under 0.7 a face can have that colour. Four cut views, each drawn with ten pairs of a lowest shade and a colour of the cut (the fills of the model recoloured). Counted in the picture of **the faces alone** (no fill and no line drawn): the pixels in the colour of a cut of that picture, exactly and within 8 of 255 in every byte. The last two columns are computed: how far the colour of a cut is from the nearest colour a face of its own body can take, and from the colour of a line, as the largest difference of a byte.
+
+| Picture | The lowest shade and the cut | Exactly | Within 8 of 255 | The cut from the nearest shade of its body | The cut from the colour of a line |
+|---|---|---|---|---|---|
+| bowl-cut-iso | 0.88, the cut 0.7 (D82) | 0 | 0 | 30 | 57 |
+| bowl-cut-iso | 0.80, the cut 0.7 | 0 | 0 | 17 | 57 |
+| bowl-cut-iso | 0.75, the cut 0.7 | 0 | 580 | 8 | 57 |
+| bowl-cut-iso | 0.72, the cut 0.7 | 0 | 4320 | 3 | 57 |
+| bowl-cut-iso | 0.64, the cut 0.7 | 1179 | 15 041 | 0 | 57 |
+| bowl-cut-iso | 0.50, the cut 0.7 (round 1) | 1326 | 14 224 | 0 | 57 |
+| bowl-cut-iso | 0.75, the cut 0.6 | 0 | 0 | 25 | 40 |
+| bowl-cut-iso | 0.64, the cut 0.5 | 0 | 0 | 23 | 24 |
+| bowl-cut-iso | 0.64, the cut half way to white | 0 | 26 | 89 | 151 |
+| bowl-cut-iso | 0.50, the cut half way to white | 0 | 26 | 89 | 151 |
+| bowl-cut-front | 0.88, the cut 0.7 (D82) | 0 | 0 | 30 | 57 |
+| bowl-cut-front | 0.80, the cut 0.7 | 0 | 0 | 17 | 57 |
+| bowl-cut-front | 0.75, the cut 0.7 | 0 | 13 305 | 8 | 57 |
+| bowl-cut-front | 0.72, the cut 0.7 | 0 | 23 220 | 3 | 57 |
+| bowl-cut-front | 0.64, the cut 0.7 | 2329 | 19 559 | 0 | 57 |
+| bowl-cut-front | 0.50, the cut 0.7 (round 1) | 358 | 20 879 | 0 | 57 |
+| bowl-cut-front | 0.75, the cut 0.6 | 0 | 0 | 25 | 40 |
+| bowl-cut-front | 0.64, the cut 0.5 | 0 | 0 | 23 | 24 |
+| bowl-cut-front | 0.64, the cut half way to white | 0 | 0 | 89 | 151 |
+| bowl-cut-front | 0.50, the cut half way to white | 0 | 0 | 89 | 151 |
+| joint-cut-iso | 0.88, the cut 0.7 (D82) | 0 | 19 | 30 | 57 |
+| joint-cut-iso | 0.80, the cut 0.7 | 0 | 48 | 17 | 57 |
+| joint-cut-iso | 0.75, the cut 0.7 | 0 | 47 | 8 | 57 |
+| joint-cut-iso | 0.72, the cut 0.7 | 0 | 2301 | 3 | 57 |
+| joint-cut-iso | 0.64, the cut 0.7 | 251 | 9382 | 0 | 57 |
+| joint-cut-iso | 0.50, the cut 0.7 (round 1) | 562 | 17 725 | 0 | 57 |
+| joint-cut-iso | 0.75, the cut 0.6 | 0 | 1 | 25 | 40 |
+| joint-cut-iso | 0.64, the cut 0.5 | 0 | 7 | 23 | 24 |
+| joint-cut-iso | 0.64, the cut half way to white | 0 | 0 | 49 | 151 |
+| joint-cut-iso | 0.50, the cut half way to white | 0 | 0 | 49 | 151 |
+| plain-cut-iso | 0.88, the cut 0.7 (D82) | 0 | 0 | 30 | 57 |
+| plain-cut-iso | 0.80, the cut 0.7 | 0 | 0 | 17 | 57 |
+| plain-cut-iso | 0.75, the cut 0.7 | 0 | 120 | 8 | 57 |
+| plain-cut-iso | 0.72, the cut 0.7 | 0 | 1247 | 3 | 57 |
+| plain-cut-iso | 0.64, the cut 0.7 | 0 | 4629 | 0 | 57 |
+| plain-cut-iso | 0.50, the cut 0.7 (round 1) | 139 | 4780 | 0 | 57 |
+| plain-cut-iso | 0.75, the cut 0.6 | 0 | 0 | 25 | 40 |
+| plain-cut-iso | 0.64, the cut 0.5 | 0 | 0 | 23 | 24 |
+| plain-cut-iso | 0.64, the cut half way to white | 0 | 0 | 89 | 151 |
+| plain-cut-iso | 0.50, the cut half way to white | 0 | 0 | 89 | 151 |
+
+(The joint has 19 to 48 near pixels at 0.88 and 0.80 too: faces of one body near the cut of another.)
+
+
+**The colour of a cut by the entry of the palette**, and the word `colorName` gives it (the answer of `view_image` gives a cut as `#rrggbb`, not as a word):
+
+| Entry | 0.7 (D82) | Its name | 0.6 | Its name | 0.5 | Its name | Half way to white | Its name | From the background, of 255 |
+|---|---|---|---|---|---|---|---|---|---|
+| blue | #375575 | blue | #2f4964 | dark blue | #273d54 | dark blue | #a7bcd3 | blue | 75 |
+| orange | #a9631e | orange | #91551a | brown | #794716 | brown | #f9c795 | light orange | 98 |
+| red | #9e3d3e | red | #873435 | red | #712c2d | red | #f0abac | pink | 75 |
+| teal | #53807d | teal | #476e6b | teal | #3b5c59 | dark teal | #bbdbd9 | light teal | 55 |
+| green | #3e7137 | green | #35612f | dark green | #2d5128 | dark green | #acd0a7 | green | 80 |
+| yellow | #a68d32 | yellow | #8e792b | yellow | #776524 | yellow | #f6e4a4 | light yellow | 83 |
+| purple | #7b5571 | purple | #6a4961 | purple | #583d51 | dark purple | #d8bdd0 | light purple | 55 |
+| pink | #b36e75 | red | #995e64 | red | #804f54 | red | #ffced3 | pink | 38 |
+| brown | #6d5243 | brown | #5e4639 | brown | #4e3b30 | brown | #cebaaf | brown | 72 |
+| grey | #827b78 | grey | #706a67 | grey | #5d5856 | grey | #ddd8d6 | light grey | 33 |
+
+**Looked at** (the bowl and the lid, cut, `iso` and from the front; the joint, cut, `iso`):
+
+- *0.88, the cut 0.7* (D82, the internal reviewer's picture): the cut plainly darker than every face.
+- *0.5 per colour, the cut 0.7* (the first design, the internal reviewer's picture): the inside is darker than the cut on one side and lighter on the other; the wall of the cut and the inner wall beside it merge.
+- *0.75, the cut 0.7*: from `iso` the cut is darker on the left and one colour with the inner wall on the right, told by the line alone; from the front the right end of the pocket is the colour of the cut wall beside it.
+- *0.75, the cut 0.6*: the cut plainly darker everywhere, in both views of the bowl and in the joint of eight bodies; the teeth of the threads show on it.
+- *0.64, the cut 0.5*: the hollow plain; the cut very dark, the outlines of the teeth on it hard to see.
+- *0.64, the cut half way to white*: the cut a pale band no face can be taken for; the lines on it the clearest of all. A cut then looks the other way round from every picture so far.
+
+### P. A view of a detail by the rasteriser of D82
+
+The camera of a detail as the revised design has it (`detailCamera` of the spike): the three vectors of the fitted view, the span over the width as the scale, and as its middle the point moved along the view to where the fitted camera has its middle.
+
+**The allowance of a line.** D82 lets a line (and a fill) lie a thousandth of the size of the model behind the faces about it. In the fitted views of the ten requests below that is 1.5 to 2.2 samples of depth at 800 by 600 (twice that at 1600 by 1200); in a detail it is many. Three rules, each drawn: D82's; that of the first design (a thousandth of the smaller of the diagonals of the model and of the picture in millimetres); and **two samples of depth** (one pixel as millimetres; not more than D82's, not less than a millionth of the model). 23 details of four models at two sizes; the lines are clipped in all three, which changes no pixel.
+
+| Detail | Span mm | D82's allowance in samples, 800 × 600 | 1600 × 1200 | Pixels: D82 against two samples, 800 × 600 | 1600 × 1200 | The first design against two samples, 1600 × 1200 | Pixels changed by the rule of the border, 800 × 600 | 1600 × 1200 | Draw ms, 800 × 600 | 1600 × 1200 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| threads-seated | 16 | 13.2 | 26.3 | 0 | 3 | 0 | 41 | 47 | 156 | 547 |
+| threads-seated | 4 | 52.7 | 105.3 | 5 | 9 | 0 | 0 | 0 | 192 | 707 |
+| threads-seated | 1 | 210.7 | 421.3 | 0 | 0 | 0 | 0 | 0 | 174 | 671 |
+| threads-collide | 16 | 13.2 | 26.3 | 0 | 0 | 0 | 55 | 59 | 155 | 554 |
+| threads-collide | 4 | 52.7 | 105.3 | 0 | 0 | 0 | 0 | 0 | 190 | 721 |
+| threads-collide | 1 | 210.7 | 421.3 | 0 | 0 | 0 | 0 | 0 | 177 | 687 |
+| bowl-wall-iso | 16 | 12.0 | 24.0 | 0 | 0 | 0 | 12 | 13 | 201 | 765 |
+| bowl-wall-iso | 4 | 48.0 | 96.0 | 0 | 0 | 0 | 13 | 12 | 243 | 892 |
+| bowl-wall-front | 16 | 12.0 | 24.0 | 0 | 0 | 0 | 41 | 41 | 68 | 249 |
+| bowl-wall-front | 4 | 48.0 | 96.0 | 0 | 4 | 0 | 10 | 8 | 65 | 238 |
+| tapped-cosmetic-cut | 30 | 7.9 | 15.7 | 0 | 0 | 0 | 0 | 0 | 260 | 968 |
+| tapped-cosmetic-cut | 10 | 23.6 | 47.1 | 0 | 0 | 0 | 2 | 2 | 324 | 1290 |
+| tapped-cosmetic-cut | 4 | 58.9 | 117.8 | 0 | 0 | 0 | 0 | 0 | 336 | 1278 |
+| tapped-modelled-cut | 30 | 7.9 | 15.7 | 9 | 51 | 5 | 0 | 0 | 203 | 786 |
+| tapped-modelled-cut | 10 | 23.6 | 47.1 | 44 | 85 | 0 | 14 | 17 | 272 | 1026 |
+| tapped-cosmetic-top | 20 | 11.8 | 23.6 | 0 | 0 | 0 | 0 | 0 | 128 | 514 |
+| tapped-cosmetic-top | 8 | 29.5 | 58.9 | 0 | 0 | 0 | 0 | 0 | 115 | 416 |
+| tapped-cosmetic-iso | 20 | 11.8 | 23.6 | 62 | 123 | 0 | 52 | 75 | 194 | 789 |
+| tapped-cosmetic-iso | 8 | 29.5 | 58.9 | 153 | 327 | 0 | 24 | 26 | 194 | 788 |
+| chamfer-iso | 8 | 19.8 | 39.6 | 0 | 0 | 0 | 5 | 5 | 101 | 392 |
+| chamfer-iso | 2 | 79.2 | 158.4 | 0 | 0 | 0 | 4 | 5 | 82 | 333 |
+| chamfer-front | 8 | 19.8 | 39.6 | 0 | 0 | 0 | 0 | 0 | 45 | 177 |
+| chamfer-front | 2 | 79.2 | 158.4 | 0 | 0 | 0 | 0 | 0 | 90 | 357 |
+
+- **34 of the 46 details are the same picture by D82's allowance and by two samples; 12 differ by 3 to 327 pixels.** At 800 by 600 the first design's rule is two samples (no pixel differs in any of the 23); at 1600 by 1200 it is four, and one detail differs by 5 pixels.
+- **Looked at where they differ** (the cosmetic hole of the tapped plate from `iso`, 8 mm across): by D82's allowance a stub of the helix shows through the top face of the plate beside the hole; by two samples it is gone. The change is small and in the right direction.
+- **The border.** D82 counts a neighbour of a line that lies outside the picture as the background, the farthest there is, so a hidden line that reaches the border shows there as a tick of one or two pixels: 0 to 75 pixels of a picture. Seen along the lower border of the same detail of the tapped plate, and gone with the neighbours outside the picture left out of the nine. No fitted view has a body at its border.
+- **The time of a detail**: 45 to 343 ms at 800 by 600 and 177 to 1 290 ms at 1600 by 1200, nearly all of it the faces (20 to 309 ms and 81 to 1 209 ms; the lines 0 to 28 ms, the fills 0 to 81 ms). The slowest are the details of the plate with holes, whose flat faces are long thin triangles, each walked over the whole picture. The whole views of the same models take 55 to 377 ms at 800 by 600 (K, Q).
+- **Looked at**, drawn with the rules of the revised design: the threads of the bowl and the lid seated, 16 mm across (flank beside flank with the clearance between, the lid's faces behind the gap in orange); the same with the default phase (the outline of each body inside the colour of the other); the same seated 4 mm across (the gap is a band 60 pixels wide, and the edges of the flanks are visibly broken lines: the flats of the mesh); the cosmetic hole 8 mm across (the two turns of its helix in the bore; the rim of the hole is a polygon); the threaded wall of the bowl against the background, 24 mm across (the profile of the thread).
+
+
+**The lines by the span.** D82 walks every segment sample by sample over its whole length on the screen and throws away the samples outside the picture. The threads of the bowl and the lid, cut, 800 by 600, a detail on a flank of the bowl's thread in the plane of the cut ([-39.2980, 0, 30.8912]); "clipped" walks only the steps of a segment that can land in the picture or within the reach of a line of it.
+
+| Span mm | Steps as D82 walks | Lines ms | Steps clipped | Lines ms | Faces ms | Fills ms |
+|---|---|---|---|---|---|---|
+| 133 | 57 839 | 20 | 46 762 | 34.4 | 40 | 1.4 |
+| 16 | 401 948 | 6 | 27 763 | 4.2 | 101 | 7.8 |
+| 2 | 3 141 816 | 22 | 4109 | 1.6 | 200 | 19.3 |
+| 0.5 | 12 535 409 | 74 | 2426 | 5.0 | 360 | 18.0 |
+| 0.1 | 62 634 539 | 373 | 1206 | 1.3 | 367 | 12.1 |
+| 0.02 | 313 130 090 | 1909 | 1206 | 1.2 | 350 | 12.4 |
+| 0.005 |  |  | 1207 | 0.7 | 349 | 12.9 |
+
+- The steps as D82 walks them grow as one over the span: 1.9 s of lines at 0.02 mm, and no end below. Clipped, the lines take a millisecond at any span of 0.1 mm or less. **The pictures are the same bytes** at every span down to 0.02 mm (the walk was not run below).
+- The faces take about 350 ms at every span of 0.5 mm or less: the box of a triangle is clipped to the picture already.
+- **Looked at**: the detail 0.1 mm across. Two colours and one line between them: true, and of no use.
+
+
+**The fill of a cut against the faces it bounds, by the span.** The query `section` drops a point of a loop that lies within the precision of the coordinates of the line of its neighbours (a millionth of the largest coordinate: 0.044 µm for this model, 0.1 µm at 100 mm), so at a pixel of that size the outline of a fill may stand off the faces. The prototype counts the samples of a cut both ways (C); the same place:
+
+| Span mm | A pixel in µm | By both | By the loops alone | By the back faces alone | Apart, in pixels across the outline |
+|---|---|---|---|---|---|
+| 16 | 20.000 | 598 489 | 0 | 0 | 0.00 |
+| 1 | 1.250 | 1 376 607 | 0 | 0 | 0.00 |
+| 0.3 | 0.375 | 960 000 | 0 | 0 | 0.00 |
+| 0.1 | 0.125 | 960 000 | 0 | 0 | 0.00 |
+| 0.03 | 0.037 | 960 000 | 0 | 0 | 0.00 |
+| 0.01 | 0.013 | 960 000 | 0 | 0 | 0.00 |
+| 0.003 | 0.004 | 960 000 | 0 | 0 | 0.00 |
+
+At this place the two agree to the sample down to a pixel a tenth of the precision. It is one place, the middle of a straight flank, where no point was dropped: the limit is computed, not found.
+
+
+**The point moved along the view.** Two boxes with their tops in one plane, the first drawn blue, the second red; a detail on that plane, with the point on it, 0.000002 mm behind it and 90 mm behind it along the view. No pixel of the second body should show over the shared plane. The count of pixels where it does, of 480 000 (the rows with the point on the plane, and with it 0.000002 mm behind at spans of 16 to 0.3 mm, are all 0 and left out):
+
+| View | Span mm | The point moved along the view, mm | The first design: the middle at the point, the tie by the picture | The middle at the point, the tie by the model | The revised design: the middle on the line of sight, the tie by the model |
+|---|---|---|---|---|---|
+| iso | 16 | -90 | 0 | 0 | 0 |
+| iso | 2 | -90 | 140 800 | 0 | 0 |
+| iso | 1 | -90 | 189 600 | 0 | 0 |
+| iso | 0.3 | -90 | 399 200 | 0 | 0 |
+| iso | 0.01 | 0 | 0 | 0 | 0 |
+| iso | 0.01 | -0.000002 | 0 | 0 | 0 |
+| iso | 0.01 | -90 | 420 000 | 0 | 0 |
+| top | 16 | -90 | 0 | 0 | 0 |
+| top | 2 | -90 | 0 | 0 | 0 |
+| top | 1 | -90 | 0 | 0 | 0 |
+| top | 0.3 | -90 | 0 | 0 | 0 |
+| top | 0.01 | 0 | 0 | 0 | 0 |
+| top | 0.01 | -0.000002 | 0 | 0 | 0 |
+| top | 0.01 | -90 | 0 | 0 | 0 |
+
+- **The case of the internal reviewer is reproduced to the pixel** (140 800, 189 600, 399 200): with `SAME_DEPTH` by the size of the picture and the middle of the camera 90 mm from the faces, the rounding of a depth in 32 bits is larger than the tie, and the two bodies band.
+- With the tie by the size of the model there is none, wherever the middle stands; with the middle on the line of sight the depths do not depend on the point at all.
+- The case of `codex` (a flip of colour when the point moves by 0.000002 mm at a span of 0.01 mm) did not show on this model under any of the three rules.
+
+### Q. A cut: the triangles that are cut away whole
+
+`agy` asked whether the slowness of cut views in D82 is a missing early exit and not the walk of the box. D82's `triangle` walks the box of every triangle and skips a sample that is cut away; a triangle whose three corners are cut away has no other samples. One line leaves it out. The pictures are the same bytes with and without it (asserted on every row below).
+
+| Picture | Size | Samples tested by D82 | With those triangles left out | D82 ms | Left out ms | The same view not cut, D82 ms | The prototype (a scan by rows), cut, ms |
+|---|---|---|---|---|---|---|---|
+| plain-cut-iso | 800x600 | 13 416 935 | 10 139 571 | 65 | 58 | 53 | 71 |
+| bowl-cut-iso | 800x600 | 71 219 612 | 67 298 341 | 198 | 182 | 127 | 80 |
+| bowl-cut-front | 800x600 | 12 320 385 | 6 166 815 | 99 | 78 | 74 | 78 |
+| tapped-cut-iso | 800x600 | 28 574 415 | 24 180 593 | 98 | 91 | 70 | 70 |
+| joint-cut-top | 800x600 | 20 609 446 | 14 647 872 | 152 | 136 | 82 | 100 |
+| joint-cut-iso | 800x600 | 167 919 470 | 142 121 842 | 377 | 321 | 208 | 96 |
+| bowl-seated-cut-1600 | 1600x1200 | 44 990 161 | 22 525 025 | 346 | 266 | 247 | 329 |
+| tapped-cut-front-1600 | 1600x1200 | 5 017 763 | 3 231 400 | 153 | 149 | 137 | 278 |
+| joint-cut-iso-1600 | 1600x1200 | 660 844 979 | 561 272 785 | 1504 | 1230 | 794 | 377 |
+
+
+Plates of 100 by 100 stacked and seen from the top at 1600 by 1600, the case D82 records as its worst (7.5 s not cut and 16.3 s with a cut for a hundred, on its machine):
+
+| Plates | Cut | D82 ms | Left out ms | The prototype ms |
+|---|---|---|---|---|
+| 10 | not cut | 1077 | 1085 | 435 |
+| 10 | cut across the stack, the upper half away | 1632 | 1075 | 453 |
+| 10 | cut along the stack, half of every plate away | 1644 | 1643 | 514 |
+| 100 | not cut | 8998 | 9000 | 1877 |
+| 100 | cut across the stack, the upper half away | 13 215 | 8998 | 2132 |
+| 100 | cut along the stack, half of every plate away | 13 268 | 13 263 | 3254 |
+
+- **The early exit is right and small**: 3 to 23 % of a cut view of a real model, a third of a stack with half its plates cut away, nothing where every triangle is crossed.
+- **It is not what makes a cut slow.** A cut view costs D82 1.1 to 1.9 times the same view not cut, because the faces turned from the camera are drawn too; and where faces lie over each other the walk of the box costs two to five times a scan by rows, cut or not (377 against 96 ms, 1.5 s against 0.38 s, 13.2 s against 2.1 to 3.3 s).
+
+### R. What scenario 20 would assert, on the pictures as the operation draws them
+
+**The area of a cut by its pixels.** A and K counted the colour of a cut in a picture with the lines left out of the model, on a rectangle: 1115.8 against 1116.1 mm². No call of `view_image` draws that. From the front, as the operation draws it, against the area and the length of the outline of the query `section` (the larger size of the last three models from the full run):
+
+| Model | Body | Size | Section mm² | Its outline mm | Without the lines | As the operation draws it | The strip lost, in pixels of the outline |
+|---|---|---|---|---|---|---|---|
+| bowl and lid | bowl | 800x600 | 447.9 | 319.0 | -2.42 % | -8.74 % | 1.00 |
+| bowl and lid | lid | 800x600 | 348.2 | 225.8 | -1.84 % | -6.90 % | 0.87 |
+| bowl and lid | bowl | 1600x1200 | 447.9 | 319.0 | -1.13 % | -3.97 % | 0.91 |
+| bowl and lid | lid | 1600x1200 | 348.2 | 225.8 | -0.24 % | -4.06 % | 1.02 |
+| plain part | plate | 800x600 | 1116.1 | 285.7 | -0.03 % | -2.85 % | 1.00 |
+| plain part | plate | 1600x1200 | 1116.1 | 285.7 | -0.02 % | -1.43 % | 1.01 |
+| tapped plate | plate | 800x600 | 1045.9 | 300.4 | -0.14 % | -4.86 % | 1.01 |
+| tapped plate | plate | 1600x1200 | 1045.9 | 300.4 | -0.06 % | -2.46 % | 1.03 |
+| joint | motor | 800x600 | 2385.0 | 233.0 | -0.46 % | -1.62 % | 1.08 |
+| joint | plate | 800x600 | 371.1 | 208.4 | 0.03 % | -7.79 % | 0.91 |
+| joint | sun | 800x600 | 349.5 | 154.1 | -2.24 % | -5.86 % | 0.87 |
+| joint | planet | 800x600 | 225.4 | 85.6 | -1.46 % | -5.12 % | 0.88 |
+| joint | housing | 800x600 | 947.2 | 440.3 | -1.38 % | -7.07 % | 1.00 |
+| joint | carrier | 800x600 | 362.5 | 155.0 | 0.49 % | -5.80 % | 0.89 |
+| joint | motor | 1600x1200 | 2385.0 | 233.0 | -0.30 % | -0.75 % | 1.01 |
+| joint | plate | 1600x1200 | 371.1 | 208.4 | -0.98 % | -3.41 % | 0.79 |
+| joint | sun | 1600x1200 | 349.5 | 154.1 | -0.49 % | -3.41 % | 1.01 |
+| joint | planet | 1600x1200 | 225.4 | 85.6 | -0.43 % | -3.30 % | 1.14 |
+| joint | housing | 1600x1200 | 947.2 | 440.3 | -0.40 % | -3.15 % | 0.89 |
+| joint | carrier | 1600x1200 | 362.5 | 155.0 | -0.72 % | -2.46 % | 0.75 |
+
+- **As drawn, the colour of a cut is 0.8 to 8.7 % short of the area**: the outline of a cut is a line three samples wide over its rim, half of it inside the fill, and a pixel is the colour of the cut only where all four of its samples are. What is lost is **a strip along the outline 0.87 to 1.03 pixels wide** on the bowl, the lid, the plain part and the tapped plate at both sizes, and 0.75 to 1.14 on the six bodies of the joint.
+- Without the lines a slanted outline still loses up to 0.4 of a pixel (its pixels are blends); a rectangle on the grid of the pixels loses none, which is why A and K came out within three parts in ten thousand.
+- With a lowest shade of 0.75 and the cut at 0.7 the strip is the same to its second decimal in every row: no face has the colour of a cut exactly (O).
+- The same view of the bowl and the lid not cut, as the operation draws it (with its lines, whose pixels are blends), at a lowest shade of 0.75: no pixel has the colour a cut of either body would have, at 0.6 of its colour or at 0.7.
+
+**The threads 16 mm across: do the two cuts keep apart?** Along every row of the detail, the fewest pixels between a pixel in the colour of the cut of the bowl and one in the colour of the cut of the lid:
+
+| The lid | Rows with both cuts | The fewest pixels between them | Rows with 4 pixels or fewer between | The query `interference` |
+|---|---|---|---|---|
+| seated | 498 | 17 | 0 | no pair |
+| the default phase | 498 | 2 | 179 | one pair: 322 mm³, 0.49 mm deep |
+
+The clearance of the lid's thread, 0.3 mm, is 15 pixels at 0.02 mm a pixel; with the halves of two outlines, 17. Colliding, one outline lies between the two colours.
+
+**The silhouette of a thread.** The bowl alone from the front, 24 mm across 800 pixels (0.03 mm a pixel), the point on its threaded wall: the first pixel of a row that is not background. On the thread (z from 29 to 38.5) it runs from column 399 to 431, 0.96 mm (the depth of the thread is 0.94 mm), going out three times over 9.5 mm of a pitch of 3; on the plain wall (z from 22 to 26) it is column 400 in every row.
+
 
 ## Not measured
 
-- A picture drawn by the view of the app beside the same request drawn by the server. A session of design may not start the app, so what the app's own shading shows of a hollow is not known here; D43 ran it in a browser on a plate and on the joint.
-- A view of a detail drawn by the rasteriser of D82: it fits its camera itself. The pictures of I are the prototype's.
-- A model made to break the rule that hides a line, or the threshold of the outline: a thin plate seen nearly edge-on, a hole behind a wall a sample thick.
+- A picture drawn by the view of the app beside the same request drawn by the server. A session of design may not start the app, so what the app's own shading shows of a hollow, of a detail and of a cut at 0.6 of its colour is not known here; D43 ran it in a browser on a plate and on the joint.
+- A view of a detail drawn by `rasterPicture` itself: it fits its camera. The details of P are drawn by a copy of it given a camera; those of I by the prototype.
+- A place where the query `section` dropped a point of a loop, seen so close that the outline of the fill stands off the faces (P measured one place, where it does not).
+- A model made to break the rule that hides a line, in a fitted view or in a detail, or the threshold of the outline: a thin plate seen nearly edge-on, a hole behind a wall a sample thick.
 - More than ten bodies, a body with a colour of its own, a pose: `pictureModel` handles them and the spike did not ask for them.
 - The memory in fact used; the table of G counts the arrays.
 - A browser. The modules are plain TypeScript over typed arrays and should run there as they are.
 
 ## The pictures
 
-Written to a scratch directory of the session, not to the repository: `PICTURE_SPIKE_OUT=<directory> npx vitest run --config spikes/vitest.config.ts spikes/picture.spike.ts` writes them again (71 files, 4.4 MB, one of them stored without a compressor; those of D82 are named `d82-…`, those of L `floor-…`). The default run of the spike takes about a minute, most of it building the models, and writes nothing.
+Written to a scratch directory of the session, not to the repository: `PICTURE_SPIKE_OUT=<directory> npx vitest run --config spikes/vitest.config.ts spikes/picture.spike.ts` writes them again. Tests 1 to 9 write 71 files (4.4 MB, one of them stored without a compressor; those of D82 are named `d82-…`, those of L `floor-…`); tests 10 to 15 write 101 more in the default run (the bowl at six floors, three views of it and three other models at four; two cut views at ten pairs of a shade and a cut, four in the full run; every detail of P at 800 by 600 by the rules of the revised design and by D82's allowance). 19 of those of round 2 were looked at, and 6 of the internal reviewer's own.
+
+The default run of the spike takes about two and a half minutes (the first nine tests one, most of it building the models; tests 10 to 15 a minute and a half) and writes nothing. The full run of tests 13 and 14 alone takes eight minutes.

@@ -1,4 +1,4 @@
 {
   "extends": "../../../tsconfig.json",
-  "include": ["./*.ts", "../../../packages/mcp/src/raw.d.ts"]
+  "include": ["./*.ts", "../../../packages/mcp/src/raw.d.ts", "../../../packages/deflate-pako/src/pako.d.ts"]
 }

@@ -10,13 +10,18 @@
 // arguments into a request, `pictureModel` turns the request into bodies in colours, lines and
 // fills, and `fittedCamera` fits the view.
 // Run from the repository root: npx vitest run --config spikes/vitest.config.ts spikes/picture.spike.ts
-// The default run takes about a minute, most of it building the models, and writes nothing.
+// The default run takes about two and a half minutes (tests 1 to 9 one of them, most of it
+// building the models) and writes nothing.
 // PICTURE_SPIKE_OUT=<directory> writes the sample pictures there (PNG).
 // PICTURE_SPIKE_FULL=1 adds the synthetic meshes of 14 000 and 4 000 000 triangles, one and nine
 // samples a pixel, the pictures of 1600 by 1200 and the stack of a hundred plates of test 8, and
 // five repeats for the times.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Tests 10 to 15 ("round 2") were added on 2026-11-29 for the revision of the design after its
+// first reviews: they draw with a copy of the rasteriser of D82 patched at run time (see there).
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import { createPakoDeflater } from '../packages/deflate-pako/src/index';
@@ -851,7 +856,7 @@ test('3 a bowl and its lid with modelled threads: is the thread there, and does 
   rows.push(row('bowl-seated-cut', seated));
   const collides = shot(bowlAndLid(0, false), { view: 'front', section: cut, width: 1600, height: 1200 });
   rows.push(row('bowl-collides-cut', collides));
-  // the threads of both at 12 mm across a picture: what a view of a detail would show
+  // the threads of both 16 mm across a picture: what a view of a detail would show
   rows.push(row('bowl-seated-detail', shot(bowlAndLid(0), { view: 'front', section: cut }, DEFAULTS, { at: [-40, 0, 35], span: 16 })));
   rows.push(row('bowl-collides-detail', shot(bowlAndLid(0, false), { view: 'front', section: cut }, DEFAULTS, { at: [-40, 0, 35], span: 16 })));
   table(`3 a bowl and its lid (${sumOf(counts)} triangles)`, HEAD, rows);
@@ -1101,6 +1106,682 @@ test('9 the shade: one floor for every colour (D82) against a floor per colour b
     write(`floor-${name}-one`, png(one.drawn.rgb, one.drawn.width, one.drawn.height, deflater.deflate));
     write(`floor-${name}-each`, png(each.drawn.rgb, each.drawn.width, each.drawn.height, deflater.deflate));
   }
+});
+
+// ================================================================ round 2: after the first reviews of D85
+//
+// The reviews of D85 (design.md, "Reviews") asked for what follows to be measured with the
+// rasteriser of D82 itself, not with the prototype above. D82's `rasterPicture` takes no camera
+// of a detail, no floor of the shade and none of the changes D85 weighs, and a design may not
+// change `packages/`. So the tests below draw with a copy of `raster.ts` made at run time: its
+// source read as text, a handful of named replacements, each of which must hit exactly once, and
+// the result imported from a temporary directory. Without a `Probe` the copy is D82's code line
+// for line (test 10 holds it to the same bytes). When `raster.ts` changes so that a replacement no
+// longer hits, tests 10 to 15 are skipped with a line that says so: they are the record of a
+// measurement on the commit named in spike.md, not a guard of the rasteriser.
+// (The way of patching is that of the probe of the internal reviewer of round 1.)
+
+interface ProbeStats {
+  lineSteps: number; // samples of lines walked
+  tested: number; // samples of triangles tested (the boxes walked)
+  ms: { bodies: number; lines: number; fills: number };
+}
+interface Probe {
+  camera?: FittedCamera; // in place of the fitted one: the camera of a detail
+  floor?: (color: number) => number; // the floor of the shade of a body, in place of SHADE_FLOOR
+  allowance?: (size: number, sample: number) => number; // mm, from the size of the model and of a sample; in place of ALLOWANCE · size
+  tie?: (size: number, sample: number) => number; // mm; in place of SAME_DEPTH · size
+  clipLines?: boolean; // a segment is clipped to the picture before it is walked
+  innerNine?: boolean; // a neighbour of a line outside the picture is left out of the nine, not counted as the background
+  skipCutAway?: boolean; // a triangle whose three corners are cut away is not walked
+  stats?: ProbeStats;
+}
+type Patched = (model: PictureModel, camera: { from: Vec3; up: Vec3 }, width: number, height: number, probe?: Probe) => { rgb: Uint8Array; scale: number };
+
+async function patchedRaster(): Promise<Patched> {
+  const directory = fileURLToPath(new URL('../packages/mcp/src/picture/', import.meta.url));
+  let source = readFileSync(join(directory, 'raster.ts'), 'utf8');
+  const replace = (from: string, to: string): void => {
+    if (source.split(from).length !== 2) throw new Error(`not found exactly once: ${from.slice(0, 70)}`);
+    source = source.replace(from, () => to);
+  };
+  for (const module of ['camera', 'model', 'pose']) replace(`from './${module}'`, `from ${JSON.stringify(join(directory, module))}`);
+  replace(`import type { Vec3 } from '@trymesh/engine';`, 'type Vec3 = [number, number, number];');
+  replace(
+    `width: number, height: number): { rgb: Uint8Array; scale: number } {\n  const fitted = fittedCamera(camera.from, camera.up, model.bodies, width, height);`,
+    `width: number, height: number, probe: any = {}): { rgb: Uint8Array; scale: number } {\n  const fitted = probe.camera ?? fittedCamera(camera.from, camera.up, model.bodies, width, height);\n  let clock = performance.now();`,
+  );
+  replace('const allowance = ALLOWANCE * size;', 'const allowance = probe.allowance ? probe.allowance(size, scale / SAMPLES) : ALLOWANCE * size;');
+  replace('const tie = SAME_DEPTH * size;', 'const tie = probe.tie ? probe.tie(size, scale / SAMPLES) : SAME_DEPTH * size;');
+  replace(
+    'const factor = SHADE_FLOOR + (1 - SHADE_FLOOR) * Math.max(0, dot(n, light));',
+    'const floor = probe.floor ? probe.floor(body.color) : SHADE_FLOOR;\n      const factor = floor + (1 - floor) * Math.max(0, dot(n, light));',
+  );
+  replace(
+    `  for (const set of model.lines) if (!set.overFills) line(set);\n  for (const fill of model.fills) region(fill);\n  for (const set of model.lines) if (set.overFills) line(set);`,
+    `  const lap = (): number => { const now = performance.now(); const ms = now - clock; clock = now; return ms; };
+  if (probe.stats) probe.stats.ms.bodies = lap();
+  for (const set of model.lines) if (!set.overFills) line(set);
+  if (probe.stats) probe.stats.ms.lines = lap();
+  for (const fill of model.fills) region(fill);
+  if (probe.stats) probe.stats.ms.fills = lap();
+  for (const set of model.lines) if (set.overFills) line(set);
+  if (probe.stats) probe.stats.ms.lines += lap();`,
+  );
+  // the early exit of a triangle that is cut away whole, and the count of the samples tested
+  replace(
+    '    const [sa, sb, sc] = side ? [side[a], side[b], side[c]] : [0, 0, 0];',
+    `    const [sa, sb, sc] = side ? [side[a], side[b], side[c]] : [0, 0, 0];
+    if (probe.skipCutAway && side && sa < 0 && sb < 0 && sc < 0) return;
+    if (probe.stats && x1 >= x0 && y1 >= y0) probe.stats.tested += (x1 - x0 + 1) * (y1 - y0 + 1);`,
+  );
+  // a segment clipped to the picture (and the reach of a line about it): the same steps, of
+  // which only those that can land in the picture are walked
+  replace(
+    '      for (let step = 0; step <= steps; step++) {',
+    `      let first = 0;
+      let last = steps;
+      if (probe.clipLines) {
+        let [t0, t1] = [0, 1];
+        for (const [from, to, size] of [[ends[0], ends[3], W], [ends[1], ends[4], H]]) {
+          const [low, high] = [-reach, size + reach];
+          if (from === to) {
+            if (from < low || from > high) t1 = -1;
+            continue;
+          }
+          const [a, b] = [(low - from) / (to - from), (high - from) / (to - from)];
+          t0 = Math.max(t0, Math.min(a, b));
+          t1 = Math.min(t1, Math.max(a, b));
+        }
+        first = Math.max(0, Math.floor(t0 * steps) - 1);
+        last = t1 < t0 ? -1 : Math.min(steps, Math.ceil(t1 * steps) + 1);
+      }
+      if (probe.stats) probe.stats.lineSteps += Math.max(0, last - first + 1);
+      for (let step = first; step <= last; step++) {`,
+  );
+  replace(
+    'farthest = x < 0 || y < 0 || x >= W || y >= H ? -Infinity : Math.min(farthest, depth[y * W + x]);',
+    'if (x < 0 || y < 0 || x >= W || y >= H) { if (!probe.innerNine) farthest = -Infinity; } else farthest = Math.min(farthest, depth[y * W + x]);',
+  );
+  const temporary = mkdtempSync(join(tmpdir(), 'trymesh-picture-spike-'));
+  try {
+    const file = join(temporary, 'raster-patched.ts');
+    writeFileSync(file, source);
+    return ((await import(/* @vite-ignore */ file)) as { rasterPicture: Patched }).rasterPicture;
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+const patched: Patched | undefined = await patchedRaster().catch((error: unknown) => {
+  console.warn(`\nTests 10 to 15 are skipped: the rasteriser of D82 could not be patched (${String(error)}). They measured packages/mcp/src/picture/raster.ts as it stood at 1ed7b8d; see docs/decisions/D85-picture-detail/spike.md.`);
+  return undefined;
+});
+const round2 = patched ? test : test.skip;
+const d82 = (model: PictureModel, view: { from: Vec3; up: Vec3 }, width: number, height: number, probe: Probe = {}): { rgb: Uint8Array; scale: number } => {
+  if (!patched) throw new Error('not patched');
+  return patched(model, view, width, height, probe);
+};
+const newStats = (): ProbeStats => ({ lineSteps: 0, tested: 0, ms: { bodies: 0, lines: 0, fills: 0 } });
+const timed = (make: () => unknown, repeats = REPEATS): number => {
+  let ms = Infinity;
+  for (let i = 0; i < repeats; i++) {
+    const started = performance.now();
+    make();
+    ms = Math.min(ms, performance.now() - started);
+  }
+  return ms;
+};
+const keep = (name: string, rgb: Uint8Array, width: number, height: number): void => write(name, pngOf(rgb, width, height, deflater));
+const packed = (rgb: Uint8Array, i: number): number => (rgb[i] << 16) | (rgb[i + 1] << 8) | rgb[i + 2];
+const countRgb = (rgb: Uint8Array, color: number): number => {
+  let count = 0;
+  for (let i = 0; i < rgb.length; i += 3) if (packed(rgb, i) === color) count++;
+  return count;
+};
+const differing = (a: Uint8Array, b: Uint8Array): number => {
+  let count = 0;
+  for (let i = 0; i < a.length; i += 3) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) count++;
+  return count;
+};
+const hexOf = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+const parse = (hex: string): number => Number.parseInt(hex.slice(1), 16);
+const channels = (color: number): [number, number, number] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+const timesColor = (color: number, factor: number): number => {
+  const [r, g, b] = channels(color);
+  return (Math.round(r * factor) << 16) | (Math.round(g * factor) << 8) | Math.round(b * factor);
+};
+// The size of a model as the rasteriser of D82 takes it: the diagonal of the box of its bodies.
+function diagonalOf(model: PictureModel): number {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (const { solid } of model.bodies) {
+    for (let i = 0; i < solid.positions.length; i++) {
+      low[i % 3] = Math.min(low[i % 3], solid.positions[i]);
+      high[i % 3] = Math.max(high[i % 3], solid.positions[i]);
+    }
+  }
+  return Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
+}
+// A request as `shot` makes it, without drawing it with the prototype.
+interface Asked {
+  model: PictureModel;
+  view: ViewCamera;
+  fitted: FittedCamera;
+  legend: ReturnType<typeof pictureModel>['bodies'];
+  width: number;
+  height: number;
+  regions: { body: Id; loops: number[][] }[]; // of the cut, in the plane
+}
+function ask(engine: Engine, args: Args): Asked {
+  const state = engine.getState();
+  const checked = checkArgs(VIEW_IMAGE_ARGS, args, { document: state.document, evaluation: state.evaluation });
+  if (!checked.ok) throw new Error(checked.message);
+  const request = imageRequest({ engine }, checked.value as ViewImageArgs, state);
+  if ('ok' in request) throw new Error(request.error.message);
+  const { model, bodies } = pictureModel(request);
+  const view = request.camera as ViewCamera;
+  return { model, view, fitted: fittedCamera(view.from, view.up, model.bodies, request.width, request.height), legend: bodies, width: request.width, height: request.height, regions: (request.cut?.regions ?? []).map((region) => ({ body: region.body, loops: region.loops })) };
+}
+
+// ---------------------------------------------------------------- the camera of a detail, as D85 has it after round 1
+
+// The point `at` in the middle of the picture and `span` millimetres across its width, from the
+// direction of the fitted view. Along the view the middle stays where the fitted camera has it
+// (the middle of the bodies): a parallel picture does not depend on where along the view its
+// camera stands, so `at` says nothing there, and the depths keep the size they have in a fitted
+// view whatever point is given.
+function detailCamera(fitted: FittedCamera, at: Vec3, span: number, width: number): FittedCamera {
+  const { back } = fitted;
+  const along = (fitted.center[0] - at[0]) * back[0] + (fitted.center[1] - at[1]) * back[1] + (fitted.center[2] - at[2]) * back[2];
+  return { ...fitted, center: [at[0] + along * back[0], at[1] + along * back[1], at[2] + along * back[2]], scale: span / width };
+}
+// The same with the middle at the point itself, as the design of round 1 had it.
+const cameraAt = (fitted: FittedCamera, at: Vec3, span: number, width: number): FittedCamera => ({ ...fitted, center: at, scale: span / width });
+// The rule of D85 after round 1 for the allowance of a line and of a fill in a detail: two samples
+// of depth (one pixel across the picture, as millimetres), not more than D82's thousandth of the
+// size of the model and not less than its millionth (`SAME_DEPTH`, the rounding of a depth).
+const LINE_SAMPLES = 2;
+const allowanceOfDetail = (size: number, sample: number): number => Math.min(0.001 * size, Math.max(LINE_SAMPLES * sample, 1e-6 * size));
+// What a detail is drawn with after round 1.
+const DETAIL: Probe = { allowance: allowanceOfDetail, clipLines: true, innerNine: true };
+
+// ---------------------------------------------------------------- the floor of a colour, exactly
+
+// Every colour a face of `color` can be drawn in between two factors: the factors at which one of
+// its three bytes changes (round(c · f) changes at f = (k + 0.5) / c) cut the range into stretches
+// of one colour each. Each stretch with its name, from the top down.
+function shadesOf(color: number, lowest: number): { from: number; to: number; name: string }[] {
+  const cuts = new Set<number>([lowest, 1]);
+  for (const c of channels(color)) for (let k = 0; k < c; k++) if ((k + 0.5) / c > lowest && (k + 0.5) / c < 1) cuts.add((k + 0.5) / c);
+  const sorted = [...cuts].sort((a, b) => b - a);
+  return sorted.slice(1).map((from, i) => ({ from, to: sorted[i], name: colorName(timesColor(color, (from + sorted[i]) / 2)) }));
+}
+// The lowest hundredth from which a colour keeps a name `allowed` accepts at every factor up to 1,
+// over every colour the factors give (not a scan by steps); 1 when it has none.
+function floorBy(color: number, allowed: (name: string) => boolean, lowest: number): number {
+  const cuts = new Set<number>([lowest, 1]);
+  for (const c of channels(color)) for (let k = 0; k < c; k++) if ((k + 0.5) / c > lowest && (k + 0.5) / c < 1) cuts.add((k + 0.5) / c);
+  const sorted = [...cuts].sort((a, b) => b - a);
+  let floor = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    if (!allowed(colorName(timesColor(color, (sorted[i] + sorted[i - 1]) / 2)))) break;
+    floor = sorted[i];
+  }
+  return Math.min(1, Math.ceil(floor * 100 - 1e-9) / 100);
+}
+// The criterion the internal reviewer proposed: the colour keeps its own name.
+const ownFloor = (color: number, lowest = 0.3): number => floorBy(color, (name) => name === colorName(color), lowest);
+// The criterion of the design of round 1 (D82's, asked of one colour): no name of another entry of the palette.
+const othersFloor = (color: number, lowest = 0.3): number => {
+  const own = colorName(color);
+  const others = new Set(PALETTE.map((entry) => entry.name).filter((name) => name !== own));
+  return floorBy(color, (name) => !others.has(name), lowest);
+};
+// The floor of D85 after round 1: by the own name, not under the lowest shade and not above D82's floor.
+const HIGHEST = 0.88;
+const floors = new Map<string, number>(); // the rasteriser asks for every triangle
+const shadeFloorOf = (color: number, lowest: number): number => {
+  const key = `${color} ${lowest}`;
+  let floor = floors.get(key);
+  if (floor === undefined) floors.set(key, (floor = Math.min(HIGHEST, Math.max(lowest, ownFloor(color, lowest)))));
+  return floor;
+};
+
+round2('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of a colour, exactly', () => {
+  for (const [engine, args] of [[plainPart(), { section: cutBy(XZ, -25) }], [bowlAndLid(14), {}]] as [Engine, Args][]) {
+    const s = ask(engine, args);
+    const theirs = rasterPicture(s.model, s.view, s.width, s.height).rgb;
+    expect(Buffer.compare(d82(s.model, s.view, s.width, s.height).rgb, theirs)).toBe(0);
+    // and what D85 changes for every picture changes no pixel of a fitted view: the lines clipped
+    // to the picture, the neighbours outside it left out, the triangles cut away whole left out
+    expect(Buffer.compare(d82(s.model, s.view, s.width, s.height, { clipLines: true, innerNine: true, skipCutAway: true }).rgb, theirs)).toBe(0);
+  }
+  // the palette
+  const rows = PALETTE.map((entry) => {
+    const own = ownFloor(entry.color);
+    const next = shadesOf(entry.color, 0.3).find((stretch) => stretch.name !== entry.name);
+    return [entry.name, hexOf(entry.color), floorOf(entry.color).toFixed(2), othersFloor(entry.color).toFixed(2), own.toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none down to 0.3', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(entry.color, lowest).toFixed(2))];
+  });
+  table('10 the floors of the palette', ['entry', 'colour', 'round 1, by steps (not under 0.5)', 'no other entry, exact', 'its own name, exact', 'the first other name', 'at 0.5', '0.64', '0.72', '0.75'], rows);
+  // colours of a model the reviews named, and the one that a scan by steps of 0.01 passes wrongly
+  const colours: [string, number][] = [['silver', 0xc0c0c0], ['', 0xcccccc], ['light grey', 0xd3d3d3], ['', 0xd0d5db], ['', 0xe5e4e2], ['light blue', 0xadd8e6], ['', 0x9ecae1], ['salmon', 0xfa8072], ['', 0xffffa0], ['thistle', 0xd8bfd8], ['', 0xf08a8a], ['codex 5', 0x00b6d9], ['a dark housing', 0x34495e], ['', 0x1abc9c], ['', 0xc0392b]];
+  const scan = (color: number): number => {
+    const others = new Set(PALETTE.map((entry) => entry.name).filter((name) => name !== colorName(color)));
+    let floor = 1;
+    for (let step = 100; step >= 50; step--) {
+      if (others.has(colorName(timesColor(color, step / 100)))) break;
+      floor = step / 100;
+    }
+    return floor;
+  };
+  table(
+    '10b colours of a model',
+    ['colour', 'its name', 'round 1 by steps', 'round 1 exact', 'own name exact', 'the first other name', 'drawn from, at a lowest shade of 0.5', '0.64', '0.72', '0.75', 'D82'],
+    colours.map(([label, color]) => {
+      const next = shadesOf(color, 0.3).find((stretch) => stretch.name !== colorName(color));
+      return [`${hexOf(color)}${label ? ` (${label})` : ''}`, colorName(color), scan(color).toFixed(2), Math.max(0.5, othersFloor(color)).toFixed(2), ownFloor(color).toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(color, lowest).toFixed(2)), '0.88'];
+    }),
+  );
+  // a grid of colours, every fifth value of each byte: 52³ (the full run: a quarter of a minute)
+  const lowests = [0.5, 0.64, 0.72, 0.75];
+  if (FULL) grid(lowests);
+  // the floor never lets a face take another name, and is never above D82's
+  for (const entry of PALETTE) {
+    for (const lowest of lowests) {
+      const floor = shadeFloorOf(entry.color, lowest);
+      expect(floor).toBeLessThanOrEqual(HIGHEST);
+      if (ownFloor(entry.color) <= HIGHEST) for (const stretch of shadesOf(entry.color, floor)) expect(stretch.name).toBe(entry.name);
+    }
+  }
+});
+function grid(lowests: number[]): void {
+  const counts = { all: 0, round1Above: 0, ownAbove: 0, ownAt: [0, 0, 0, 0] };
+  for (let r = 0; r < 256; r += 5) for (let g = 0; g < 256; g += 5) for (let b = 0; b < 256; b += 5) {
+    const color = (r << 16) | (g << 8) | b;
+    counts.all++;
+    const own = ownFloor(color, 0.5);
+    if (Math.max(0.5, othersFloor(color, 0.5)) > HIGHEST) counts.round1Above++;
+    if (own > HIGHEST) counts.ownAbove++;
+    lowests.forEach((lowest, i) => {
+      if (own <= lowest) counts.ownAt[i]++;
+    });
+  }
+  const share = (count: number): string => `${count} (${fmt((100 * count) / counts.all, 1)} %)`;
+  console.log(`\n10c of ${counts.all} colours of a grid: by the rule of round 1 a floor above ${HIGHEST} (flatter than D82): ${share(counts.round1Above)}; by the own name a floor above ${HIGHEST} before the clamp (drawn from ${HIGHEST}, as by D82): ${share(counts.ownAbove)}; drawn from the lowest shade itself: ${lowests.map((lowest, i) => `${lowest}: ${share(counts.ownAt[i])}`).join(', ')}`);
+}
+
+// The mean of the three bytes of a pixel.
+const lightAt = (rgb: Uint8Array, width: number, x: number, y: number): number => (rgb[3 * (y * width + x)] + rgb[3 * (y * width + x) + 1] + rgb[3 * (y * width + x) + 2]) / 3;
+
+round2('11 the hollow bowl by the rasteriser of D82 at candidates of the lowest shade', () => {
+  const s = ask(bowlAndLid(14), { bodies: ['bowl'] });
+  const rows: string[][] = [];
+  for (const floor of [0.88, 0.8, 0.75, 0.72, 0.64, 0.5]) {
+    const { rgb } = d82(s.model, s.view, s.width, s.height, { floor: () => floor });
+    keep(`bowl-alone-${floor}`, rgb, s.width, s.height);
+    // across the pocket (row 200) and across the outer wall (row 480), as the internal reviewer sampled them
+    const inner = [150, 250, 400, 550, 650].map((x) => lightAt(rgb, s.width, x, 200));
+    const outer = [150, 250, 400, 550, 650].map((x) => lightAt(rgb, s.width, x, 480));
+    const [dark, lit] = [Math.min(...inner), Math.max(...outer)];
+    rows.push([floor.toFixed(2), inner.map((v) => fmt(v)).join(' '), outer.map((v) => fmt(v)).join(' '), fmt(dark), fmt(lit), `${fmt(100 * (1 - dark / lit))} %`, `${fmt(Math.max(...inner) - Math.min(...inner))}`]);
+  }
+  table('11 the bowl alone, iso, 800 x 600: the brightness (0 to 255) across the pocket and across the outer wall', ['floor', 'the pocket at x = 150, 250, 400, 550, 650', 'the outer wall', 'the darkest of the pocket', 'the lightest of the wall', 'apart', 'from side to side of the pocket'], rows);
+  // other views of it at the candidates, and the assembly
+  for (const [name, engine, args] of [['bowl-front', bowlAndLid(14), { bodies: ['bowl'], view: 'front' }], ['bowl-top', bowlAndLid(14), { bodies: ['bowl'], view: 'top' }], ['joint-iso', joint(), {}], ['plain-iso', plainPart(), {}], ['tapped-iso', tappedPlate(), {}]] as [string, Engine, Args][]) {
+    const other = ask(engine, args);
+    for (const lowest of [0.88, 0.75, 0.64, 0.5]) keep(`${name}-${lowest}`, d82(other.model, other.view, other.width, other.height, { floor: (color) => shadeFloorOf(color, lowest) }).rgb, other.width, other.height);
+  }
+});
+
+// The cut of a body in another colour: the fills of the model, which carry D82's (0.7 of the
+// colour), given the colour `of` makes of the colour of their body.
+function recut(s: Asked, of: (color: number) => number): { model: PictureModel; cutOf: Map<number, number> } {
+  const cutOf = new Map<number, number>(); // by the colour of the body
+  const byOld = new Map<number, number>();
+  for (const entry of s.legend) {
+    if (!entry.cutColor) continue;
+    cutOf.set(parse(entry.color), of(parse(entry.color)));
+    byOld.set(parse(entry.cutColor), of(parse(entry.color)));
+  }
+  return { model: { ...s.model, fills: s.model.fills.map((fill) => ({ ...fill, color: byOld.get(fill.color) ?? fill.color })) }, cutOf };
+}
+const towardsWhite = (color: number, part: number): number => {
+  const [r, g, b] = channels(color);
+  return (Math.round(r + (255 - r) * part) << 16) | (Math.round(g + (255 - g) * part) << 8) | Math.round(b + (255 - b) * part);
+};
+const apartOf = (a: number, b: number): number => Math.max(...channels(a).map((value, k) => Math.abs(value - channels(b)[k])));
+
+round2('12 the cut beside the faces: the colour of a cut inside the range of the shades, and the ways out', () => {
+  const views: [string, Engine, Args][] = [
+    ['bowl-cut-iso', bowlAndLid(14), { section: cutBy(XZ, 0) }],
+    ['bowl-cut-front', bowlAndLid(0), { view: 'front', section: cutBy(XZ, 0) }],
+    ...(FULL ? ([['joint-cut-iso', joint(), { section: cutBy(XZ, 0) }], ['plain-cut-iso', plainPart(), { section: cutBy(XZ, -25) }]] as [string, Engine, Args][]) : []),
+  ];
+  // [the label, the lowest shade, the colour of a cut from the colour of its body]
+  const ways: [string, number, (color: number) => number][] = [
+    ['0.88, the cut 0.7 (D82)', 0.88, (color) => timesColor(color, 0.7)],
+    ['0.80, the cut 0.7', 0.8, (color) => timesColor(color, 0.7)],
+    ['0.75, the cut 0.7', 0.75, (color) => timesColor(color, 0.7)],
+    ['0.72, the cut 0.7', 0.72, (color) => timesColor(color, 0.7)],
+    ['0.64, the cut 0.7', 0.64, (color) => timesColor(color, 0.7)],
+    ['0.50, the cut 0.7 (round 1)', 0.5, (color) => timesColor(color, 0.7)],
+    ['0.75, the cut 0.6', 0.75, (color) => timesColor(color, 0.6)],
+    ['0.64, the cut 0.5', 0.64, (color) => timesColor(color, 0.5)],
+    ['0.64, the cut half way to white', 0.64, (color) => towardsWhite(color, 0.5)],
+    ['0.50, the cut half way to white', 0.5, (color) => towardsWhite(color, 0.5)],
+  ];
+  const rows: string[][] = [];
+  for (const [name, engine, args] of views) {
+    const s = ask(engine, args);
+    for (const [label, lowest, of] of ways) {
+      const { model, cutOf } = recut(s, of);
+      const floor = (color: number): number => shadeFloorOf(color, lowest);
+      const whole = d82(model, s.view, s.width, s.height, { floor });
+      keep(`${name}-${label.replace(/[ ,()]+/g, '-').replace(/-$/, '')}`, whole.rgb, s.width, s.height);
+      // the faces alone: no fill and no line
+      const faces = d82({ ...model, fills: [], lines: [] }, s.view, s.width, s.height, { floor }).rgb;
+      let [exact, near] = [0, 0];
+      for (let i = 0; i < faces.length; i += 3) {
+        for (const cut of cutOf.values()) {
+          const apart = apartOf(packed(faces, i), cut);
+          if (apart === 0) exact++;
+          if (apart <= 8) near++;
+        }
+      }
+      // how far the colour of a cut is from the nearest shade of a face of its own body, and from the colour of a line
+      const gaps = [...cutOf].map(([color, cut]) => Math.min(...shadesOf(color, floor(color)).map((stretch) => apartOf(timesColor(color, (stretch.from + stretch.to) / 2), cut))));
+      const toLine = [...cutOf.values()].map((cut) => apartOf(cut, 0x26303c));
+      rows.push([name, label, String(exact), String(near), String(Math.min(...gaps)), String(Math.min(...toLine))]);
+    }
+  }
+  table('12 pixels of faces (no fill, no line drawn) in the colour of a cut of the picture', ['picture', 'the lowest shade and the cut', 'exactly', 'within 8 of 255', 'the cut from the nearest shade of its body, of 255', 'the cut from the colour of a line, of 255'], rows);
+  // the names of the colours of a cut: what a reader would call them
+  table('12b the colour of a cut by the entry of the palette', ['entry', '0.7', 'its name', '0.6', 'its name', '0.5', 'its name', 'half way to white', 'its name', 'from the background, of 255'], PALETTE.map((entry) => [entry.name, ...[0.7, 0.6, 0.5].flatMap((factor) => [hexOf(timesColor(entry.color, factor)), colorName(timesColor(entry.color, factor))]), hexOf(towardsWhite(entry.color, 0.5)), colorName(towardsWhite(entry.color, 0.5)), String(apartOf(towardsWhite(entry.color, 0.5), BACKGROUND))]));
+});
+
+round2('13 a detail by the rasteriser of D82: the tolerances, the lines, the border, the time', () => {
+  const cut = cutBy(XZ, 0);
+  // ---- the rule of the allowance: D82's (by the model), round 1's (by the picture), and in samples
+  const byPicture = (width: number, height: number): Probe['allowance'] => (size, sample) => 0.001 * Math.min(size, Math.hypot(width, height) * sample * 2);
+  const cases: [string, Engine, Args, Vec3, number[]][] = [
+    ['threads-seated', bowlAndLid(0), { view: 'front', section: cut }, [-40, 0, 35], [16, 4, 1]],
+    ['threads-collide', bowlAndLid(0, false), { view: 'front', section: cut }, [-40, 0, 35], [16, 4, 1]],
+    ['bowl-wall-iso', bowlAndLid(14), { bodies: ['bowl'] }, [0, -40, 34], [16, 4]],
+    ['bowl-wall-front', bowlAndLid(14), { bodies: ['bowl'], view: 'front' }, [-40, 0, 34], [16, 4]],
+    ['tapped-cosmetic-cut', tappedPlate(), { section: cutBy(XZ, -20) }, [60, 20, 5], [30, 10, 4]],
+    ['tapped-modelled-cut', tappedPlate(), { section: cutBy(XZ, -20) }, [100, 20, 5], [30, 10]],
+    ['tapped-cosmetic-top', tappedPlate(), { view: 'top' }, [60, 20, 10], [20, 8]],
+    ['tapped-cosmetic-iso', tappedPlate(), {}, [60, 20, 10], [20, 8]],
+    ['chamfer-iso', plainPart(), {}, [55, 12, 19], [8, 2]],
+    ['chamfer-front', plainPart(), { view: 'front' }, [42, 0, 19], [8, 2]],
+  ];
+  const rows: string[][] = [];
+  const fittedRows: string[][] = []; // the allowance of D82 in the fitted view of the same request, in samples
+  let [same, count] = [0, 0];
+  for (const size of [[800, 600], [1600, 1200]] as const) {
+    if (size[0] === 1600 && !FULL) continue;
+    for (const [name, engine, args, at, spans] of cases) {
+      const s = ask(engine, { ...args, width: size[0], height: size[1] });
+      fittedRows.push([name, `${size[0]}x${size[1]}`, fmt((0.001 * diagonalOf(s.model)) / (s.fitted.scale / 2), 1)]);
+      for (const span of spans) {
+        const camera = detailCamera(s.fitted, at, span, s.width);
+        const stats = newStats();
+        const model = d82(s.model, s.view, s.width, s.height, { camera, clipLines: true, stats });
+        const picture = d82(s.model, s.view, s.width, s.height, { camera, clipLines: true, allowance: byPicture(s.width, s.height) });
+        const samples = d82(s.model, s.view, s.width, s.height, { camera, clipLines: true, allowance: allowanceOfDetail });
+        const whole = d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL });
+        const ms = timed(() => d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL }), FULL ? REPEATS : 1);
+        if (size[0] === 800) {
+          keep(`detail-${name}-${span}`, whole.rgb, s.width, s.height);
+          keep(`detail-${name}-${span}-by-the-model`, model.rgb, s.width, s.height);
+        }
+        count++;
+        if (differing(model.rgb, samples.rgb) === 0) same++;
+        const sample = span / s.width / 2;
+        const diagonal = diagonalOf(s.model);
+        rows.push([name, `${size[0]}x${size[1]}`, String(span), fmt((0.001 * diagonal) / sample, 1), fmt(allowanceOfDetail(diagonal, sample) / sample, 1), String(differing(model.rgb, samples.rgb)), String(differing(picture.rgb, samples.rgb)), String(differing(samples.rgb, whole.rgb)), fmt(ms), fmt(stats.ms.bodies), fmt(stats.ms.lines), fmt(stats.ms.fills)]);
+      }
+    }
+  }
+  table('13 details by the rasteriser of D82', ['detail', 'size', 'span mm', 'allowance of D82 in samples', 'in the rule of D85', 'pixels: D82 against two samples', 'round 1 against two samples', 'changed by the border rule', 'draw ms', 'bodies', 'lines', 'fills'], rows);
+  console.log(`\n13 of ${count} details, ${same} are the same picture by D82's allowance and by two samples`);
+  table('13a the allowance of D82 in the fitted view of each of these requests', ['request', 'size', 'samples of depth'], fittedRows);
+});
+
+round2('13b a detail: the lines walked and clipped, the smallest span, and where along the view the point lies', () => {
+  const s = ask(bowlAndLid(0), { view: 'front', section: cutBy(XZ, 0) });
+  // a point on the outline of the cut of the bowl: the middle of the longest slanted side of its
+  // loops between z = 30 and z = 38, a flank of its thread on the left
+  const flank = ((): Vec3 => {
+    let [best, length] = [[0, 0, 0] as Vec3, 0];
+    for (const fill of s.model.fills.slice(0, 1)) {
+      const world = (u: number, v: number): Vec3 => [0, 1, 2].map((k) => fill.frame.origin[k] + u * fill.frame.x[k] + v * fill.frame.y[k]) as Vec3;
+      for (const loop of fill.loops) {
+        for (let i = 0; i < loop.length; i += 2) {
+          const [a, b] = [world(loop[i], loop[i + 1]), world(loop[(i + 2) % loop.length], loop[(i + 3) % loop.length])];
+          const [dx, dz] = [Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2])];
+          if (a[0] > 0 || Math.min(a[2], b[2]) < 30 || Math.max(a[2], b[2]) > 38 || dx < 0.2 || dz < 0.2 || Math.hypot(dx, dz) <= length) continue;
+          [best, length] = [[(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2], Math.hypot(dx, dz)];
+        }
+      }
+    }
+    return best;
+  })();
+  console.log(`\n13b the point of the details below: [${flank.map((value) => value.toFixed(4)).join(', ')}], on a flank of the thread of the bowl in the plane of the cut`);
+  const rows: string[][] = [];
+  for (const span of [133, 16, 2, 0.5, 0.1, 0.02, 0.005]) {
+    const camera = detailCamera(s.fitted, flank, span, s.width);
+    const [walked, clipped] = [newStats(), newStats()];
+    // the lines as D82 walks them: not below a span of 0.02 mm, where it takes seconds
+    const slow = span >= 0.02 ? d82(s.model, s.view, s.width, s.height, { camera, stats: walked }) : undefined;
+    const fast = d82(s.model, s.view, s.width, s.height, { camera, clipLines: true, stats: clipped });
+    if (slow) expect(Buffer.compare(slow.rgb, fast.rgb)).toBe(0);
+    rows.push([String(span), slow ? String(walked.lineSteps) : '', slow ? fmt(walked.ms.lines) : '', String(clipped.lineSteps), fmt(clipped.ms.lines, 1), fmt(clipped.ms.bodies), fmt(clipped.ms.fills, 1)]);
+    if (span <= 0.5) keep(`detail-span-${span}`, d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL }).rgb, s.width, s.height);
+  }
+  table('13b the threads of the bowl and the lid, cut, 800 x 600: the steps of the lines by the span', ['span mm', 'steps as D82 walks', 'lines ms', 'steps clipped', 'lines ms', 'bodies ms', 'fills ms'], rows);
+
+  // Where the fill of a cut ends against where the faces end, by the prototype, which counts both:
+  // the samples the loops of the section fill and the back faces do not, and the other way round.
+  const mismatch: string[][] = [];
+  for (const span of [16, 1, 0.3, 0.1, 0.03, 0.01, 0.003]) {
+    const own = shot(bowlAndLid(0), { view: 'front', section: cutBy(XZ, 0) }, { ...DEFAULTS, outline: false, lines: false }, { at: flank, span });
+    const { both, onlyFill, onlyInside } = own.drawn.cap;
+    // the outline crosses the picture: about the height of the picture in samples, or more, long
+    mismatch.push([String(span), fmt((span / 800) * 1000, 3), String(both), String(onlyFill), String(onlyInside), fmt((onlyFill + onlyInside) / (2 * 600) / 2, 2)]);
+    if (span <= 0.1) write(`detail-flank-${span}-prototype`, png(own.drawn.rgb, own.drawn.width, own.drawn.height, deflater.deflate));
+  }
+  const state = bowlAndLid(0).getState();
+  const largest = Math.max(...Object.values(state.evaluation.bodies).flatMap((body) => [...body.bounds.min, ...body.bounds.max].map(Math.abs)));
+  table(`13c the same place by the prototype: samples of the cut by the loops and by the back faces (the precision of the coordinates of this model is ${(1e-6 * Math.max(1, largest) * 1000).toFixed(3)} µm)`, ['span mm', 'a pixel in µm', 'by both', 'by the loops alone', 'by the back faces alone', 'apart, in pixels across an outline that crosses the picture'], mismatch);
+
+  // The point moved along the view: the picture must not change. Two faces of two bodies in one
+  // plane, as the internal reviewer drew them, and a face of each of two bodies at one depth, as codex did.
+  const boxOf = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number): Solid => ({
+    positions: new Float32Array([x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1]),
+    triangles: new Uint32Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]),
+    faceIds: new Uint32Array(12),
+  });
+  const model: PictureModel = { bodies: [{ solid: boxOf(0, 0, 100, 100, 0, 100), color: PALETTE[0].color }, { solid: boxOf(40, 40, 60, 60, 50, 100), color: PALETTE[2].color }], lines: [], fills: [] };
+  const along: string[][] = [];
+  for (const [view, name] of [[VIEWS.iso, 'iso'], [VIEWS.top, 'top']] as const) {
+    const fitted = fittedCamera(view.from, view.up, model.bodies, 800, 600);
+    const on: Vec3 = [50, 50, 100];
+    for (const span of [16, 2, 1, 0.3, 0.01]) {
+      for (const back of [0, -0.000002, -90]) {
+        const at: Vec3 = [on[0] + back * fitted.back[0], on[1] + back * fitted.back[1], on[2] + back * fitted.back[2]];
+        const red = (camera: FittedCamera, probe: Probe): number => {
+          const { rgb } = d82(model, view, 800, 600, { camera, ...probe });
+          let count = 0;
+          for (let i = 0; i < rgb.length; i += 3) if (rgb[i] > rgb[i + 2]) count++;
+          return count;
+        };
+        const byPictureTie: Probe = { tie: (size, sample) => 1e-6 * Math.min(size, Math.hypot(800, 600) * sample * 2) };
+        along.push([name, String(span), String(back), String(red(cameraAt(fitted, at, span, 800), byPictureTie)), String(red(cameraAt(fitted, at, span, 800), {})), String(red(detailCamera(fitted, at, span, 800), {}))]);
+      }
+    }
+  }
+  table('13d two bodies with their tops in one plane (the one drawn first is blue): pixels of the second, red, body in a detail on that plane, of 480 000', ['view', 'span mm', 'the point moved along the view, mm', 'round 1: the middle at the point, the tie by the picture', 'the middle at the point, the tie by the model', 'D85 now: the middle slid to the middle of the bodies, the tie by the model'], along);
+});
+
+round2('14 a cut by the rasteriser of D82 with the triangles that are cut away whole left out', () => {
+  const cut = cutBy(XZ, 0);
+  const shots: [string, Engine, Args][] = [
+    ['plain-cut-iso', plainPart(), { section: cutBy(XZ, -25) }],
+    ['bowl-cut-iso', bowlAndLid(14), { section: cut }],
+    ['bowl-cut-front', bowlAndLid(0), { view: 'front', section: cut }],
+    ['tapped-cut-iso', tappedPlate(), { section: cutBy(XZ, -20) }],
+    ['joint-cut-top', joint(), { view: 'top', section: cutBy(XY, 40) }],
+    ['joint-cut-iso', joint(), { section: cutBy(XZ, 0) }],
+    ...(FULL
+      ? ([
+          ['bowl-seated-cut-1600', bowlAndLid(0), { view: 'front', section: cut, width: 1600, height: 1200 }],
+          ['tapped-cut-front-1600', tappedPlate(), { view: 'front', section: cutBy(XZ, -20), width: 1600, height: 1200 }],
+          ['joint-cut-iso-1600', joint(), { section: cutBy(XZ, 0), width: 1600, height: 1200 }],
+        ] as [string, Engine, Args][])
+      : []),
+  ];
+  const rows: string[][] = [];
+  for (const [name, engine, args] of shots) {
+    const s = ask(engine, args);
+    const [asIs, left] = [newStats(), newStats()];
+    const before = d82(s.model, s.view, s.width, s.height, { stats: asIs });
+    const after = d82(s.model, s.view, s.width, s.height, { skipCutAway: true, stats: left });
+    expect(Buffer.compare(before.rgb, after.rgb)).toBe(0);
+    const { section: _section, ...whole } = args;
+    const uncut = ask(engine, whole);
+    const [a, b, c, d] = [timed(() => d82(s.model, s.view, s.width, s.height)), timed(() => d82(s.model, s.view, s.width, s.height, { skipCutAway: true })), timed(() => d82(uncut.model, uncut.view, uncut.width, uncut.height)), fastest(() => shot(engine, args)).drawn.ms.total];
+    rows.push([name, `${s.width}x${s.height}`, String(asIs.tested), String(left.tested), fmt(a), fmt(b), fmt(c), fmt(d)]);
+  }
+  table('14 a cut: the samples of triangles tested and the time, as D82 has it and with the triangles cut away whole left out', ['picture', 'size', 'samples tested by D82', 'left out', 'D82 ms', 'left out ms', 'the same view not cut, D82 ms', 'the prototype, cut, ms'], rows);
+  // the worst case D82 records, with a cut: plates seen face on, the cut across the stack (half of
+  // the plates are cut away whole) and along it (every plate is cut in two)
+  const stack = (plates: number): PictureModel['bodies'] => Array.from({ length: plates }, (_, i) => {
+    const z = 2 * i;
+    const positions = new Float32Array([0, 0, z, 100, 0, z, 100, 100, z, 0, 100, z, 0, 0, z + 1, 100, 0, z + 1, 100, 100, z + 1, 0, 100, z + 1]);
+    const triangles = new Uint32Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+    return { solid: { positions, triangles, faceIds: new Uint32Array(12) }, color: 0x4e79a7 };
+  });
+  const stackRows: string[][] = [];
+  for (const plates of FULL ? [10, 100] : [10]) {
+    const bodies = stack(plates);
+    for (const [label, clip] of [['not cut', undefined], ['cut across the stack, the upper half away', { origin: [0, 0, plates - 0.5] as Vec3, normal: [0, 0, 1] as Vec3 }], ['cut along the stack, half of every plate away', { origin: [50, 0, 0] as Vec3, normal: [1, 0, 0] as Vec3 }]] as const) {
+      const model: PictureModel = { bodies, lines: [], fills: [], ...(clip ? { clip } : {}) };
+      const camera = fittedCamera(VIEWS.top.from, VIEWS.top.up, bodies, 1600, 1600);
+      let before: Uint8Array = new Uint8Array(0);
+      let after: Uint8Array = new Uint8Array(0);
+      const repeats = FULL ? 2 : 1;
+      const times = [timed(() => (before = d82(model, VIEWS.top, 1600, 1600).rgb), repeats), timed(() => (after = d82(model, VIEWS.top, 1600, 1600, { skipCutAway: true }).rgb), repeats), timed(() => draw(model, camera, 1600, 1600), repeats)];
+      expect(Buffer.compare(before, after)).toBe(0);
+      stackRows.push([String(plates), label, ...times.map((ms) => fmt(ms))]);
+    }
+  }
+  table('14b plates of 100 x 100 stacked, from the top at 1600 x 1600', ['plates', 'cut', 'D82 ms', 'left out ms', 'the prototype ms'], stackRows);
+});
+
+// The length of the loops of a region, in millimetres.
+const perimeterOf = (loops: number[][]): number => loops.reduce((sum, loop) => {
+  let length = 0;
+  for (let i = 0; i < loop.length; i += 2) length += Math.hypot(loop[(i + 2) % loop.length] - loop[i], loop[(i + 3) % loop.length] - loop[i + 1]);
+  return sum + length;
+}, 0);
+
+round2('15 what scenario 20 would assert, measured on the pictures as the operation draws them', () => {
+  // ---- the area of a cut by its pixels against the query `section`
+  const rows: string[][] = [];
+  for (const [name, engine, offset] of [['bowl and lid', bowlAndLid(0), 0], ['plain part', plainPart(), -25], ['tapped plate', tappedPlate(), -20], ['joint', joint(), 0]] as [string, Engine, number][]) {
+    const section = engine.query('section', { plane: XZ, offset });
+    if (!section.ok) throw new Error(section.error.message);
+    for (const [width, height] of [[800, 600], [1600, 1200]] as const) {
+      if (width === 1600 && !FULL && name !== 'bowl and lid') continue;
+      const s = ask(engine, { view: 'front', section: cutBy(XZ, offset), width, height });
+      const drawn = d82(s.model, s.view, width, height);
+      const lowered = d82(s.model, s.view, width, height, { floor: (color) => shadeFloorOf(color, 0.75) });
+      const bare = d82({ ...s.model, lines: [] }, s.view, width, height);
+      for (const entry of s.legend) {
+        if (!entry.cutColor) continue;
+        const area = section.result.bodies.find((body) => body.body === entry.body)?.area ?? Number.NaN;
+        const perimeter = perimeterOf(s.regions.filter((region) => region.body === entry.body).flatMap((region) => region.loops));
+        const mm2 = (rgb: Uint8Array): number => countRgb(rgb, parse(entry.cutColor as string)) * drawn.scale * drawn.scale;
+        const per = (value: number): string => `${fmt((100 * (value - area)) / area, 2)} %`;
+        // the strip along the outline that is not in the colour of the cut, in pixels
+        const strip = (value: number): string => fmt((area - value) / (perimeter * drawn.scale), 2);
+        rows.push([name, entry.body, `${width}x${height}`, fmt(area, 1), fmt(perimeter, 1), per(mm2(bare.rgb)), strip(mm2(bare.rgb)), per(mm2(drawn.rgb)), strip(mm2(drawn.rgb)), strip(mm2(lowered.rgb))]);
+        if (name !== 'joint') {
+          expect((area - mm2(drawn.rgb)) / (perimeter * drawn.scale)).toBeGreaterThan(0.75);
+          expect((area - mm2(drawn.rgb)) / (perimeter * drawn.scale)).toBeLessThan(2);
+        }
+      }
+    }
+  }
+  table('15 the area of a cut from the front by its pixels against the query section', ['model', 'body', 'size', 'section mm2', 'its outline mm', 'without the lines', 'the strip lost, pixels of the outline', 'as the operation draws it', 'the strip lost, pixels', 'the same with a lowest shade of 0.75'], rows);
+
+  // ---- no face in the colour of a cut: the same view not cut, as the operation draws it (with
+  // its lines, whose pixels are blends), at the lowest shade and the cut the design recommends
+  const notCut = ask(bowlAndLid(0), { view: 'front' });
+  const asRecommended = d82(notCut.model, notCut.view, notCut.width, notCut.height, { floor: (color) => shadeFloorOf(color, 0.75) }).rgb;
+  const inCutColor = notCut.legend.map((entry) => `${entry.body} ${countRgb(asRecommended, timesColor(parse(entry.color), 0.6))} at 0.6 and ${countRgb(asRecommended, timesColor(parse(entry.color), 0.7))} at 0.7`);
+  console.log(`\n15a the bowl and the lid from the front, not cut, at a lowest shade of 0.75: pixels in the colour a cut of each body would have: ${inCutColor.join('; ')}`);
+  for (const entry of notCut.legend) expect(countRgb(asRecommended, timesColor(parse(entry.color), 0.6))).toBe(0);
+
+  // ---- the threads 16 mm across: do the two cuts keep apart?
+  const gapRows: string[][] = [];
+  for (const [name, engine] of [['seated', bowlAndLid(0)], ['the default phase', bowlAndLid(0, false)]] as [string, Engine][]) {
+    const s = ask(engine, { view: 'front', section: cutBy(XZ, 0) });
+    const camera = detailCamera(s.fitted, [-40, 0, 35], 16, s.width);
+    const { rgb } = d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL });
+    const [first, second] = s.legend.filter((entry) => entry.cutColor).map((entry) => parse(entry.cutColor as string));
+    // along every row, the fewest pixels between a pixel of one cut and a pixel of the other,
+    // and of what colours they are
+    let least = Infinity;
+    let rowsWithBoth = 0;
+    let touching = 0;
+    for (let y = 0; y < s.height; y++) {
+      let [lastFirst, lastSecond, here] = [-1, -1, Infinity];
+      for (let x = 0; x < s.width; x++) {
+        const color = packed(rgb, 3 * (y * s.width + x));
+        if (color === first) {
+          lastFirst = x;
+          if (lastSecond >= 0) here = Math.min(here, x - lastSecond - 1);
+        } else if (color === second) {
+          lastSecond = x;
+          if (lastFirst >= 0) here = Math.min(here, x - lastFirst - 1);
+        }
+      }
+      if (here < Infinity) {
+        rowsWithBoth++;
+        least = Math.min(least, here);
+        if (here <= 4) touching++;
+      }
+    }
+    const interference = engine.query('interference', { bodies: ['bowl', 'lid'] });
+    gapRows.push([name, String(rowsWithBoth), String(least), String(touching), interference.ok ? JSON.stringify(interference.result).slice(0, 110) : interference.error.message.slice(0, 110)]);
+  }
+  table('15b the threads of the bowl and the lid, cut, 16 mm across 800 pixels (0.02 mm a pixel): between the two cuts along a row', ['the lid', 'rows with both cuts', 'the fewest pixels between them', 'rows with 4 pixels or fewer between', 'the query interference'], gapRows);
+
+  // ---- the bowl alone from the front, its threaded wall: the silhouette along the rows
+  const s = ask(bowlAndLid(14), { bodies: ['bowl'], view: 'front' });
+  const camera = detailCamera(s.fitted, [-40, 0, 30], 24, s.width);
+  const { rgb } = d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL });
+  keep('detail-bowl-silhouette', rgb, s.width, s.height);
+  const edge: number[] = [];
+  for (let y = 0; y < s.height; y++) {
+    let x = 0;
+    while (x < s.width && packed(rgb, 3 * (y * s.width + x)) === BACKGROUND) x++;
+    edge.push(x);
+  }
+  // rows of the picture by the height of the model: z = 30 in the middle, 0.03 mm a pixel
+  const zOf = (y: number): number => 30 + (s.height / 2 - y - 0.5) * (24 / s.width);
+  const stretch = (from: number, to: number): number[] => edge.filter((_, y) => zOf(y) >= from && zOf(y) <= to);
+  const turns = (values: number[]): number => {
+    // the times the silhouette passes its middle going out
+    const middle = (Math.min(...values) + Math.max(...values)) / 2;
+    let count = 0;
+    for (let i = 1; i < values.length; i++) if (values[i - 1] >= middle && values[i] < middle) count++;
+    return count;
+  };
+  const [threaded, plain] = [stretch(29, 38.5), stretch(22, 26)];
+  console.log(`\n15c the bowl alone from the front, 24 mm across 800 pixels (0.03 mm a pixel): the first pixel that is not background, row by row. On the thread (z from 29 to 38.5): from ${Math.min(...threaded)} to ${Math.max(...threaded)}, ${(Math.max(...threaded) - Math.min(...threaded)) * 0.03} mm, going out ${turns(threaded)} times; on the plain wall (z from 22 to 26): from ${Math.min(...plain)} to ${Math.max(...plain)}`);
 });
 
 // The type of a command stays named in the file for the kits of the scenarios it builds with.

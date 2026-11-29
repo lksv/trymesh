@@ -10,14 +10,18 @@
 // arguments into a request, `pictureModel` turns the request into bodies in colours, lines and
 // fills, and `fittedCamera` fits the view.
 // Run from the repository root: npx vitest run --config spikes/vitest.config.ts spikes/picture.spike.ts
-// The default run takes about two and a half minutes (tests 1 to 9 one of them, most of it
-// building the models) and writes nothing.
+// The default run takes about 40 seconds (most of it building the models) and writes nothing: it
+// is one of the checks before a commit, so it keeps what is quick and guards something: tests 1
+// to 9 with every picture drawn once, and of test 10 the byte check of the patched copy of the
+// rasteriser of D82 against `rasterPicture` and the floors of the colours.
 // PICTURE_SPIKE_OUT=<directory> writes the sample pictures there (PNG).
 // PICTURE_SPIKE_FULL=1 adds the synthetic meshes of 14 000 and 4 000 000 triangles, one and nine
-// samples a pixel, the pictures of 1600 by 1200 and the stack of a hundred plates of test 8, and
-// five repeats for the times.
-// Tests 10 to 15 ("round 2") were added on 2026-11-29 for the revision of the design after its
-// first reviews: they draw with a copy of the rasteriser of D82 patched at run time (see there).
+// samples a pixel, the pictures of 1600 by 1200 and the stack of a hundred plates of test 8, five
+// repeats for the times, the grid of colours of test 10 and tests 11 to 15 (about nine minutes
+// more): those are the record of a measurement, not a guard.
+// Tests 10 to 15 ("round 2") were added on 2026-11-29 for the two revisions of the design after
+// its reviews: they draw with a copy of the rasteriser of D82 patched at run time (see there).
+// The first commit of the implementation that edits a replaced line of `raster.ts` retires them.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +38,7 @@ import { blindHole, bore, box, chamfer, hole, m6, rod, rodSide, thread, top } fr
 
 const OUT = process.env.PICTURE_SPIKE_OUT;
 const FULL = process.env.PICTURE_SPIKE_FULL === '1';
-const REPEATS = FULL ? 5 : 3; // the first run of a size pays for the compiler; the smallest time is recorded
+const REPEATS = FULL ? 5 : 1; // the full run records the smallest of five times (the first run of a size pays for the compiler)
 const deflater = createPakoDeflater();
 
 // ---------------------------------------------------------------- the rasteriser
@@ -1056,7 +1060,7 @@ test('8 the rasteriser of the server (D82, `rasterPicture`) on the same models, 
     const model = stack(count);
     const camera = fittedCamera(VIEWS.top.from, VIEWS.top.up, model.bodies, 1600, 1600);
     let [a, b] = [Infinity, Infinity];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (FULL ? 2 : 1); i++) {
       let started = performance.now();
       rasterPicture(model, VIEWS.top, 1600, 1600);
       a = Math.min(a, performance.now() - started);
@@ -1216,7 +1220,10 @@ const patched: Patched | undefined = await patchedRaster().catch((error: unknown
   console.warn(`\nTests 10 to 15 are skipped: the rasteriser of D82 could not be patched (${String(error)}). They measured packages/mcp/src/picture/raster.ts as it stood at 1ed7b8d; see docs/decisions/D85-picture-detail/spike.md.`);
   return undefined;
 });
-const round2 = patched ? test : test.skip;
+// Test 10 guards something and is quick: it runs by default. Tests 11 to 15 are the record of
+// measurements and run with PICTURE_SPIKE_FULL=1 only.
+const guard = patched ? test : test.skip;
+const round2 = patched && FULL ? test : test.skip;
 const d82 = (model: PictureModel, view: { from: Vec3; up: Vec3 }, width: number, height: number, probe: Probe = {}): { rgb: Uint8Array; scale: number } => {
   if (!patched) throw new Error('not patched');
   return patched(model, view, width, height, probe);
@@ -1291,9 +1298,13 @@ function ask(engine: Engine, args: Args): Asked {
 // camera stands, so `at` says nothing there, and the depths keep the size they have in a fitted
 // view whatever point is given.
 function detailCamera(fitted: FittedCamera, at: Vec3, span: number, width: number): FittedCamera {
-  const { back } = fitted;
-  const along = (fitted.center[0] - at[0]) * back[0] + (fitted.center[1] - at[1]) * back[1] + (fitted.center[2] - at[2]) * back[2];
-  return { ...fitted, center: [at[0] + along * back[0], at[1] + along * back[1], at[2] + along * back[2]], scale: span / width };
+  // built in the basis of the camera (review, round 2): across the view from the point, along it
+  // from the fitted middle. The depth of the point is not read at all, so in a view along an axis
+  // a point moved along the view gives the same numbers, and in an oblique one the same to rounding.
+  const { right, up, back, center } = fitted;
+  const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const [u, v, w] = [dot(at, right), dot(at, up), dot(center, back)];
+  return { ...fitted, center: [0, 1, 2].map((k) => right[k] * u + up[k] * v + back[k] * w) as Vec3, scale: span / width };
 }
 // The same with the middle at the point itself, as the design of round 1 had it.
 const cameraAt = (fitted: FittedCamera, at: Vec3, span: number, width: number): FittedCamera => ({ ...fitted, center: at, scale: span / width });
@@ -1318,7 +1329,7 @@ function shadesOf(color: number, lowest: number): { from: number; to: number; na
 }
 // The lowest hundredth from which a colour keeps a name `allowed` accepts at every factor up to 1,
 // over every colour the factors give (not a scan by steps); 1 when it has none.
-function floorBy(color: number, allowed: (name: string) => boolean, lowest: number): number {
+function floorBy(color: number, allowed: (name: string) => boolean, lowest: number, asComputed = true): number {
   const cuts = new Set<number>([lowest, 1]);
   for (const c of channels(color)) for (let k = 0; k < c; k++) if ((k + 0.5) / c > lowest && (k + 0.5) / c < 1) cuts.add((k + 0.5) / c);
   const sorted = [...cuts].sort((a, b) => b - a);
@@ -1327,7 +1338,13 @@ function floorBy(color: number, allowed: (name: string) => boolean, lowest: numb
     if (!allowed(colorName(timesColor(color, (sorted[i] + sorted[i - 1]) / 2)))) break;
     floor = sorted[i];
   }
-  return Math.min(1, Math.ceil(floor * 100 - 1e-9) / 100);
+  // The hundredth itself is the factor of every face turned from the light, and the rasteriser
+  // multiplies in floating point: 75 · 0.82 is 61.49999999999999 and rounds to 61, the colour of
+  // the stretch below (review, round 2: #4b24bd, "purple", was drawn "blue"). So the hundredth is
+  // asked as it is computed, and the next one taken when the name differs there.
+  let hundredths = Math.ceil(floor * 100 - 1e-9);
+  while (asComputed && hundredths < 100 && !allowed(colorName(timesColor(color, hundredths / 100)))) hundredths++;
+  return Math.min(1, hundredths / 100);
 }
 // The criterion the internal reviewer proposed: the colour keeps its own name.
 const ownFloor = (color: number, lowest = 0.3): number => floorBy(color, (name) => name === colorName(color), lowest);
@@ -1337,17 +1354,34 @@ const othersFloor = (color: number, lowest = 0.3): number => {
   const others = new Set(PALETTE.map((entry) => entry.name).filter((name) => name !== own));
   return floorBy(color, (name) => !others.has(name), lowest);
 };
-// The floor of D85 after round 1: by the own name, not under the lowest shade and not above D82's floor.
+// How far two colours are apart: the largest difference of a byte.
+const apartOf = (a: number, b: number): number => Math.max(...channels(a).map((value, k) => Math.abs(value - channels(b)[k])));
+// The colour of an edge (`EDGE_COLOR` of the model of a picture) and how near it a face may come.
+const EDGE = 0x26303c;
+const EDGE_APART = 24;
+// The lowest hundredth from which no shade of the colour, down from 1, is nearer the colour of an
+// edge than `EDGE_APART`: under it the edges of a dark body sink into its faces. 1 when the colour
+// itself is that near.
+function edgeFloor(color: number, lowest: number): number {
+  let floor = 1;
+  for (let hundredths = 100; hundredths >= Math.round(lowest * 100); hundredths--) {
+    if (apartOf(timesColor(color, hundredths / 100), EDGE) < EDGE_APART) break;
+    floor = hundredths / 100;
+  }
+  return floor;
+}
+// The floor of D85 after round 2: by the own name and (`edges`) by the distance from the colour of
+// an edge, not under the lowest shade and not above D82's floor.
 const HIGHEST = 0.88;
 const floors = new Map<string, number>(); // the rasteriser asks for every triangle
-const shadeFloorOf = (color: number, lowest: number): number => {
-  const key = `${color} ${lowest}`;
+const shadeFloorOf = (color: number, lowest: number, edges = true): number => {
+  const key = `${color} ${lowest} ${edges}`;
   let floor = floors.get(key);
-  if (floor === undefined) floors.set(key, (floor = Math.min(HIGHEST, Math.max(lowest, ownFloor(color, lowest)))));
+  if (floor === undefined) floors.set(key, (floor = Math.min(HIGHEST, Math.max(lowest, ownFloor(color, lowest), edges ? edgeFloor(color, lowest) : 0))));
   return floor;
 };
 
-round2('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of a colour, exactly', () => {
+guard('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of a colour, exactly', () => {
   for (const [engine, args] of [[plainPart(), { section: cutBy(XZ, -25) }], [bowlAndLid(14), {}]] as [Engine, Args][]) {
     const s = ask(engine, args);
     const theirs = rasterPicture(s.model, s.view, s.width, s.height).rgb;
@@ -1360,11 +1394,11 @@ round2('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of 
   const rows = PALETTE.map((entry) => {
     const own = ownFloor(entry.color);
     const next = shadesOf(entry.color, 0.3).find((stretch) => stretch.name !== entry.name);
-    return [entry.name, hexOf(entry.color), floorOf(entry.color).toFixed(2), othersFloor(entry.color).toFixed(2), own.toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none down to 0.3', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(entry.color, lowest).toFixed(2))];
+    return [entry.name, hexOf(entry.color), floorOf(entry.color).toFixed(2), othersFloor(entry.color).toFixed(2), own.toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none down to 0.3', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(entry.color, lowest, false).toFixed(2))];
   });
   table('10 the floors of the palette', ['entry', 'colour', 'round 1, by steps (not under 0.5)', 'no other entry, exact', 'its own name, exact', 'the first other name', 'at 0.5', '0.64', '0.72', '0.75'], rows);
   // colours of a model the reviews named, and the one that a scan by steps of 0.01 passes wrongly
-  const colours: [string, number][] = [['silver', 0xc0c0c0], ['', 0xcccccc], ['light grey', 0xd3d3d3], ['', 0xd0d5db], ['', 0xe5e4e2], ['light blue', 0xadd8e6], ['', 0x9ecae1], ['salmon', 0xfa8072], ['', 0xffffa0], ['thistle', 0xd8bfd8], ['', 0xf08a8a], ['codex 5', 0x00b6d9], ['a dark housing', 0x34495e], ['', 0x1abc9c], ['', 0xc0392b]];
+  const colours: [string, number][] = [['silver', 0xc0c0c0], ['', 0xcccccc], ['light grey', 0xd3d3d3], ['', 0xd0d5db], ['', 0xe5e4e2], ['light blue', 0xadd8e6], ['', 0x9ecae1], ['salmon', 0xfa8072], ['', 0xffffa0], ['thistle', 0xd8bfd8], ['', 0xf08a8a], ['codex 5', 0x00b6d9], ['a dark housing', 0x34495e], ['', 0x1abc9c], ['', 0xc0392b], ['round 2', 0x4b24bd], ['navy', 0x2c3e50], ['', 0x555555], ['anthracite', 0x404040], ['', 0x1f1f1f], ['slate', 0x708090], ['', 0x4b3621], ['', 0x8b0000]];
   const scan = (color: number): number => {
     const others = new Set(PALETTE.map((entry) => entry.name).filter((name) => name !== colorName(color)));
     let floor = 1;
@@ -1376,10 +1410,10 @@ round2('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of 
   };
   table(
     '10b colours of a model',
-    ['colour', 'its name', 'round 1 by steps', 'round 1 exact', 'own name exact', 'the first other name', 'drawn from, at a lowest shade of 0.5', '0.64', '0.72', '0.75', 'D82'],
+    ['colour', 'its name', 'round 1 by steps', 'round 1 exact', 'own name exact', 'the first other name', 'drawn from, at a lowest shade of 0.5', '0.64', '0.72', '0.75', 'D82', 'at 0.75 with the rule of the edges', 'the darkest face from the colour of a line: by the name alone / with the rule / D82'],
     colours.map(([label, color]) => {
       const next = shadesOf(color, 0.3).find((stretch) => stretch.name !== colorName(color));
-      return [`${hexOf(color)}${label ? ` (${label})` : ''}`, colorName(color), scan(color).toFixed(2), Math.max(0.5, othersFloor(color)).toFixed(2), ownFloor(color).toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(color, lowest).toFixed(2)), '0.88'];
+      return [`${hexOf(color)}${label ? ` (${label})` : ''}`, colorName(color), scan(color).toFixed(2), Math.max(0.5, othersFloor(color)).toFixed(2), ownFloor(color).toFixed(2), next ? `${next.name} under ${next.to.toFixed(4)}` : 'none', ...[0.5, 0.64, 0.72, 0.75].map((lowest) => shadeFloorOf(color, lowest, false).toFixed(2)), '0.88', shadeFloorOf(color, 0.75).toFixed(2), `${apartOf(timesColor(color, shadeFloorOf(color, 0.75, false)), EDGE)} / ${apartOf(timesColor(color, shadeFloorOf(color, 0.75)), EDGE)} / ${apartOf(timesColor(color, 0.88), EDGE)}`];
     }),
   );
   // a grid of colours, every fifth value of each byte: 52³ (the full run: a quarter of a minute)
@@ -1388,14 +1422,36 @@ round2('10 the copy of the rasteriser of D82 draws what D82 draws; the floor of 
   // the floor never lets a face take another name, and is never above D82's
   for (const entry of PALETTE) {
     for (const lowest of lowests) {
-      const floor = shadeFloorOf(entry.color, lowest);
+      const floor = shadeFloorOf(entry.color, lowest, false);
       expect(floor).toBeLessThanOrEqual(HIGHEST);
       if (ownFloor(entry.color) <= HIGHEST) for (const stretch of shadesOf(entry.color, floor)) expect(stretch.name).toBe(entry.name);
     }
+    // the rule of the edges moves no entry of the palette: every entry at 0.75 but pink
+    expect(shadeFloorOf(entry.color, 0.75)).toBe(entry.name === 'pink' ? 0.87 : 0.75);
+    expect(apartOf(timesColor(entry.color, shadeFloorOf(entry.color, 0.75)), EDGE)).toBeGreaterThanOrEqual(EDGE_APART);
   }
+  // The floor itself, as the rasteriser multiplies it: the colour of a face turned from the light
+  // has the name of its body. The colours the reviews of round 2 found, and a grid.
+  const before = (color: number): number => floorBy(color, (name) => name === colorName(color), 0.75, false); // as round 1 had it
+  const found = [0x4b24bd, 0x4b348d, 0x094b34, 0x0d4b56].map((color) => `${hexOf(color)} "${colorName(color)}": ${before(color).toFixed(2)} gave ${hexOf(timesColor(color, before(color)))} "${colorName(timesColor(color, before(color)))}", now ${ownFloor(color, 0.75).toFixed(2)} "${colorName(timesColor(color, ownFloor(color, 0.75)))}"`);
+  console.log(`\n10d the floor as the rasteriser computes it: ${found.join('; ')}`);
+  let [asked, wrong] = [0, 0];
+  for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) {
+    for (const color of [(r << 16) | (g << 8) | b, (75 << 16) | (g << 8) | b, (r << 16) | (75 << 8) | b, (r << 16) | (g << 8) | 75]) {
+      const own = ownFloor(color, 0.75);
+      if (own > HIGHEST) continue;
+      asked++;
+      if (colorName(timesColor(color, own)) !== colorName(color)) wrong++;
+    }
+  }
+  console.log(`10d of ${asked} colours of a grid (and the same with each byte at 75) with a floor of their own name not above ${HIGHEST}, ${wrong} have another name at the floor itself`);
+  expect(wrong).toBe(0);
+  // the greys: how many of the 256 levels are drawn from 0.88, as by D82
+  const greys = (edges: boolean): number => Array.from({ length: 256 }, (_, level) => shadeFloorOf((level << 16) | (level << 8) | level, 0.75, edges)).filter((floor) => floor === HIGHEST).length;
+  console.log(`10e of the 256 levels of grey, drawn from ${HIGHEST} as by D82 at a lowest shade of 0.75: ${greys(false)} by the name alone, ${greys(true)} with the rule of the edges`);
 });
 function grid(lowests: number[]): void {
-  const counts = { all: 0, round1Above: 0, ownAbove: 0, ownAt: [0, 0, 0, 0] };
+  const counts = { all: 0, round1Above: 0, ownAbove: 0, ownAt: [0, 0, 0, 0], heldByEdges: 0, nearByName: 0, nearByD82: 0, nearWithRule: 0 };
   for (let r = 0; r < 256; r += 5) for (let g = 0; g < 256; g += 5) for (let b = 0; b < 256; b += 5) {
     const color = (r << 16) | (g << 8) | b;
     counts.all++;
@@ -1405,9 +1461,15 @@ function grid(lowests: number[]): void {
     lowests.forEach((lowest, i) => {
       if (own <= lowest) counts.ownAt[i]++;
     });
+    // the darkest face against the colour of a line, at a lowest shade of 0.75
+    if (shadeFloorOf(color, 0.75) > shadeFloorOf(color, 0.75, false)) counts.heldByEdges++;
+    if (apartOf(timesColor(color, shadeFloorOf(color, 0.75, false)), EDGE) < 16) counts.nearByName++;
+    if (apartOf(timesColor(color, shadeFloorOf(color, 0.75)), EDGE) < 16) counts.nearWithRule++;
+    if (apartOf(timesColor(color, HIGHEST), EDGE) < 16) counts.nearByD82++;
   }
   const share = (count: number): string => `${count} (${fmt((100 * count) / counts.all, 1)} %)`;
   console.log(`\n10c of ${counts.all} colours of a grid: by the rule of round 1 a floor above ${HIGHEST} (flatter than D82): ${share(counts.round1Above)}; by the own name a floor above ${HIGHEST} before the clamp (drawn from ${HIGHEST}, as by D82): ${share(counts.ownAbove)}; drawn from the lowest shade itself: ${lowests.map((lowest, i) => `${lowest}: ${share(counts.ownAt[i])}`).join(', ')}`);
+  console.log(`10c the darkest face within 16 of 255 of the colour of a line: ${share(counts.nearByD82)} by D82, ${share(counts.nearByName)} at 0.75 by the name alone, ${share(counts.nearWithRule)} with the rule of the edges, which holds ${share(counts.heldByEdges)} of the colours above the floor of their name`);
 }
 
 // The mean of the three bytes of a pixel.
@@ -1449,7 +1511,6 @@ const towardsWhite = (color: number, part: number): number => {
   const [r, g, b] = channels(color);
   return (Math.round(r + (255 - r) * part) << 16) | (Math.round(g + (255 - g) * part) << 8) | Math.round(b + (255 - b) * part);
 };
-const apartOf = (a: number, b: number): number => Math.max(...channels(a).map((value, k) => Math.abs(value - channels(b)[k])));
 
 round2('12 the cut beside the faces: the colour of a cut inside the range of the shades, and the ways out', () => {
   const views: [string, Engine, Args][] = [
@@ -1497,6 +1558,41 @@ round2('12 the cut beside the faces: the colour of a cut inside the range of the
   table('12 pixels of faces (no fill, no line drawn) in the colour of a cut of the picture', ['picture', 'the lowest shade and the cut', 'exactly', 'within 8 of 255', 'the cut from the nearest shade of its body, of 255', 'the cut from the colour of a line, of 255'], rows);
   // the names of the colours of a cut: what a reader would call them
   table('12b the colour of a cut by the entry of the palette', ['entry', '0.7', 'its name', '0.6', 'its name', '0.5', 'its name', 'half way to white', 'its name', 'from the background, of 255'], PALETTE.map((entry) => [entry.name, ...[0.7, 0.6, 0.5].flatMap((factor) => [hexOf(timesColor(entry.color, factor)), colorName(timesColor(entry.color, factor))]), hexOf(towardsWhite(entry.color, 0.5)), colorName(towardsWhite(entry.color, 0.5)), String(apartOf(towardsWhite(entry.color, 0.5), BACKGROUND))]));
+});
+
+round2('12c dark colours of a model: the edges on the faces and on the cut', () => {
+  // The bowl and the lid in colours a model gives them (`colors: "model"`), cut, from iso. A pixel
+  // of an edge is weak when what it is drawn over is within 12 of 255 of the colour of a line.
+  const s = ask(bowlAndLid(14), { section: cutBy(XZ, 0) });
+  const rows: string[][] = [];
+  for (const [label, bowl, lid] of [['the palette', 0x4e79a7, 0xf28e2b], ['a dark housing', 0x34495e, 0x555555], ['navy and brown', 0x2c3e50, 0x4b3621], ['slate and anthracite', 0x708090, 0x404040]] as [string, number, number][]) {
+    const byOld = new Map<number, number>(s.legend.map((entry, i) => [parse(entry.color), [bowl, lid][i]]));
+    const cutBody = new Map<number, number>(s.legend.filter((entry) => entry.cutColor).map((entry) => [parse(entry.cutColor as string), byOld.get(parse(entry.color)) as number]));
+    for (const [way, lowest, cut, edges] of [['D82: 0.88, the cut 0.7', 0.88, 0.7, false], ['0.75 by the name alone, the cut 0.6', 0.75, 0.6, false], ['0.75 with the rule of the edges, the cut 0.6', 0.75, 0.6, true]] as [string, number, number, boolean][]) {
+      const model: PictureModel = { ...s.model, bodies: s.model.bodies.map((body) => ({ ...body, color: byOld.get(body.color) as number })), fills: s.model.fills.map((fill) => ({ ...fill, color: timesColor(cutBody.get(fill.color) as number, cut) })) };
+      const floor = (color: number): number => shadeFloorOf(color, lowest, edges);
+      const whole = d82(model, s.view, s.width, s.height, { floor }).rgb;
+      const noLines = d82({ ...model, lines: [] }, s.view, s.width, s.height, { floor }).rgb;
+      const cuts = new Set([bowl, lid].map((color) => timesColor(color, cut)));
+      let [onFaces, weakOnFaces, onCuts, weakOnCuts] = [0, 0, 0, 0];
+      for (let i = 0; i < whole.length; i += 3) {
+        if (packed(whole, i) !== EDGE) continue;
+        const under = packed(noLines, i);
+        if (under === BACKGROUND || under === EDGE) continue;
+        const weak = apartOf(under, EDGE) < 12;
+        if (cuts.has(under)) {
+          onCuts++;
+          if (weak) weakOnCuts++;
+        } else {
+          onFaces++;
+          if (weak) weakOnFaces++;
+        }
+      }
+      keep(`dark-${label.replace(/ /g, '-')}-${way.replace(/[ ,:]+/g, '-')}`, whole, s.width, s.height);
+      rows.push([label, way, [bowl, lid].map((color) => `${hexOf(color)} ${floor(color).toFixed(2)}`).join(', '), [bowl, lid].map((color) => String(apartOf(timesColor(color, floor(color)), EDGE))).join(', '), [bowl, lid].map((color) => String(apartOf(timesColor(color, cut), EDGE))).join(', '), `${weakOnFaces} of ${onFaces}`, `${weakOnCuts} of ${onCuts}`]);
+    }
+  }
+  table('12c the bowl and the lid, cut, iso, in colours of a model: the pixels of edges that are weak', ['colours', 'the lowest shade and the cut', 'the floors', 'the darkest face from a line, of 255', 'the cut from a line', 'weak pixels of edges over faces', 'over a cut'], rows);
 });
 
 round2('13 a detail by the rasteriser of D82: the tolerances, the lines, the border, the time', () => {
@@ -1621,7 +1717,71 @@ round2('13b a detail: the lines walked and clipped, the smallest span, and where
       }
     }
   }
+  // The same two boxes with their edges as lines, the bytes compared (review, round 2): the point
+  // inside the shared face and on a corner of the small box, which lands on the boundary of four
+  // samples in the middle of the picture, where the rounding of the last bit of the camera decides.
+  const edgesOf = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number): number[] => {
+    const c: Vec3[] = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    return [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].flatMap(([a, b]) => [...c[a], ...c[b]]);
+  };
+  const lined: PictureModel = { ...model, lines: [{ segments: [...edgesOf(0, 0, 100, 100, 0, 100), ...edgesOf(40, 40, 60, 60, 50, 100)], color: EDGE, width: 1.5 }] };
+  const moved: string[][] = [];
+  for (const [view, name] of [[VIEWS.iso, 'iso'], [VIEWS.top, 'top'], [VIEWS.front, 'front']] as const) {
+    const fitted = fittedCamera(view.from, view.up, lined.bodies, 800, 600);
+    for (const [label, on] of [['inside the face', [50, 50, 100]], ['on a corner', [60, 60, 100]]] as [string, Vec3][]) {
+      for (const span of [16, 1]) {
+        const drawn = (back: number): Uint8Array => d82(lined, view, 800, 600, { camera: detailCamera(fitted, [on[0] + back * fitted.back[0], on[1] + back * fitted.back[1], on[2] + back * fitted.back[2]], span, 800), ...DETAIL }).rgb;
+        const still = drawn(0);
+        moved.push([name, label, String(span), ...[-0.000002, -90, 300, 1e6].map((back) => String(differing(still, drawn(back))))]);
+        if (label === 'inside the face' && name !== 'iso') for (const back of [-90, 300, 1e6]) expect(differing(still, drawn(back))).toBe(0);
+      }
+    }
+  }
+  table('13e the same boxes with their edges drawn: pixels that change when the point moves along the view, of 480 000', ['view', 'the point', 'span mm', 'moved by -0.000002 mm', '-90 mm', '300 mm', '1 000 000 mm'], moved);
   table('13d two bodies with their tops in one plane (the one drawn first is blue): pixels of the second, red, body in a detail on that plane, of 480 000', ['view', 'span mm', 'the point moved along the view, mm', 'round 1: the middle at the point, the tie by the picture', 'the middle at the point, the tie by the model', 'D85 now: the middle slid to the middle of the bodies, the tie by the model'], along);
+});
+
+// Whether the frame of a detail reaches a box (`reachedBy` of the contract): the eight corners
+// across the view, their rectangle against that of the picture grown by `grow` pixels.
+function reaches(camera: FittedCamera, width: number, height: number, corners: Vec3[], grow = 1): boolean {
+  const across = (axis: Vec3, half: number): boolean => {
+    const along = corners.map((corner) => (corner[0] - camera.center[0]) * axis[0] + (corner[1] - camera.center[1]) * axis[1] + (corner[2] - camera.center[2]) * axis[2]);
+    return Math.min(...along) <= half && Math.max(...along) >= -half;
+  };
+  return across(camera.right, (width / 2 + grow) * camera.scale) && across(camera.up, (height / 2 + grow) * camera.scale);
+}
+const cornersOf = (bounds: { min: Vec3; max: Vec3 }): Vec3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? bounds.max[0] : bounds.min[0], i & 2 ? bounds.max[1] : bounds.min[1], i & 4 ? bounds.max[2] : bounds.min[2]] as Vec3);
+
+round2('13f a detail of an assembly: every body of the request in the model, or only those the frame reaches', () => {
+  const engine = joint();
+  const state = engine.getState();
+  const ids = Object.keys(state.evaluation.bodies);
+  const rows: string[][] = [];
+  for (const [name, args] of [['iso', {}], ['cut, iso', { section: cutBy(XZ, 0) }], ['top', { view: 'top' }]] as [string, Args][]) {
+    const s = ask(engine, args);
+    const housing = state.evaluation.bodies.housing.bounds;
+    // a point on the rim of the housing, and one at its middle
+    for (const [where, at] of [['the rim of the housing', [housing.max[0] - 3, 0, housing.max[2]]], ['the middle of the top', [0, 0, housing.max[2]]]] as [string, Vec3][]) {
+      for (const span of [20, 4]) {
+        const camera = detailCamera(s.fitted, at, span, s.width);
+        const drawnIds = s.legend.map((entry) => entry.body);
+        const reached = drawnIds.filter((id) => reaches(camera, s.width, s.height, cornersOf(state.evaluation.bodies[id].bounds)));
+        const only: PictureModel = { ...s.model, bodies: s.model.bodies.filter((_, i) => reached.includes(drawnIds[i])) };
+        const all = d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL }).rgb;
+        // the same camera and the same sizes of the tolerances, so that only the bodies differ
+        const size = diagonalOf(s.model);
+        const fewer = d82(only, s.view, s.width, s.height, { camera, ...DETAIL, allowance: (_, sample) => allowanceOfDetail(size, sample), tie: () => 1e-6 * size }).rgb;
+        // which of the listed bodies have any of their shape in the frame: each drawn alone in it
+        const showing = reached.filter((id) => {
+          const alone: PictureModel = { bodies: [s.model.bodies[drawnIds.indexOf(id)]], lines: [], fills: [], ...(s.model.clip ? { clip: s.model.clip } : {}) };
+          const { rgb } = d82(alone, s.view, s.width, s.height, { camera });
+          return countRgb(rgb, BACKGROUND) < s.width * s.height;
+        });
+        rows.push([name, where, String(span), `${drawnIds.length} of ${ids.length}`, String(reached.length), String(showing.length), String(differing(all, fewer)), fmt(timed(() => d82(s.model, s.view, s.width, s.height, { camera, ...DETAIL }))), fmt(timed(() => d82(only, s.view, s.width, s.height, { camera, ...DETAIL })))]);
+      }
+    }
+  }
+  table('13f details of the joint, 800 x 600', ['view', 'the point', 'span mm', 'bodies drawn', 'reached by the frame', 'of them with any of their shape in the frame', 'pixels that differ without the bodies not reached', 'every body ms', 'the reached ms'], rows);
 });
 
 round2('14 a cut by the rasteriser of D82 with the triangles that are cut away whole left out', () => {
@@ -1677,6 +1837,51 @@ round2('14 a cut by the rasteriser of D82 with the triangles that are cut away w
     }
   }
   table('14b plates of 100 x 100 stacked, from the top at 1600 x 1600', ['plates', 'cut', 'D82 ms', 'left out ms', 'the prototype ms'], stackRows);
+});
+
+// The pixel a point of the model lands in, by the camera of the picture.
+const pixelOf = (camera: FittedCamera, width: number, height: number, point: Vec3): [number, number] => {
+  const across = (axis: Vec3): number => (point[0] - camera.center[0]) * axis[0] + (point[1] - camera.center[1]) * axis[1] + (point[2] - camera.center[2]) * axis[2];
+  return [Math.floor(width / 2 + across(camera.right) / camera.scale), Math.floor(height / 2 - across(camera.up) / camera.scale)];
+};
+// Whether a pixel is a shade of a colour: its three bytes are those of the colour times one factor.
+const shadeOfColor = (pixel: number, color: number): number | undefined => {
+  // each byte of the pixel allows a stretch of factors; a shade is where the three stretches meet
+  const [p, c] = [channels(pixel), channels(color)];
+  const low = Math.max(...p.map((value, k) => (value - 0.5) / c[k]));
+  const high = Math.min(...p.map((value, k) => (value + 0.5) / c[k]));
+  return low < high && timesColor(color, (low + high) / 2) === pixel ? (low + high) / 2 : undefined;
+};
+
+round2('15d the hollow of the bowl by points derived from the camera', () => {
+  // The bowl alone, iso. Five points on the inner wall of its pocket (radius 37, z = 30) on the
+  // side away from the camera, and five on its outer wall under the thread (radius 40, z = 14) on
+  // the side of the camera, each 25° from the next; where they land is asked of the camera.
+  const rows: string[][] = [];
+  // the points 25° apart, as the scenario has them, and (at 800 x 600) 30° and 32.5° apart
+  for (const [width, height, apart] of [[800, 600, 25], [1600, 1200, 25], [400, 300, 25], [800, 600, 30], [800, 600, 32.5]] as const) {
+    const s = ask(bowlAndLid(14), { bodies: ['bowl'], width, height });
+    const color = parse(s.legend[0].color);
+    const towards = Math.atan2(s.fitted.back[1], s.fitted.back[0]); // the side of the camera, about the axis of the bowl
+    const angles = [-2, -1, 0, 1, 2].map((step) => (step * apart * Math.PI) / 180);
+    const pocket = angles.map((angle) => pixelOf(s.fitted, width, height, [37 * Math.cos(towards + Math.PI + angle), 37 * Math.sin(towards + Math.PI + angle), 30]));
+    const outer = angles.map((angle) => pixelOf(s.fitted, width, height, [40 * Math.cos(towards + angle), 40 * Math.sin(towards + angle), 14]));
+    for (const floor of [0.88, 0.8, 0.75, 0.64]) {
+      const { rgb } = d82(s.model, s.view, width, height, { floor: () => floor });
+      const at = ([x, y]: [number, number]): number => packed(rgb, 3 * (y * width + x));
+      const shades = [...pocket, ...outer].map((pixel) => shadeOfColor(at(pixel), color));
+      const lights = (pixels: [number, number][]): number[] => pixels.map(([x, y]) => lightAt(rgb, width, x, y)).sort((a, b) => a - b);
+      const [inside, outside] = [lights(pocket), lights(outer)];
+      rows.push([`${width}x${height}`, `${apart}°`, floor.toFixed(2), shades.every((shade) => shade !== undefined) ? 'all ten' : `${shades.filter((shade) => shade === undefined).length} are not`, inside.map((v) => fmt(v)).join(' '), outside.map((v) => fmt(v)).join(' '), `${fmt(100 * (1 - inside[2] / outside[4]), 1)} %`, `${fmt(100 * (1 - inside[0] / outside[4]), 1)} %`, `${fmt(100 * (1 - Math.min(...shades.map((shade) => shade ?? 1)) / Math.max(...shades.map((shade) => shade ?? 0))), 1)} %`, ((): string => {
+        // the pair the scenario asserts: the pocket on its dark side against the wall in the same column, by their shades
+        const [inner, wall] = [shades.slice(0, 5).map((shade) => shade ?? 1), shades.slice(5).map((shade) => shade ?? 1)];
+        const dark = inner.indexOf(Math.min(...inner));
+        return `${fmt(100 * (1 - inner[dark] / wall[4 - dark]), 1)} % (columns ${pocket[dark][0]} and ${outer[4 - dark][0]}); the other side ${fmt(100 * (1 - wall[dark] / inner[4 - dark]), 1)} % the other way`;
+      })()]);
+    }
+    if (width === 800 && apart === 25) console.log(`\n15d at 800 x 600 the points of the pocket land at ${pocket.map((p) => p.join(',')).join(' ')} and those of the wall at ${outer.map((p) => p.join(',')).join(' ')}`);
+  }
+  table('15d the bowl alone, iso: five pixels of the pocket and five of the outer wall, by the camera', ['size', 'the points apart', 'floor', 'shades of the body', 'the pocket, sorted', 'the outer wall, sorted', 'the median of the pocket under the lightest of the wall', 'the darkest of the pocket under it', 'the darkest shade under the lightest, of the ten', 'the pocket on its dark side under the wall in its column'], rows);
 });
 
 // The length of the loops of a region, in millimetres.
@@ -1780,6 +1985,8 @@ round2('15 what scenario 20 would assert, measured on the pictures as the operat
     for (let i = 1; i < values.length; i++) if (values[i - 1] >= middle && values[i] < middle) count++;
     return count;
   };
+  // (over three whole pitches, 29 to 38, the count does not depend on where the window starts)
+  console.log(`\n15c over three whole pitches (z from 29 to 38) the silhouette goes out ${turns(stretch(29, 38))} times; over 29 to 38.5: ${turns(stretch(29, 38.5))}; over 29.7 to 38.7: ${turns(stretch(29.7, 38.7))}; over 28.6 to 38.1: ${turns(stretch(28.6, 38.1))}`);
   const [threaded, plain] = [stretch(29, 38.5), stretch(22, 26)];
   console.log(`\n15c the bowl alone from the front, 24 mm across 800 pixels (0.03 mm a pixel): the first pixel that is not background, row by row. On the thread (z from 29 to 38.5): from ${Math.min(...threaded)} to ${Math.max(...threaded)}, ${(Math.max(...threaded) - Math.min(...threaded)) * 0.03} mm, going out ${turns(threaded)} times; on the plain wall (z from 22 to 26): from ${Math.min(...plain)} to ${Math.max(...plain)}`);
 });

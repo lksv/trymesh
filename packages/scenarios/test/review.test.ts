@@ -2330,4 +2330,29 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
       expect(regions[0].area / (side * side), `a square of ${side} at ${x0}`).toBeCloseTo(1, 6);
     }
   });
+
+  // X28: a cube of 0.09 mm, made by a successful extrude, answered `pieces: 0`: its only shell is
+  // under the threshold that keeps crumbs out of the count
+  it('X28: a body smaller than 0.001 mm³ is one piece, and neither it nor a crumb beside a plate warns notJoined', () => {
+    const piecesOf = (engine: ReturnType<typeof newEngine>, body: string): number => asked(engine.query('body', { body })).pieces;
+    const tiny = newEngine();
+    const cube = run(tiny, boxOf('c', 0, 0, 0.09, 0.09, 0, 0.09));
+    expect(status(cube).c).toBe('ok');
+    expect(cube.evaluation.bodies.c.volume).toBeCloseTo(0.000729, 9);
+    expect(piecesOf(tiny, 'c')).toBe(1);
+    // a second tiny cube added apart: no warning, as before; the body is still one piece, since
+    // shells under the threshold are not told from crumbs
+    const two = run(tiny, boxOf('d', 1, 0, 1.09, 0.09, 0, 0.09, 'add', 'c'));
+    expect(status(two).d).toBe('ok');
+    expect(piecesOf(tiny, 'c')).toBe(1);
+    // a plate with a tiny cube added apart: one piece and no warning, as before
+    const plate = newEngine();
+    const crumb = run(plate, boxOf('P', 0, 0, 40, 30, 0, 10), boxOf('d', 50, 0, 50.09, 0.09, 0, 0.09, 'add', 'P'));
+    expect(status(crumb).d).toBe('ok');
+    expect(piecesOf(plate, 'P')).toBe(1);
+    // and a real piece apart is counted and warned, as before
+    const apart = run(plate, boxOf('e', 50, 10, 60, 20, 0, 10, 'add', 'P'));
+    expect(status(apart).e).toBe('warning:notJoined');
+    expect(piecesOf(plate, 'P')).toBe(2);
+  });
 });

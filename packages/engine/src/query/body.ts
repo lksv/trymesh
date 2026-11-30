@@ -1,6 +1,6 @@
 // The query `body`: a body described for a reader that does not hold its mesh. Every face with its
 // name, its surface and its area, every edge with its name and its shape.
-import { bodyPieces } from '../interference';
+import { pieceCount } from '../interference';
 import { type Circle3, circleBetween } from '../surfaces';
 import type { BodyDescription, BodyEdge, BodyFace, BodyResult, EdgeKind, FaceName, Id, Surface, Vec3 } from '../types';
 import { add3, cross3, dot3, len3, mul3, sub3 } from '../util';
@@ -152,7 +152,7 @@ export const body: QuerySpec<typeof BODY_ARGS, BodyDescription> = {
         const [a, b] = [surfaceOf(edge.name.a), surfaceOf(edge.name.b)];
         return { name: edge.name, ...edgeShape(edge.kind, edge.segments, edge.kind === 'circle' && a && b ? circleBetween(a, b, edge.segments, tolerance) : undefined) };
       });
-      return { volume: result.volume, pieces: bodyPieces(result.solid).length, bounds: result.bounds, faces, edges };
+      return { volume: result.volume, pieces: pieceCount(result.solid), bounds: result.bounds, faces, edges };
     });
     // the threads are outside what is kept by the mesh: a cosmetic thread changes no mesh (D76)
     const threads = context.threads(id);

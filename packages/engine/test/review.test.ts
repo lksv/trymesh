@@ -33,7 +33,7 @@ import { decimals, exactDecimal, float32Text, significant, xmlText } from '../sr
 import { baseMaterials } from '../src/export/threemf';
 import { inertiaTexts } from '../src/export/robot';
 import { frameOfDirection, printPass } from '../src/query/print';
-import { BASE } from '../src/recompute/services';
+import { BASE, loosePieces } from '../src/recompute/services';
 import { Memo, queryContext } from '../src/query/context';
 import { QUERIES } from '../src/query/index';
 import { POSE_STATS } from '../src/query/pose';
@@ -41,8 +41,8 @@ import type { QueryName } from '../src/query/spec';
 import type { State } from '../src/recompute/state';
 import { DOCUMENT_SECTIONS } from '../src/sections/index';
 import { blockedText, poseNote } from '../src/sections/mechanism';
-import { type FaceInfo, IDENTITY, analyzeBody } from '../src/solid';
-import { interferenceReport, sharedBy } from '../src/interference';
+import { type FaceInfo, IDENTITY, analyzeBody, volumeOf } from '../src/solid';
+import { INTERFERENCE_THRESHOLD, bodyPieces, interferenceReport, pieceCount, sharedBy } from '../src/interference';
 import type { BodyResult, Id, Joint, Mechanism } from '../src/types';
 import type { Command, Curve, Document, EngineState, Evaluation, ExtrudeFeature, Feature, Input, PatternFeature, PlaneFeature, SketchFeature, SketchSolver, Solid, SolidKernel, Vec3 } from '../src/types';
 import { MAX_PROFILE_POINTS, generateProfile } from '../src/generators';
@@ -2397,6 +2397,38 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
     ]);
     expect(bases.map((base) => base.name)).toEqual(['PLA #ff0000', 'PLA #0000ff', 'PLA #ff0000 (2)', 'PLA #ff0000 (2) (2)']);
     expect(indexOf).toEqual([0, 1, 2, 2, 3]);
+  });
+
+  // X28: `pieces` kept only the shells above 0.001 mm³, so a cube of 0.09 mm (0.000729 mm³), made
+  // by a successful extrude, was a body in no piece
+  it('X28: a body smaller than the threshold is one piece; crumbs, the wall of a cavity and the warning stay as they were', () => {
+    const cube = (edge: number, at: Vec3): Solid => moved(prism([[0, 0], [edge, 0], [edge, edge], [0, edge]], 0, edge, () => 2), at);
+    const inverted = (solid: Solid): Solid => {
+      const triangles = Uint32Array.from(solid.triangles);
+      for (let i = 0; i < triangles.length; i += 3) [triangles[i + 1], triangles[i + 2]] = [triangles[i + 2], triangles[i + 1]];
+      return { ...solid, triangles };
+    };
+    const tiny = cube(0.09, [0, 0, 0]);
+    const tinyApart = cube(0.09, [1, 0, 0]);
+    const plate = cube(10, [5, 5, 0]);
+    expect(volumeOf(tiny)).toBeGreaterThan(0);
+    expect(volumeOf(tiny)).toBeLessThan(INTERFERENCE_THRESHOLD);
+    // a tiny body: one piece, alone or as two shells apart (they cannot be told from crumbs)
+    expect(bodyPieces(tiny)).toHaveLength(0);
+    expect(pieceCount(tiny)).toBe(1);
+    expect(pieceCount(together(tiny, tinyApart))).toBe(1);
+    // an ordinary body with a crumb beside it counts its real piece only
+    expect(pieceCount(together(plate, tiny))).toBe(1);
+    expect(pieceCount(together(plate, cube(10, [20, 0, 0])))).toBe(2);
+    // the wall of a cavity is no piece: inside a body, alone, and an empty body
+    expect(pieceCount(together(plate, inverted(cube(2, [9, 9, 4]))))).toBe(1);
+    expect(pieceCount(inverted(plate))).toBe(0);
+    expect(pieceCount(inverted(tiny))).toBe(0);
+    expect(pieceCount({ positions: new Float32Array(0), triangles: new Uint32Array(0), faceIds: new Uint32Array(0) })).toBe(0);
+    // the warning `notJoined` still needs two pieces above the threshold: none for two tiny shells
+    // or a crumb beside a body (the kernel is not asked)
+    expect(loosePieces({} as never, tiny, together(tiny, tinyApart), () => false)).toEqual({ pieces: [], unmeasured: 0 });
+    expect(loosePieces({} as never, plate, together(plate, tinyApart), () => false)).toEqual({ pieces: [], unmeasured: 0 });
   });
 });
 

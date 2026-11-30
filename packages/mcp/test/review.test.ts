@@ -3,7 +3,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, sy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch, storedMesh } from '@trymesh/engine';
+import { type Command, type Engine, MAX_UNDO_STEPS, type SketchFeature, type SketchResult, emptySketch, storedMesh } from '@trymesh/engine';
 import { apiLookup, commandTypes, engineTypes } from '../src/api';
 import { startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
@@ -348,6 +348,35 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     expect((await s.call('session_status')).file).toBe(A);
     await s.call('redo');
     expect((await s.call('session_status')).file).toBe(B);
+    await s.close();
+  });
+
+  // B11: the undo stack holds MAX_UNDO_STEPS steps. A document that falls out of it is no longer
+  // held by the engine, so its slot goes with it; the documents still in the history keep theirs.
+  it('past the limit of undo: the oldest documents and their files are gone, the rest keep their file', async () => {
+    const at = await folder('limit');
+    const [A, B] = [join(at, 'A.json'), join(at, 'B.json')];
+    const s = await connect();
+    const file = async () => (await s.call('session_status')).file;
+    await s.call('execute', parameter('a', '1'));
+    await s.call('save_document', { path: A });
+    await s.call('new_document', { discard: true });
+    await s.call('save_document', { path: B });
+    const extra = 5;
+    for (let i = 1; i <= MAX_UNDO_STEPS + extra; i++) await s.call('execute', parameter('b', String(i)));
+    let undos = 0;
+    while (s.engine.getState().canUndo) {
+      await s.call('undo');
+      undos += 1;
+    }
+    expect(undos).toBe(MAX_UNDO_STEPS);
+    // the document of A and the emptied one are out of reach; this one is B's
+    expect([names(s.engine.save()), await file()]).toEqual([[`b=${extra}`], B]);
+    expect(await s.call('undo')).toEqual({ error: 'there is nothing to undo' });
+    expect(await s.call('save_document')).toMatchObject({ file: B });
+    expect([await inFile(A), await inFile(B)]).toEqual([['a=1'], [`b=${extra}`]]);
+    await s.call('redo');
+    expect([names(s.engine.save()), await file()]).toEqual([[`b=${extra + 1}`], B]);
     await s.close();
   });
 

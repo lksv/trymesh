@@ -73,6 +73,7 @@ import {
   takenOver,
   MESH_LIMITS,
   TEXT_LIMIT,
+  MAX_UNDO_STEPS,
 } from '@trymesh/engine';
 import { apiLookup } from './api';
 
@@ -1536,7 +1537,7 @@ export function tools(): Tool[] {
     },
     {
       name: 'undo',
-      description: 'Undoes the last written command.',
+      description: `Undoes the last written command. The history holds the last ${MAX_UNDO_STEPS} steps; an older one cannot be returned to.`,
       inputSchema: NONE,
       run: (engine) => {
         if (!engine.getState().canUndo) throw new ToolError('there is nothing to undo');

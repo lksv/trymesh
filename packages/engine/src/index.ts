@@ -1,5 +1,5 @@
 export type * from './types';
-export { type EngineDeps, createEngine } from './engine';
+export { type EngineDeps, MAX_UNDO_STEPS, createEngine } from './engine';
 export {
   FEATURE_TYPE_INFO,
   type FeatureTypeInfo,

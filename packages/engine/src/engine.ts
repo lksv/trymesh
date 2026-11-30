@@ -15,6 +15,11 @@ export interface EngineDeps extends Deps {
   deflater?: Deflater;
 }
 
+// The most steps undo can go back (the owner, 2026-11-30). Every step keeps the whole document
+// before it, and with it the memo of its recompute; a model of 31 bodies adds about 0.65 MB per
+// edit. Past the limit the oldest step is dropped and can no longer be returned to.
+export const MAX_UNDO_STEPS = 200;
+
 export function createEngine(deps: EngineDeps): Engine {
   const evaluator = new Evaluator(deps);
   // What a query needs beyond the evaluation: the state of the recompute it was made from and the
@@ -31,6 +36,13 @@ export function createEngine(deps: EngineDeps): Engine {
   let evaluation: Evaluation = evaluate(document).evaluation;
   let undoStack: Document[] = [];
   let redoStack: Document[] = [];
+  // The one way a document goes onto the undo stack (a command, a batch and a drag are one
+  // `execute`; `redo` is the other). The redo stack needs no limit of its own: a command empties
+  // it, and undo and redo only move a document from one stack to the other, so the two together
+  // never hold more than MAX_UNDO_STEPS, and a redo never drops anything here.
+  const pushUndo = (doc: Document) => {
+    undoStack = [...undoStack.slice(Math.max(0, undoStack.length + 1 - MAX_UNDO_STEPS)), doc];
+  };
   const listeners = new Set<(state: EngineState) => void>();
 
   // A state handed out. The document is the one the state shows: after a recompute wrote its
@@ -161,7 +173,7 @@ export function createEngine(deps: EngineDeps): Engine {
       // from the failed attempt stays in it.
       const changed = differs(next.document, document);
       if (changed) {
-        undoStack = [...undoStack, document];
+        pushUndo(document);
         redoStack = [];
       }
       if (changed || !drag) commit(next);
@@ -195,7 +207,7 @@ export function createEngine(deps: EngineDeps): Engine {
       const next = redoStack[redoStack.length - 1];
       if (!next) return;
       redoStack = redoStack.slice(0, -1);
-      undoStack = [...undoStack, document];
+      pushUndo(document);
       commit({ document: next, evaluation: evaluate(next).evaluation });
       notify();
     },

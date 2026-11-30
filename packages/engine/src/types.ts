@@ -2739,7 +2739,7 @@ export interface ExportFile {
 export interface Engine {
   execute(cmd: Command): CommandResult; // changes the document, one undo step
   preview(cmd: Command, at?: Id): CommandResult; // computes but does not write; at = only up to the given feature
-  undo(): void;
+  undo(): void; // back one step; the history holds the last 200 steps (MAX_UNDO_STEPS), older ones are dropped
   redo(): void;
   getState(at?: Id): EngineState; // at = the state of the model after the given feature, nothing further is computed
   diagnoseSketch(sketch: Id): SketchDiagnosis; // redundant constraints and freedom of entities

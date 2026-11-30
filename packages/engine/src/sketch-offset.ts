@@ -22,13 +22,13 @@
 //   the centre held to `origin/x`, a `horizontalDistance` apart.
 import { MAX_NUMBER } from './catalog';
 import { applyCommand } from './document';
-import { type Move, chainOfCurves, movedChain, placesOn, shown, tangent } from './recompute/outline';
+import { type Move, chainOfCurves, movedChain, shown, tangent } from './recompute/outline';
 import type { ProfileProblem } from './recompute/state';
 import { sketchWorld, toolBase } from './references/world';
-import { type OutlineCurve, type SketchCurve, curveEnds, curvesTouch, profileOf, profileProblem, sameRegion, touchingCurves } from './sketch';
-import { profileSourceOf, regionHas } from './sketch-cut';
+import { type OutlineCurve, type Region, type SketchCurve, curveEnds, curvesTouch, profileOf, profileProblem, sameRegion, standingRegions, touchingCurves } from './sketch';
+import { profileSourceOf } from './sketch-cut';
 import type { NewId, SketchToolCall, SketchToolResult } from './sketch-tools';
-import type { Command, Constraint, Curve, Expr, Feature, FeaturePatch, Id, RegionRef, SketchFeature, Vec2 } from './types';
+import type { Command, Constraint, Curve, Expr, FeaturePatch, Id, RegionRef, SketchFeature, Vec2 } from './types';
 import { ANGLE_TOLERANCE, cross2, dot2, isOriginAxis, sub2 } from './util';
 
 export interface OffsetInput {
@@ -326,6 +326,7 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
   }
   const patched: Id[] = [];
   if (!construction) {
+    let regionsAfter: Region[] | undefined;
     // D80: the faults of the part that holds the outline. Where the outline stands (the profile is
     // valid, or the outline is no curve of a faulty part), a copy that would make a curve of the
     // outline or of the copy faulty is refused; where the outline is in a faulty part already, the
@@ -335,6 +336,7 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
       const after = sketchWorld(toolBase(afterSketch, result));
       const all = [...after.curves.values()];
       const profile = profileOf(all, after.joins, after.geometry, chord, undefined, { partial: true });
+      regionsAfter = standingRegions(profile);
       const faulty = new Set(profile.valid ? [] : (profile.partial?.curves ?? all.filter((curve) => curve.regions).map((curve) => curve.id)));
       if ([...curves, ...sources].some((curve) => faulty.has(curve))) {
         const others = all.filter((curve) => curve.regions && !curves.includes(curve.id));
@@ -345,35 +347,25 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
         return failed(`${move.subject} brings the copy too close to the other curves of the sketch${where}: the profile of the sketch would be invalid. ${move.cure}`);
       }
     }
-    // the region the copy lies in, by the profile before the batch, which is valid when a feature
-    // reads regions (step 1). The copy crosses and touches nothing (the check above), so all of it
-    // lies in one region or in none, and any place on it tells which. One place is not enough: a
-    // region with a spline in a loop does not decide a place within the margin of that loop, and
-    // a circle copied to 0.015 mm of the spline side of its plate had its one place there: the
-    // plate got no region of the copy and lost the ring between the circles with no message (the
-    // review of 2026-11-30). So the places of every curve of the copy are asked, the holder is the
-    // region that holds one of them, and where none is held while a region a feature reads is
-    // ruled out by none either, the tool is refused: the feature could not be kept as it is.
-    if (readers.length > 0) {
-      const before = profileOf([...world.curves.values()], world.joins, world.geometry, chord);
-      const margin = 2 * chord;
-      const places = copy.flatMap(placesOn);
-      const answers = before.regions.map((region) => places.map((p) => regionHas(p, region, margin)));
-      const reading = (region: RegionRef): Feature[] => readers.filter((feature) => (profileSourceOf(feature) as { regions: RegionRef[] }).regions.some((read) => sameRegion(read, region)));
-      const holder = before.regions.find((_, i) => answers[i].includes(true));
+    // The region the copy lies in is read from the profile after the batch: the region that has the
+    // loop of the copy as a hole. That is the nesting the features over the sketch are built from,
+    // so the region named here is the one that loses what the copy encloses, whatever its loops
+    // are made of. (The first version asked one place of the copy against the regions before the
+    // batch with a margin, and a region with a spline in a loop does not decide a place within the
+    // margin of that loop: a circle copied to 0.015 mm of the spline side of its plate found no
+    // region, the plate was not patched and lost the ring between the circles with no message; the
+    // reviews of 2026-11-30.) A feature reads regions here only over a profile that was valid
+    // (step 1), so the outline stands and the profile after the batch was computed above.
+    if (readers.length > 0 && regionsAfter) {
+      const mine = new Set(curves);
+      const holder = regionsAfter.find((region) => region.holes.some((hole) => hole.curves.every((curve) => mine.has(curve))));
       if (holder) {
         const added: RegionRef = { outerLoop: [...curves].sort() };
-        for (const feature of reading(holder.ref)) {
-          const read = profileSourceOf(feature) as { regions: RegionRef[] };
+        for (const feature of readers) {
+          const read = profileSourceOf(feature);
+          if (read?.type !== 'regions' || !read.regions.some((region) => sameRegion(region, holder.ref))) continue;
           commands.push({ type: 'updateFeature', id: feature.id, patch: { profile: { regions: [...read.regions, added] } } as FeaturePatch });
           patched.push(feature.id);
-        }
-      } else {
-        const open = before.regions.filter((region, i) => !answers[i].includes(false) && reading(region.ref).length > 0);
-        if (open.length > 0) {
-          const over = [...new Set(open.flatMap((region) => reading(region.ref).map((feature) => feature.id)))];
-          const where = open.map((region) => `{ outerLoop: [${quoted(region.ref.outerLoop)}] }`).join(', ');
-          return failed(`${move.subject} puts all of the copy within ${shown(margin)} mm of a spline of the region ${where}: whether the copy lies in that region cannot be told, so the features over it (${quoted(over)}) could not be kept as they are. Give another distance.`);
         }
       }
     }

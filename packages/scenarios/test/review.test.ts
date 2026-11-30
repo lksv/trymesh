@@ -1849,19 +1849,26 @@ describe('the review of the implementation of D73: the rectangle tool', () => {
 });
 
 // The external reviews read on 2026-11-30 (codex 02 and carbon 9, one defect): the region a copy of
-// the tool `offset` lies in was asked of one place of the copy, and a region with a spline in a
-// loop does not decide a place within twice the chord tolerance of that loop.
-describe('the reviews of 2026-11-30: the offset of an outline near a spline of its region (D81)', () => {
+// the tool `offset` lies in was asked of one place of the copy against the regions before the
+// batch, and a region with a spline in a loop does not decide a place within twice the chord
+// tolerance of that loop. It is read from the profile after the batch now (the region that has the
+// copy as a hole), the review of the fix having found a first repair by more places refusing copies
+// it should have drawn.
+describe('the reviews of 2026-11-30: the offset of an outline in a region with a spline (D81)', () => {
   const S = 'S';
   const point = (id: string, x: number, y: number): Command[] => [
     { type: 'addPoint', sketch: S, id, x, y },
     { type: 'addConstraint', sketch: S, id: `f_${id}`, constraint: { type: 'fixed', point: id, x, y } },
   ];
   const line = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: S, id, curve: { type: 'line', a, b } });
+  const circle = (r: number, x: number): Command[] => [
+    ...point('c', x, 20),
+    { type: 'addCurve', sketch: S, id: 'ci', curve: { type: 'circle', center: 'c' }, radius: r },
+    { type: 'addConstraint', sketch: S, id: 'kr', constraint: { type: 'radius', curve: 'ci', value: r, driving: true } },
+  ];
   // A plate 60 × 40 whose right side is a spline that bulges to x = 61 at y = 20, with a circle of
-  // the radius `r` whose centre is `left` mm left of that place, and the extrusion E over the plate
-  // around the circle.
-  const plate = (r: number, left: number) => {
+  // the radius `r` at [x, 20] and the extrusion E over the plate around the circle.
+  const plate = (r: number, x: number) => {
     const engine = newEngine();
     run(
       engine,
@@ -1872,57 +1879,79 @@ describe('the reviews of 2026-11-30: the offset of an outline near a spline of i
         ...point('k', 62, 20),
         ...point('r3', 60, 40),
         ...point('r4', 0, 40),
-        ...point('c', 61 - left, 20),
         line('ra', 'r1', 'r2'),
         { type: 'addCurve', sketch: S, id: 'sp', curve: { type: 'spline', points: ['r2', 'k', 'r3'] } },
         line('rc', 'r3', 'r4'),
         line('rd', 'r4', 'r1'),
-        { type: 'addCurve', sketch: S, id: 'ci', curve: { type: 'circle', center: 'c' }, radius: r },
-        { type: 'addConstraint', sketch: S, id: 'kr', constraint: { type: 'radius', curve: 'ci', value: r, driving: true } },
+        ...circle(r, x),
       ),
       addExtrude('E', S, [['ra', 'sp', 'rc', 'rd']], 10),
     );
     return engine;
   };
-  const offset = (engine: ReturnType<typeof newEngine>, distance: number) => {
+  type Tested = ReturnType<typeof newEngine>;
+  const offset = (engine: Tested, distance: number) => {
     const state = engine.getState();
     return sketchTool('offset', { sketch: state.document.features[0] as SketchFeature, result: state.evaluation.features[S].sketch, parameters: state.evaluation.parameters, document: state.document, features: state.evaluation.features }, { curve: 'ci', distance, side: 'outside' }, freshIds(state.document, 'o_'));
   };
-  const volumeOfE = (engine: ReturnType<typeof newEngine>): number => volume(engine.getState().evaluation.bodies.E.solid);
+  const volumes = (engine: Tested): Record<string, number> => Object.fromEntries(Object.entries(engine.getState().evaluation.bodies).map(([id, body]) => [id, volume(body.solid)]));
+  // Draws the copy and says which features were patched; every body has to keep its volume.
+  const drawn = (engine: Tested, distance: number, label = ''): string[] => {
+    const before = volumes(engine);
+    const made = offset(engine, distance);
+    expect(made.ok, label).toBe(true);
+    if (!made.ok) return [];
+    run(engine, batch(...made.commands));
+    expectAllOk(engine.getState());
+    for (const [id, was] of Object.entries(before)) expect(volumes(engine)[id], `${label} ${id}`).toBeCloseTo(was, 6);
+    return made.ids.patched;
+  };
 
-  it('a copy that comes near the spline at one place still finds the plate, which keeps its volume', () => {
-    // the point of the circle at the angle 0, the one place asked before, is `gap` from the spline
-    for (const gap of [0.5, 0.025, 0.019, 0.011, 0.005, 0.001]) {
-      const engine = plate(5, 11);
-      const before = volumeOfE(engine);
-      const made = offset(engine, 11 - 5 - gap);
-      expect(made.ok, String(gap)).toBe(true);
-      if (!made.ok) return;
-      expect(made.ids.patched, String(gap)).toEqual(['E']);
-      run(engine, batch(...made.commands));
-      expect(status(engine.getState()).E).toBe('ok');
-      // without the region of the copy the plate lost the ring between the circles: 3 000 mm³
-      expect(volumeOfE(engine), String(gap)).toBeCloseTo(before, 6);
-    }
+  it('a copy that comes near the spline at one place: the plate is given its region and keeps its volume', () => {
+    // the point of the circle at the angle 0, the one place asked before, is `gap` from the spline;
+    // under 0.02 the plate was not patched and lost the ring between the circles, 3 000 mm³
+    for (const gap of [0.5, 0.025, 0.019, 0.011, 0.005, 0.001]) expect(drawn(plate(5, 50), 11 - 5 - gap, String(gap)), String(gap)).toEqual(['E']);
   });
 
   it('a copy that touches the spline is refused as before', () => {
-    const made = offset(plate(5, 11), 11 - 5 - 0.0001);
+    const made = offset(plate(5, 50), 11 - 5 - 0.0001);
     expect(made).toMatchObject({ ok: false });
     expect(made.ok ? '' : made.message).toMatch(/makes the copy touch or cross "sp"/);
   });
 
-  it('a copy with every place within the margin of the spline is refused: the plate could not be kept', () => {
-    // a circle of 0.004 at 0.0105 from the spline, copied to 0.008: from 0.0025 to 0.0185 of the spline
-    const engine = plate(0.004, 0.0105);
-    const made = offset(engine, 0.004);
-    expect(made).toEqual({
-      ok: false,
-      message:
-        'The offset of 0.004 mm to the outside puts all of the copy within 0.02 mm of a spline of the region { outerLoop: ["ra", "rc", "rd", "sp"] }: whether the copy lies in that region cannot be told, so the features over it ("E") could not be kept as they are. Give another distance.',
-    });
-    // with no feature over the plate there is nothing to keep, and the copy is drawn
-    run(engine, { type: 'removeFeature', id: 'E' });
-    expect(offset(engine, 0.004)).toMatchObject({ ok: true, ids: { patched: [] } });
+  it('a copy that is all of it within twice the chord tolerance of the loop, at the spline or at a straight side', () => {
+    // a circle of 0.004 copied to 0.008, its centre 0.0105 from the side: no place of it is decided
+    // by a test with a margin, at any side of a loop that passes a spline
+    expect(drawn(plate(0.004, 61 - 0.0105), 0.004, 'at the spline')).toEqual(['E']);
+    expect(drawn(plate(0.004, 0.0105), 0.004, 'at the straight side')).toEqual(['E']);
+  });
+
+  it('two regions that share a spline: only the features over the one the copy lies in are given its region', () => {
+    // a plate divided at x = 30 by a spline, the circle just right of it; L reads the left half, R the right
+    const engine = newEngine();
+    run(
+      engine,
+      addSketch(S, XY),
+      batch(
+        ...point('a', 0, 0),
+        ...point('b', 30, 0),
+        ...point('d', 60, 0),
+        ...point('e', 60, 40),
+        ...point('f', 30, 40),
+        ...point('g', 0, 40),
+        ...point('m', 30, 20),
+        line('b1', 'a', 'b'),
+        line('b2', 'b', 'd'),
+        line('rr', 'd', 'e'),
+        line('t2', 'e', 'f'),
+        line('t1', 'f', 'g'),
+        line('ll', 'g', 'a'),
+        { type: 'addCurve', sketch: S, id: 'sp', curve: { type: 'spline', points: ['b', 'm', 'f'] } },
+        ...circle(0.004, 30.0105),
+      ),
+      addExtrude('L', S, [['b1', 'll', 'sp', 't1']], 10),
+      addExtrude('R', S, [['b2', 'rr', 'sp', 't2']], 5),
+    );
+    expect(drawn(engine, 0.004)).toEqual(['R']);
   });
 });

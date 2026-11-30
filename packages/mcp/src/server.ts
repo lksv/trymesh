@@ -159,7 +159,9 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
   // another one by then. The own engine changes only by the tools, which run in turn.
   const appDocument = async (session: number | undefined): Promise<number | undefined> => {
     if (session === undefined) return undefined;
-    await call(session, '_ping');
+    // an app that does not answer is said as that: its number would be the one of its last answer,
+    // and a document it opened since would refuse the import as replaced
+    await must(session, '_ping');
     return bridge?.document();
   };
 

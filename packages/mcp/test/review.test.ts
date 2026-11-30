@@ -293,8 +293,9 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     };
     return { release, reached };
   };
-  // the calls sent so far have reached the server and wait for their turn
-  const sent = () => new Promise((done) => setTimeout(done, 20));
+  // The calls sent so far have reached the server and wait for their turn: the list of tools is
+  // answered outside the turn, after the handler of every request sent before it was started.
+  const sent = (s: { client: { listTools(): Promise<unknown> } }) => s.client.listTools();
 
   // codex 17: one record of the last emptying; after two new documents an undo brought the first
   // document back under the file of the second, and a save without a path wrote it there
@@ -363,7 +364,7 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     const saving = s.call('save_document', { path: A });
     await held.reached;
     const opening = s.call('open_document', { path: B });
-    await sent();
+    await sent(s);
     expect(names(s.engine.save())).toEqual(['a=1']); // the opening waits for the save
     held.release();
     expect(await saving).toMatchObject({ file: A });
@@ -378,7 +379,7 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     await held.reached;
     const changing = s.call('execute', parameter('version', '2'));
     const second = s.call('save_document');
-    await sent();
+    await sent(s);
     held.release();
     await Promise.all([first, changing, second]);
     expect(await inFile(B)).toEqual(['b=2', 'version=2']);
@@ -400,7 +401,7 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     const importing = s.call('import_outline', { path: svg, sketch: 's' });
     await held.reached;
     const opening = s.call('open_document', { path: B });
-    await sent();
+    await sent(s);
     held.release();
     expect(await importing).toMatchObject({ entry: { id: 'board', sketch: 's' } });
     await opening;
@@ -524,6 +525,55 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     }
     // a folder is no file to write
     await expect(writeWhole(closed, 'x')).rejects.toThrow(`${closed} is a directory, not a file`);
-    expect((await readdir(at)).sort()).toEqual(['closed', 'link.json', 'missing.json', 'open.json']);
+    // the second review: a file made read-only is refused as a write in place refuses it (a move
+    // over it needs only the folder)
+    const kept = join(at, 'kept.json');
+    await writeFile(kept, 'mine');
+    await chmod(kept, 0o444);
+    await expect(writeWhole(kept, 'new')).rejects.toMatchObject({ code: 'EACCES' });
+    expect([await readFile(kept, 'utf8'), (await stat(kept)).mode & 0o777]).toEqual(['mine', 0o444]);
+    // links in a ring stay links, and the refusal says what they are
+    const [ringA, ringB] = [join(at, 'ring-a.json'), join(at, 'ring-b.json')];
+    await symlink('ring-b.json', ringA);
+    await symlink('ring-a.json', ringB);
+    await expect(writeWhole(ringA, 'x')).rejects.toThrow(`${ringA} is a link that leads back to itself`);
+    expect((await lstat(ringA)).isSymbolicLink()).toBe(true);
+    // a folder that is not there: the error names the target, not the file of the call
+    const nowhere = join(at, 'gone', 'file.json');
+    const refusal = await writeWhole(nowhere, 'x').then(
+      () => undefined,
+      (error: NodeJS.ErrnoException) => error,
+    );
+    expect([refusal?.code, refusal?.message.includes(nowhere), refusal?.message.includes('.trymesh-')]).toEqual(['ENOENT', true, false]);
+    expect((await readdir(at)).sort()).toEqual(['closed', 'kept.json', 'link.json', 'missing.json', 'open.json', 'ring-a.json', 'ring-b.json']);
+  });
+
+  // the second review: a call given up by the client while it waited for its turn
+  it('a call cancelled while it waited for its turn is not run', async () => {
+    const at = await folder('cancel');
+    const A = join(at, 'A.json');
+    const s = await connect();
+    try {
+      await s.call('execute', parameter('a', '1'));
+      const held = hold(A, 'write');
+      const saving = s.call('save_document', { path: A });
+      await held.reached;
+      const given = new AbortController();
+      const waiting = s.client.callTool({ name: 'execute', arguments: parameter('late', '2') }, undefined, { signal: given.signal }).then(
+        () => 'answered',
+        () => 'given up',
+      );
+      await sent(s);
+      given.abort();
+      await sent(s); // the notice of the cancellation is with the server
+      held.release();
+      expect(await saving).toMatchObject({ file: A });
+      expect(await waiting).toBe('given up');
+      // a call after it runs on what the save left: the cancelled one changed nothing
+      expect(await s.call('execute', parameter('b', '3'))).toMatchObject({ ok: true });
+      expect(names(s.engine.save())).toEqual(['a=1', 'b=3']);
+    } finally {
+      await s.close();
+    }
   });
 });

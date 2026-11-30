@@ -15,7 +15,8 @@
 // A set knows only files directly in the target folder: a path with a folder is refused before
 // this is called.
 import { randomBytes } from 'node:crypto';
-import { chmod, lstat, mkdir, mkdtemp, readlink, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, chmod, lstat, mkdir, mkdtemp, readlink, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 // A failure the caller of a tool can do something about; its message is the answer of the tool.
@@ -24,10 +25,16 @@ export class Failure extends Error {}
 // Where a path leads through links, also when the file at the end is not there yet (a link to a
 // file to be made): the path a write in place would write to.
 async function throughLinks(target: string, depth = 0): Promise<string> {
-  const real = await realpath(target).catch(() => undefined);
-  if (real !== undefined) return real;
-  const link = depth < 8 ? await readlink(target).catch(() => undefined) : undefined;
-  return link === undefined ? target : throughLinks(resolve(dirname(target), link), depth + 1);
+  try {
+    return await realpath(target);
+  } catch (error) {
+    // links in a ring lead to no file: said, where the first link would become a file
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') throw new Failure(`${target} is a link that leads back to itself`);
+  }
+  const link = await readlink(target).catch(() => undefined);
+  if (link === undefined) return target;
+  if (depth >= 8) throw new Failure(`${target} is a link behind more than 8 links to a file that is not there`);
+  return throughLinks(resolve(dirname(target), link), depth + 1);
 }
 
 // Writes a whole file so that a failure on the way leaves what was there: into a file of this call
@@ -47,12 +54,23 @@ export async function writeWhole(target: string, data: string | Uint8Array): Pro
   const real = await throughLinks(target);
   const found = await stat(real).catch(() => undefined);
   if (found?.isDirectory()) throw new Failure(`${target} is a directory, not a file`);
+  // In place, as before: what is no regular file (a device, a pipe) stays what it is, and a file
+  // made read-only is refused. A move over either needs only a folder that takes new files.
+  const writable = (): Promise<boolean> => access(real, constants.W_OK).then(
+    () => true,
+    () => false,
+  );
+  if (found && (!found.isFile() || !(await writable()))) return writeFile(real, data);
   const beside = join(dirname(real), `.trymesh-${randomBytes(6).toString('hex')}.tmp`);
   try {
     await writeFile(beside, data, { flag: 'wx' });
   } catch (error) {
-    await rm(beside, { force: true }).catch(() => undefined);
-    if (['EACCES', 'EPERM', 'EROFS'].includes((error as NodeJS.ErrnoException).code ?? '')) return writeFile(real, data);
+    const code = (error as NodeJS.ErrnoException).code ?? '';
+    // a file of that name that was there already is somebody else's
+    if (code !== 'EEXIST') await rm(beside, { force: true }).catch(() => undefined);
+    // no file can be made beside the target (a folder that takes none, or no folder at all): the
+    // write in place does what can be done, and its error names the target
+    if (['EACCES', 'EPERM', 'EROFS', 'ENOENT', 'ENOTDIR'].includes(code)) return writeFile(real, data);
     throw error;
   }
   try {

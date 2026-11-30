@@ -19,7 +19,9 @@ export interface Bridge {
   // The sequence number of the document in the connected app, as it reported it in its last answer. It grows
   // whenever the app replaces the document with another one (New, Open, loading from the AI).
   document(): number | undefined;
-  call(name: string, args: Record<string, unknown>): Promise<ToolOutcome>;
+  // `document`: the number of the document the call is meant for; the app refuses the call when it
+  // has another one open (an app from before this check runs it).
+  call(name: string, args: Record<string, unknown>, document?: number): Promise<ToolOutcome>;
   close(): Promise<void>;
 }
 
@@ -171,14 +173,14 @@ export function startBridge(port: number = DEFAULT_BRIDGE_PORT): Promise<Bridge>
         connected: () => client !== undefined,
         session: () => client?.session,
         document: () => client?.document,
-        call(name, args) {
+        call(name, args, document) {
           const target = client;
           if (!target) return Promise.resolve({ ok: false, error: 'the app is not connected' });
           const id = ++calls;
           return new Promise<ToolOutcome>((done) => {
             const timer = setTimeout(() => settle(id, { ok: false, error: 'the app did not answer in time' }), CALL_TIMEOUT_MS);
             pending.set(id, { resolve: done, timer, session: target.session });
-            target.response.write(`event: call\ndata: ${JSON.stringify({ id, name, args })}\n\n`);
+            target.response.write(`event: call\ndata: ${JSON.stringify({ id, name, args, ...(document === undefined ? {} : { document }) })}\n\n`);
           });
         },
         close() {

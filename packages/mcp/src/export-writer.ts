@@ -1,7 +1,8 @@
 // Writes the files of an export to disk, for the tools of the server that export (`export_stl`,
 // `export`). The engine may run in the app, so the files arrive as base64 and are written here.
 //
-// One file (`layout: 'file'`) is written to the caller's path and replaces what is there. A set
+// One file (`layout: 'file'`) is written to the caller's path and replaces what is there, whole or
+// not at all (`writeWhole`). A set
 // (`layout: 'directory'`) goes into the folder the caller named, and its file names were not chosen
 // by the caller one by one, so:
 // - nothing is written unless every file can be: a name longer than the file system allows, two
@@ -13,11 +14,73 @@
 // - a folder this call had to create is taken away again when the export fails.
 // A set knows only files directly in the target folder: a path with a folder is refused before
 // this is called.
-import { lstat, mkdir, mkdtemp, rename, rm, rmdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { constants } from 'node:fs';
+import { access, chmod, lstat, mkdir, mkdtemp, readlink, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 // A failure the caller of a tool can do something about; its message is the answer of the tool.
 export class Failure extends Error {}
+
+// Where a path leads through links, also when the file at the end is not there yet (a link to a
+// file to be made): the path a write in place would write to.
+async function throughLinks(target: string, depth = 0): Promise<string> {
+  try {
+    return await realpath(target);
+  } catch (error) {
+    // links in a ring lead to no file: said, where the first link would become a file
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') throw new Failure(`${target} is a link that leads back to itself`);
+  }
+  const link = await readlink(target).catch(() => undefined);
+  if (link === undefined) return target;
+  if (depth >= 8) throw new Failure(`${target} is a link behind more than 8 links to a file that is not there`);
+  return throughLinks(resolve(dirname(target), link), depth + 1);
+}
+
+// Writes a whole file so that a failure on the way leaves what was there: into a file of this call
+// beside the target (`.trymesh-<random>.tmp`), moved over the target once all of it is on disk.
+// Written in place, a save that ran out of space after 12 bytes left 12 bytes of the project (the
+// reviews of 2026-11-30).
+// - A target that is a link is written through, as a write in place would: the file it leads to
+//   is the one replaced, or made.
+// - The file is a new one under the old name. It is given the permission bits of the one it
+//   replaces; the owner, hard links to the old file and its extended attributes are not kept.
+// - Where no file can be made beside the target (a folder that takes no new files), the target is
+//   written in place, as a file that is there can be.
+// - A crash between the write and the move leaves the file of the call behind; nothing waits for
+//   the disk to have the bytes (no fsync), so this guards against a write that fails, not against
+//   a power cut.
+export async function writeWhole(target: string, data: string | Uint8Array): Promise<void> {
+  const real = await throughLinks(target);
+  const found = await stat(real).catch(() => undefined);
+  if (found?.isDirectory()) throw new Failure(`${target} is a directory, not a file`);
+  // In place, as before: what is no regular file (a device, a pipe) stays what it is, and a file
+  // made read-only is refused. A move over either needs only a folder that takes new files.
+  const writable = (): Promise<boolean> => access(real, constants.W_OK).then(
+    () => true,
+    () => false,
+  );
+  if (found && (!found.isFile() || !(await writable()))) return writeFile(real, data);
+  const beside = join(dirname(real), `.trymesh-${randomBytes(6).toString('hex')}.tmp`);
+  try {
+    await writeFile(beside, data, { flag: 'wx' });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? '';
+    // a file of that name that was there already is somebody else's
+    if (code !== 'EEXIST') await rm(beside, { force: true }).catch(() => undefined);
+    // no file can be made beside the target (a folder that takes none, or no folder at all): the
+    // write in place does what can be done, and its error names the target
+    if (['EACCES', 'EPERM', 'EROFS', 'ENOENT', 'ENOTDIR'].includes(code)) return writeFile(real, data);
+    throw error;
+  }
+  try {
+    if (found) await chmod(beside, found.mode & 0o7777);
+    await rename(beside, real);
+  } catch (error) {
+    await rm(beside, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
 
 export interface OutFile {
   name: string; // the name of the file in the target folder; not used for one file
@@ -77,7 +140,7 @@ export async function writeExport(target: string, layout: 'file' | 'directory', 
     try {
       for (const file of files) {
         const bytes = Buffer.from(file.base64, 'base64');
-        await writeFile(file.path, bytes);
+        await writeWhole(file.path, bytes);
         written.push({ path: file.path, ...file.about, bytes: bytes.length });
       }
     } catch (error) {

@@ -1,13 +1,13 @@
 // MCP server: tools over the engine for the AI. The engine is either its own (a document from a file), or
 // the engine of the running app connected through the bridge; the tools are the same in both cases.
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { type Command, EXPORT_FORMATS, type Engine, IMPORT_FORMATS, type Document, type ImportFormat, type MeshReport, documentIds, exportPathProblem, OUTLINE_FORMATS, OUTLINE_LIMITS, fileStemOf, idFromFile, importFormatOf, importMesh, meshNameOf, namedBySections } from '@trymesh/engine';
 import { type Bridge, type BridgeFailure, DEFAULT_BRIDGE_PORT } from './bridge';
-import { Failure, type OutFile, type Wording, writeExport } from './export-writer';
+import { Failure, type OutFile, type Wording, writeExport, writeWhole } from './export-writer';
 import { hostOperations } from './api';
 import { HOST_OPERATIONS, type Host, type HostOperationSet, callHostOperation, hostOperationProblems, isHostOperation, noAppText } from './host';
 import { type Json, type JsonSchema, OUTLINE_BRIDGE_TOOL, type ToolAnswer, type ToolOutcome, ToolError, argumentProblem, callTool, storedDocument, tools } from './tools';
@@ -104,40 +104,74 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
   // The app's file holds only for the duration of one connection and only for the document that was open
   // in it when it was saved to the file or loaded from it: after New or Open in the app it no longer
   // holds. A save without a path thus never writes one document over the file of another.
-  let serverFile = options.file === undefined ? undefined : resolve(options.file);
+  //
+  // The file of the own document is kept by the document, not beside it (D73, revised after the
+  // reviews of 2026-11-30). The documents of the undo history are the same objects when undo and
+  // redo bring them back, so each is given the slot of its file when it is first met: the slot of
+  // the document it came from (a command, an undo, a redo: one file for all of them), or a slot of
+  // its own where the document is another one (opened from a file, or emptied by new_document).
+  // An undo that brings a document back thus brings its file back, and a redo that empties it
+  // again leaves that file, through any number of new documents. One record of the last emptying
+  // did not do: after two new documents an undo brought the first document back under the file of
+  // the second, and a save without a path wrote it there.
+  interface FileSlot {
+    path: string | undefined;
+  }
+  const slots = new WeakMap<Document, FileSlot>();
+  let met = engine.getState().document;
+  slots.set(met, { path: options.file === undefined ? undefined : resolve(options.file) });
+  // The slot of the own document as it is now. It is asked before and after every tool, so every
+  // document a tool left has its slot; one never met (the engine changed between two tools, or an
+  // undo into a tool of several steps) shares the slot of the last one met.
+  const ownSlot = (): FileSlot => {
+    const now = engine.getState().document;
+    const slot = slots.get(now) ?? (slots.get(met) as FileSlot);
+    slots.set(now, slot);
+    met = now;
+    return slot;
+  };
+  // The own document is another one now: its file is `path`, or it has none.
+  const anotherDocument = (path: string | undefined) => {
+    met = engine.getState().document;
+    slots.set(met, { path });
+  };
   let appFile: { session: number; document: number | undefined; path: string } | undefined;
   // The app's document number is as fresh as its last answer; whoever needs it exactly
   // calls a tool of the app first (_save, _ping).
   const fileOf = (session: number | undefined): string | undefined =>
-    session === undefined ? serverFile : appFile?.session === session && appFile.document === bridge?.document() ? appFile.path : undefined;
+    session === undefined ? ownSlot().path : appFile?.session === session && appFile.document === bridge?.document() ? appFile.path : undefined;
+  // the document was emptied: it is no longer the one of its file
   const forget = (session: number | undefined) => {
-    if (session === undefined) serverFile = undefined;
+    if (session === undefined) anotherDocument(undefined);
     else appFile = undefined;
   };
-  const remember = (session: number | undefined, path: string) => {
-    if (session === undefined) serverFile = path;
-    else appFile = { session, document: bridge?.document(), path };
+  // the document was saved to the file (`opened`: loaded from it, so it is another document)
+  const remember = (session: number | undefined, path: string, opened = false) => {
+    if (session !== undefined) appFile = { session, document: bridge?.document(), path };
+    else if (opened) anotherDocument(path);
+    else ownSlot().path = path;
   };
-  // The file of the server's own document that new_document emptied (D73, review), with the
-  // document before and after: an undo that brings that document back brings its file back, and
-  // a redo that empties it again forgets the file again. The own engine changes only by the tools,
-  // so looking after each tool is enough; the document of the app is not followed (its file stays
-  // forgotten).
-  let emptied: { path: string; before: Document; after: Document } | undefined;
-  const followEmptied = () => {
-    if (!emptied || bridge?.session() !== undefined) return;
-    const now = engine.getState().document;
-    if (now === emptied.before) serverFile ??= emptied.path;
-    else if (now === emptied.after) serverFile = undefined;
+  // The number of the document open in the app now, undefined for the own engine. A tool that
+  // reads a file and then changes the document asks before the read and sends the number with
+  // the call that changes it (`call` with `document`): the user may press New or Open in the app
+  // meanwhile, and an outline read for a sketch of one document was placed in the sketch of that
+  // ID of the next (the reviews of 2026-11-30). The app refuses the call when its document is
+  // another one by then. The own engine changes only by the tools, which run in turn.
+  const appDocument = async (session: number | undefined): Promise<number | undefined> => {
+    if (session === undefined) return undefined;
+    // an app that does not answer is said as that: its number would be the one of its last answer,
+    // and a document it opened since would refuse the import as replaced
+    await must(session, '_ping');
+    return bridge?.document();
   };
 
   // A tool runs over the app's engine when it is connected, otherwise over the own one. `session` is
   // the connection found at the start of the tool: a tool made of several steps thus works wholly over
   // one engine, even if the app connected or disconnected in the meantime.
-  const call = (session: number | undefined, name: string, args: Record<string, unknown> = {}): Promise<ToolOutcome> => {
+  const call = (session: number | undefined, name: string, args: Record<string, unknown> = {}, document?: number): Promise<ToolOutcome> => {
     if (session === undefined) return Promise.resolve(callTool(engine, name, args));
     if (!bridge || bridge.session() !== session) return Promise.resolve({ ok: false, error: 'the app disconnected during the tool' });
-    return bridge.call(name, args);
+    return bridge.call(name, args, document);
   };
   const must = async (session: number | undefined, name: string, args?: Record<string, unknown>): Promise<Json> => {
     const outcome = await call(session, name, args);
@@ -152,13 +186,18 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
   };
   const PATH = (description: string, required = true): JsonSchema => ({ type: 'object', properties: { path: { type: 'string', description } }, required: required ? ['path'] : [], additionalProperties: false });
 
-  // Exports run one after another: a client may send several at once, and two of them checking
-  // and writing the same directory at the same time could not keep "nothing is written unless
-  // every file can be written".
-  let exporting: Promise<unknown> = Promise.resolve();
-  const oneByOne = <T>(work: () => Promise<T>): Promise<T> => {
-    const run = exporting.then(work, work);
-    exporting = run.catch(() => undefined);
+  // One tool at a time. A client may send several calls at once (the SDK does not put them in
+  // order), and a tool is made of steps with waits between them (a file read or written, a call of
+  // the app), so two of them ran through each other: a save that finished late gave its file to
+  // the document opened meanwhile, the earlier of two saves of one file landed last, an outline
+  // read for one document was placed in the next (the reviews of 2026-11-30), and two exports
+  // checking and writing one directory could not keep "nothing is written unless every file can
+  // be". In turn, a tool starts on what the tool before it left. A tool that waits holds the ones
+  // behind it (an app that does not answer: 30 s a call).
+  let turn: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = turn.then(work, work);
+    turn = run.catch(() => undefined);
     return run;
   };
 
@@ -201,7 +240,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         }
         if (json.trim() === '') throw new Failure('the file is empty');
         const model = await must(session, '_load', { json });
-        remember(session, target);
+        remember(session, target, true);
         return { file: target, model };
       },
     },
@@ -230,7 +269,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
             throw error;
           }
           await mkdir(dirname(given), { recursive: true });
-          await writeFile(given, part);
+          await writeWhole(given, part);
           return { file: given, stored: args.stored, bytes: Buffer.byteLength(part) } as Json;
         }
         // The document first, then the file: the document comes with whether it is still the one the
@@ -239,7 +278,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         const target = given ?? fileOf(session);
         if (target === undefined) throw new Failure('the document has no file; give "path"');
         await mkdir(dirname(target), { recursive: true });
-        await writeFile(target, json);
+        await writeWhole(target, json);
         remember(session, target);
         return { file: target, bytes: Buffer.byteLength(json) };
       },
@@ -275,6 +314,9 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
       run: async (args) => {
         const session = bridge?.session();
         const target = path(args, true) as string;
+        // a look at the file changes nothing; a placement is meant for the document open now
+        const placing = args.sketch !== undefined && args.sketch !== null;
+        const before = placing ? await appDocument(session) : undefined;
         let bytes: Uint8Array;
         try {
           const size = (await stat(target)).size;
@@ -286,7 +328,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         }
         const { path: _, ...rest } = args;
         // the bytes go where the engine is, over the bridge as base64 (D72)
-        const outcome = await call(session, OUTLINE_BRIDGE_TOOL, { ...rest, file: { name: basename(target), base64: Buffer.from(bytes).toString('base64') } });
+        const outcome = await call(session, OUTLINE_BRIDGE_TOOL, { ...rest, file: { name: basename(target), base64: Buffer.from(bytes).toString('base64') } }, before);
         // an app older than this server has no `_outline`: said as for `_export`
         if (!outcome.ok) throw new Failure(session !== undefined && unknownTool(outcome.error, OUTLINE_BRIDGE_TOOL) ? 'the connected app is older than this server and cannot import an outline; reload the app' : outcome.error);
         return { ...(outcome.result as { [key: string]: Json }), file: target };
@@ -314,6 +356,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         const target = path(args, true) as string;
         const format = (args.format ?? importFormatOf(target)) as ImportFormat | undefined;
         if (format === undefined) throw new Failure(`the format of "${basename(target)}" cannot be told from its extension; give \`format\` (${Object.keys(IMPORT_FORMATS).join(', ')})`);
+        const before = await appDocument(session);
         let bytes: Uint8Array;
         try {
           bytes = new Uint8Array(await readFile(target));
@@ -328,7 +371,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         // the ID: given, or from the name of the file, among the stored meshes of the engine the other tools use
         const document = (await must(session, 'get_document')) as unknown as Document;
         const id = args.id === undefined || args.id === null ? idFromFile(target, (taken) => Object.prototype.hasOwnProperty.call(document.meshes, taken)) : args.id;
-        const added = await call(session, 'execute', { command: { type: 'addMesh', id, mesh: outcome.mesh } });
+        const added = await call(session, 'execute', { command: { type: 'addMesh', id, mesh: outcome.mesh } }, before);
         if (!added.ok) throw new Failure(added.error);
         // the feature takes the ID of the mesh when the document does not use it (a feature, an entity
         // of a sketch, an ID a section names), else the next free one
@@ -373,6 +416,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
       run: async (args) => {
         const session = bridge?.session();
         const target = path(args, true) as string;
+        const before = await appDocument(session);
         let text: string;
         try {
           text = (await readFile(target, 'utf8')).replace(/^\uFEFF/, '');
@@ -395,7 +439,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         const has = (key: string): boolean => Object.prototype.hasOwnProperty.call(stored, key);
         if (replace && (typeof args.id !== 'string' || !has(args.id))) throw new Failure(`argument "id": with \`replace\` the ID of a stored document to replace is required${Object.keys(stored).length ? ` (the stored documents: ${Object.keys(stored).join(', ')})` : ' (the document has none)'}`);
         const id = args.id === undefined || args.id === null ? idFromFile(target, has, 'document') : args.id;
-        const added = await call(session, 'execute', { command: replace ? { type: 'replaceDocument', id, document: parsed, ...(args.name === undefined || args.name === null ? {} : { name }) } : { type: 'addDocument', id, document: parsed, ...(name === undefined ? {} : { name }) } });
+        const added = await call(session, 'execute', { command: replace ? { type: 'replaceDocument', id, document: parsed, ...(args.name === undefined || args.name === null ? {} : { name }) } : { type: 'addDocument', id, document: parsed, ...(name === undefined ? {} : { name }) } }, before);
         if (!added.ok) throw new Failure(added.error);
         // the feature takes the ID of the stored document when the document does not use it (a
         // feature, an entity of a sketch, an ID a section names), else the next free one
@@ -443,7 +487,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         required: ['path'],
         additionalProperties: false,
       },
-      run: (args) => oneByOne(async () => {
+      run: async (args) => {
         const session = bridge?.session();
         const target = path(args, true) as string;
         for (const flag of ['perBody', 'overwrite']) if (args[flag] !== undefined && args[flag] !== null && typeof args[flag] !== 'boolean') throw new Failure(`argument "${flag}": true or false is expected`);
@@ -453,7 +497,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         if (files.length === 0) throw new Failure('the model has no body to export');
         const out = files.map((file): OutFile => ({ name: perBody ? `${file.name}.stl` : '', subject: file.bodies[0], base64: file.base64, about: { bodies: file.bodies, triangles: file.triangles } }));
         return withNotes(await writeExport(target, perBody ? 'directory' : 'file', out, args.overwrite === true, STL_WORDING), exported.notes);
-      }),
+      },
     },
     {
       name: 'export',
@@ -474,7 +518,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         required: ['format', 'path'],
         additionalProperties: false,
       },
-      run: (args) => oneByOne(async () => {
+      run: async (args) => {
         const session = bridge?.session();
         const target = path(args, true) as string;
         const given = Object.fromEntries(['format', 'options', 'at', 'after'].filter((name) => args[name] !== undefined && args[name] !== null).map((name) => [name, args[name]]));
@@ -491,7 +535,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         if (nested.length) throw new Failure(`nothing was written, this server cannot write an export with folders yet: ${nested.map((file) => file.path).join(', ')}`);
         const out = answer.files.map((file): OutFile => ({ name: file.path, subject: file.path, base64: file.base64, about: file.about ?? {} }));
         return withNotes(await writeExport(target, answer.layout, out, args.overwrite === true, FILE_WORDING), answer.notes);
-      }),
+      },
     },
   ];
   // an operation of the app is a tool by its name and is looked up first: it must not shadow a tool
@@ -530,14 +574,19 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
     tools: [...tools().filter((tool) => !tool.hidden), ...fileTools, ...operationTools()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema: inputSchema as { type: 'object' } })),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name } = request.params;
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
-    // the first answer after the tools switched engines says so (D73, review)
-    const note = switched(bridge?.session());
-    const answered = await respond(name, args);
-    followEmptied();
-    return note === undefined ? answered : { ...answered, content: [...answered.content, { type: 'text' as const, text: note }] };
+    return inTurn(async () => {
+      // a call the client gave up while it waited for its turn is not run: the AI was told it failed
+      if (extra.signal.aborted) return reply(`the call of ${name} was cancelled before its turn came: nothing was done`, true);
+      // the first answer after the tools switched engines says so (D73, review)
+      const note = switched(bridge?.session());
+      ownSlot();
+      const answered = await respond(name, args);
+      ownSlot();
+      return note === undefined ? answered : { ...answered, content: [...answered.content, { type: 'text' as const, text: note }] };
+    });
   });
   // What the last tool worked on: the server's own engine, or the app of one connection.
   let target: string | undefined;
@@ -566,15 +615,11 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
       }
       if (name.startsWith('_')) return reply(`unknown tool "${name}"`, true);
       const session = bridge?.session();
-      const own = session === undefined ? engine.getState().document : undefined;
       const outcome = await call(session, name, args);
       if (!outcome.ok) return reply(outcome.error, true);
       // an empty document is no longer the one of the file: a save without a path must not write it there
       if (name === 'new_document' && (outcome.result as { discarded?: object }).discarded && Object.keys((outcome.result as { discarded: object }).discarded).length > 0) {
-        const file = fileOf(session);
         forget(session);
-        // the record is of the server's own document: emptying the app's leaves it alone (review)
-        if (own) emptied = file !== undefined ? { path: file, before: own, after: engine.getState().document } : undefined;
       }
       // a note beside the result (the pose a query answered for, D49) is a second text
       return outcome.about === undefined ? reply(outcome.result) : { content: [...reply(outcome.result).content, { type: 'text' as const, text: print(outcome.about) }] };

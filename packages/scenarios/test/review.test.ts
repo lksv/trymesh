@@ -13,7 +13,7 @@ import { addOutline } from './board-kit';
 import { canonicalEdge } from '../../engine/src/util';
 import { projection } from '../../engine/src/references/projection';
 import { STEPPED, box, chamfer, edge, fillet, profileXZ } from './blend-kit';
-import { box as boxOf, rod } from './thread-kit';
+import { box as boxOf, m6, rod, rodSide, thread } from './thread-kit';
 
 const kernel56 = await createManifoldKernel();
 
@@ -2021,6 +2021,81 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
     expect(second.faces[0].area).toBeGreaterThan(0);
     // a copy is the caller's to sort
     expect([...second.faces].sort((a, b) => a.area - b.area).length).toBe(count);
+  });
+
+  // X50, second round: an answer also shared objects of the evaluation itself (the threads of
+  // a body, the surface of a face in `measure`, the plane of a section, the names of faces in
+  // `print`, the roots of `mechanism`); a caller that wrote to them changed the evaluation and
+  // every later answer. Every answer is now frozen where a query runs for a caller.
+  it('writing to every field of every answer changes neither the evaluation nor the next answer', () => {
+    const engine = newEngine();
+    run(
+      engine,
+      boxOf('plate', -10, -10, 10, 10, 0, 5),
+      rod('pin', 0, 0, 3, -5, 15),
+      thread('t', m6('pin', [rodSide('pin')])),
+      batch({ type: 'setBodyMaterial', body: 'plate', material: 'PLA' }, { type: 'setBodyMaterial', body: 'pin', material: 'PLA' }, { type: 'setLink', id: 'base', bodies: ['plate'] }, { type: 'setLink', id: 'top', bodies: ['pin'] }, { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'top', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0 } }),
+    );
+    const pinSketch = engine.getState().document.features.find((feature) => feature.id === 'pinS') as SketchFeature;
+    const asks: Record<string, object> = {
+      interference: {},
+      sketchDiagnosis: { sketch: 'pinS' },
+      constraintExplanation: { sketch: 'pinS', constraint: Object.keys(pinSketch.constraints)[0] },
+      sketchContacts: { sketch: 'pinS' },
+      sketchSources: { sketch: 'pinS' },
+      sketchRegions: { sketch: 'plateS' },
+      entryCurves: { sketch: 'pinS', entry: 'nothing' },
+      body: { body: 'pin' },
+      catalog: { name: 'materials' },
+      measure: { from: { kind: 'face', body: 'plate', face: { feature: 'plate', role: 'startCap' } }, to: { kind: 'face', body: 'plate', face: { feature: 'plate', role: 'endCap' } } },
+      section: { plane: { kind: 'base', plane: 'XY' }, offset: 2 },
+      gap: {},
+      mass: {},
+      print: { orientations: [{ by: { up: [0, 0, 1] } }] },
+      hardwareHole: { use: 'tapped', size: 'M3' },
+      mechanism: {},
+      partsList: {},
+    };
+    const text = (value: unknown): string => JSON.stringify(value, (_key, item) => (ArrayBuffer.isView(item) ? `typed ${(item as Float32Array).length}` : item));
+    // a write to every number, text and flag, and a push to every list; each one that goes through is counted
+    const vandal = (value: unknown, seen = new Set<object>()): number => {
+      if (value === null || typeof value !== 'object' || seen.has(value) || ArrayBuffer.isView(value)) return 0;
+      seen.add(value);
+      let written = 0;
+      const record = value as Record<string, unknown>;
+      for (const key of Object.keys(record)) {
+        const item = record[key];
+        written += vandal(item, seen);
+        try {
+          if (typeof item === 'number') record[key] = 777;
+          else if (typeof item === 'string') record[key] = 'X';
+          else if (typeof item === 'boolean') record[key] = !item;
+          else continue;
+          written++;
+        } catch {}
+      }
+      if (Array.isArray(value)) {
+        try {
+          value.push('pushed');
+          written++;
+        } catch {}
+      }
+      return written;
+    };
+    const evaluation = text(engine.getState().evaluation);
+    for (const [name, args] of Object.entries(asks)) {
+      const first = engine.query(name as never, args as never) as { ok: boolean; result?: unknown };
+      expect(first.ok, name).toBe(true);
+      const answer = text(first.result);
+      expect(vandal(first.result), name).toBe(0);
+      expect(text((engine.query(name as never, args as never) as { result?: unknown }).result), name).toBe(answer);
+      expect(text(engine.getState().evaluation), name).toBe(evaluation);
+    }
+    // the methods that were queries before the catalog freeze their answers too
+    expect(vandal(engine.diagnoseSketch('pinS'))).toBe(0);
+    expect(vandal(engine.interference())).toBe(0);
+    // what an answer shares with the evaluation is frozen with it: the threads of the body
+    expect(Object.isFrozen(engine.getState().evaluation.threads[0])).toBe(true);
   });
 
   // X48: the slack of `fits` was the precision of the largest coordinate, so a body 1 km up in Z

@@ -18,7 +18,7 @@ import type { ArgSpecs } from '../src/query/args';
 import { checkArgs } from '../src/query/check';
 import type { EntityShape } from '../src/query/entity';
 import { exactBetween } from '../src/query/measure';
-import { closest } from '../src/mesh-distance';
+import { closest, coordinatePrecisionAlong } from '../src/mesh-distance';
 import { type CutLoop, corners, nested } from '../src/query/section';
 import { box, cutOf, moved, planeAt, regular, together, turned, prism } from './section-kit';
 import { evaluateParameters } from '../src/expression';
@@ -27,6 +27,8 @@ import { piecesOfArc, sweepSlack } from '../src/export/outline';
 import { QueryFailure } from '../src/query/spec';
 import { decimals, float32Text, xmlText } from '../src/export/text';
 import { baseMaterials } from '../src/export/threemf';
+import { inertiaTexts } from '../src/export/robot';
+import { frameOfDirection, printPass } from '../src/query/print';
 import { BASE } from '../src/recompute/services';
 import { Memo, queryContext } from '../src/query/context';
 import { QUERIES } from '../src/query/index';
@@ -1906,24 +1908,96 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
 
   // X51: the query catalog copied the map of the columns but not the columns, which every engine
   // of the process shares
-  it('a table of the query catalog is the caller’s own, and the catalogs themselves are frozen', () => {
+  it('a table of the query catalog cannot be changed, nor can the catalogs; catalogTable copies them', () => {
     const [first, second] = [newEngine(), newEngine()];
     const table = first.query('catalog', { name: 'materials' });
     if (!table.ok) throw new Error(table.error.message);
     const title = table.result.columns.density.title;
-    table.result.columns.density.title = 'changed';
-    (table.result.rows.PLA as Record<string, number | string>).density = 999;
+    expect(() => {
+      // @ts-expect-error the answer is read-only in its type too
+      table.result.columns.density.title = 'changed';
+    }).toThrow(TypeError);
+    expect(() => {
+      (table.result.rows.PLA as Record<string, number | string>).density = 999;
+    }).toThrow(TypeError);
     const again = second.query('catalog', { name: 'materials' });
     if (!again.ok) throw new Error(again.error.message);
     expect(again.result.columns.density.title).toBe(title);
     expect(again.result.rows.PLA.density).toBe(DATA_CATALOGS.materials.rows.PLA.density);
     expect(() => {
-      (DATA_CATALOGS.materials.columns.density as { title: string }).title = 'changed';
+      // @ts-expect-error a catalog is read-only in its type too
+      DATA_CATALOGS.materials.columns.density.title = 'changed';
     }).toThrow(TypeError);
     expect(Object.isFrozen(DATA_CATALOGS.metricThreads.rows.M3)).toBe(true);
     const nuts = catalogTable(DATA_CATALOGS, 'hexNuts') as CatalogTable;
     expect(nuts.columns).toEqual(DATA_CATALOGS.hexNuts.columns);
     expect(nuts.columns.thread).not.toBe((DATA_CATALOGS.hexNuts.columns as CatalogTable['columns']).thread);
+  });
+
+  // X48, second round: the contact with the bed was measured within the precision of the largest
+  // coordinate too, so the foot of an L 0.5 mm above the bed lay on it once the body was 1e6 mm
+  // along X. (With the real kernel such a step that far out is no step: the kernel merges its
+  // wall into a ramp, measured in the review. The query itself is pinned with a mesh written by
+  // hand in print.test.ts, "the precision of the contact".)
+  it('print: the contact with the bed is measured to the precision along the normal of the face', () => {
+    const normals: Vec3[] = [[0, 0, -1], [0, 0, 1], [0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]];
+    for (const x0 of [0, 1e6]) {
+      const foot = moved(box(), [x0 + 4, 0, 0.5]);
+      const solid = together(moved(box(), [x0, 0, 0]), { ...foot, faceIds: foot.faceIds.map((face) => face + 10) });
+      const bounds = { min: [x0, 0, 0] as Vec3, max: [x0 + 8, 3, 10.5] as Vec3 };
+      const pass = printPass(solid, frameOfDirection([0, 0, 1]), Math.PI / 4, (face) => normals[face % 10], (along) => coordinatePrecisionAlong(along, { bounds }));
+      expect([...pass.contact.keys()], `at ${x0}`).toEqual([0]);
+      expect(pass.overhang.get(10)?.from, `at ${x0}`).toBeCloseTo(0.5, 6);
+    }
+  });
+
+  // X40, second round: with the products rounded to nine digits of the largest diagonal element,
+  // the shaft of X40 laid along (1, 2, 3) was written with a negative eigenvalue, and a plate
+  // 100 × 100 × 0.001 broke ixx + iyy ≥ izz (it did before X40 too)
+  it('robot descriptions: the written inertia tensor is positive definite and keeps the triangle inequality', () => {
+    // the eigenvalues of a symmetric 3 × 3 matrix by Jacobi rotations, ascending
+    const eigenvalues = (matrix: number[][]): number[] => {
+      const a = matrix.map((row) => [...row]);
+      for (let sweep = 0; sweep < 100; sweep++) {
+        let [p, q] = [0, 1];
+        for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (Math.abs(a[i][j]) > Math.abs(a[p][q])) [p, q] = [i, j];
+        if (Math.abs(a[p][q]) < 1e-300) break;
+        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const [c, s] = [1 / Math.sqrt(t * t + 1), t / Math.sqrt(t * t + 1)];
+        for (let k = 0; k < 3; k++) [a[k][p], a[k][q]] = [c * a[k][p] - s * a[k][q], s * a[k][p] + c * a[k][q]];
+        for (let k = 0; k < 3; k++) [a[p][k], a[q][k]] = [c * a[p][k] - s * a[q][k], s * a[p][k] + c * a[q][k]];
+      }
+      return [a[0][0], a[1][1], a[2][2]].sort((x, y) => x - y);
+    };
+    const readBack = (I: number[][]): number[][] => {
+      const t = inertiaTexts(I);
+      const [xx, yy, zz, xy, xz, yz] = [t.xx, t.yy, t.zz, t.xy, t.xz, t.yz].map((text) => {
+        expect(text).toMatch(/^-?\d+(\.\d+)?$/); // a plain decimal, no exponent
+        return Number(text);
+      });
+      return [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]];
+    };
+    const sound = (I: number[][]): boolean => {
+      const [low, middle, high] = eigenvalues(readBack(I));
+      return low > 0 && low + middle >= high;
+    };
+    // a cylinder (g, mm) along the unit vector d, and a box, in g·mm²
+    const cylinder = (m: number, r: number, length: number, d: number[]): number[][] => {
+      const [axial, across] = [(m * r * r) / 2, (m * (3 * r * r + length * length)) / 12];
+      return [0, 1, 2].map((i) => [0, 1, 2].map((j) => across * ((i === j ? 1 : 0) - d[i] * d[j]) + axial * d[i] * d[j]));
+    };
+    const box = (m: number, a: number, b: number, c: number): number[][] => [[(m * (b * b + c * c)) / 12, 0, 0], [0, (m * (a * a + c * c)) / 12, 0], [0, 0, (m * (a * a + b * b)) / 12]];
+    const shaftMass = (1.24 * Math.PI * 0.01 * 10000) / 1000;
+    const skew = Math.sqrt(14);
+    expect(sound(cylinder(shaftMass, 0.1, 10000, [1 / skew, 2 / skew, 3 / skew]))).toBe(true);
+    expect(sound(cylinder(shaftMass, 0.1, 10000, [0, 0, 1]))).toBe(true);
+    expect(sound(box(12.4, 100, 100, 0.001))).toBe(true);
+    // an ordinary body is written as before: nine digits each, the products of the largest
+    const ordinary = [[3000.5, -12.25, 0], [-12.25, 2500.125, 1e-14], [0, 1e-14, 1800]];
+    expect(inertiaTexts(ordinary)).toEqual({ xx: '0.0000030005', yy: '0.000002500125', zz: '0.0000018', xy: '-0.00000001225', xz: '0', yz: '0' });
+    // a tensor that fails even exactly (a body without volume) is written rounded as before
+    expect(inertiaTexts([[1, 0, 0], [0, 1, 0], [0, 0, 0]])).toEqual({ xx: '0.000000001', yy: '0.000000001', zz: '0', xy: '0', xz: '0', yz: '0' });
   });
 
   // X20: two IDs with lone surrogates (`a\ud800`, `a\ud801`) were accepted, and UTF-8 made both

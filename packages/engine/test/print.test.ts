@@ -342,16 +342,20 @@ describe('the query print over a context written by hand', () => {
   });
 
   it('review: the precision of the contact is that of the coordinates of the body', () => {
-    // the second box is a foot lower by `drop`; the whole body is `far` along X
-    const footed = (drop: number, far = 0): Solid => moved(together(box(), renumbered(moved(box(), [60, 0, -drop]), 10)), [far, 0, 0]);
+    // the second box is a foot lower by `drop`; the whole body is moved by `far`
+    const footed = (drop: number, far: Vec3 = [0, 0, 0]): Solid => moved(together(box(), renumbered(moved(box(), [60, 0, -drop]), 10)), far);
     const on = (solid: Solid): PrintOrientation => first(contextOf({ part: { solid, normalOf } }).context, { orientations: [up([0, 0, 1])] });
-    // coordinates up to 64: 6.4e-5
-    expect(on(footed(2e-5)).contact.count).toBe(2);
+    // measured along the normal of the faces, Z, with coordinates up to 10 there: 1e-5 (X48; it was
+    // 6.4e-5, of the coordinates up to 64 along X)
+    expect(on(footed(5e-6)).contact.count).toBe(2);
+    expect(on(footed(2e-5)).contact.count).toBe(1);
     const stepped = on(footed(2e-4));
     expect(stepped.contact).toMatchObject({ count: 1, area: expect.closeTo(12, 6) });
     expect(stepped.overhang).toMatchObject({ count: 1, small: 0, faces: [{ area: expect.closeTo(12, 6), from: expect.closeTo(2e-4, 6) }] });
-    // the same step 500 further from the origin is within the precision: 5.6e-4
-    expect(on(footed(2e-4, 500)).contact.count).toBe(2);
+    // the same step 500 further up is within the precision along the normal of the faces: 5.1e-4
+    expect(on(footed(2e-4, [0, 0, 500])).contact.count).toBe(2);
+    // 500 further across it is not: the precision along Z is still that of coordinates up to 10 (X48)
+    expect(on(footed(2e-4, [500, 0, 0])).contact.count).toBe(1);
   });
 
   it('review: the lists: faces of one area in the order of their numbers, the smallest area listed, and what a cut is counted of', () => {

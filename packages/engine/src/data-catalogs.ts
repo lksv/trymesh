@@ -15,26 +15,28 @@ import { MATERIALS } from './catalogs/materials';
 import { metricThreads } from './catalogs/threads';
 import { deepFreeze, has } from './util';
 
+// Read-only: `DATA_CATALOGS` is frozen (X51), so a write does not compile.
 export interface DataCatalog<Row extends { [K in keyof Row]: number | string }> {
-  title: string;
-  summary: string;
-  source: string; // the standard or the data sheet the rows come from; "typical values" when there is none
-  columns: { [K in keyof Row]: { title: string; unit: Row[K] extends number ? Unit : 'text' } };
-  rows: Record<string, Row>; // by key, such as "M3"
+  readonly title: string;
+  readonly summary: string;
+  readonly source: string; // the standard or the data sheet the rows come from; "typical values" when there is none
+  readonly columns: { readonly [K in keyof Row]: { readonly title: string; readonly unit: Row[K] extends number ? Unit : 'text' } };
+  readonly rows: { readonly [key: string]: Readonly<Row> }; // by key, such as "M3"
 }
 
 // A catalog without its row type: what the query `catalog` answers with.
+// Read-only too: the query `catalog` answers frozen, like every query.
 export interface CatalogTable {
-  title: string;
-  summary: string;
-  source: string;
-  columns: Record<string, { title: string; unit: Unit | 'text' }>;
-  rows: Record<string, { readonly [column: string]: number | string }>;
+  readonly title: string;
+  readonly summary: string;
+  readonly source: string;
+  readonly columns: { readonly [column: string]: { readonly title: string; readonly unit: Unit | 'text' } };
+  readonly rows: { readonly [key: string]: { readonly [column: string]: number | string } };
 }
 
 // The row type of every catalog by name.
 export interface Catalogs {}
-export type CatalogSet = { [N in keyof Catalogs]: Catalogs[N] extends { [K in keyof Catalogs[N]]: number | string } ? DataCatalog<Catalogs[N]> : never };
+export type CatalogSet = { readonly [N in keyof Catalogs]: Catalogs[N] extends { [K in keyof Catalogs[N]]: number | string } ? DataCatalog<Catalogs[N]> : never };
 
 // Frozen: every engine of the process and every caller reads the same tables (X51).
 export const DATA_CATALOGS: CatalogSet = deepFreeze({ clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts, heatSetInserts, materials: MATERIALS, metricThreads });

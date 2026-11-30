@@ -193,9 +193,13 @@ describe('the query gap', () => {
     const first = only(gap(engine, { bodies: ['A', 'B'] }));
     if (!('between' in first)) throw new Error('a gap above zero says where it is');
     const kept = JSON.parse(JSON.stringify(first));
-    first.distance = 99;
-    first.between.a[0] = -1;
-    first.a = 'Z';
+    // the answer is frozen (X50): a write throws
+    expect(() => {
+      first.distance = 99;
+    }).toThrow(TypeError);
+    expect(() => {
+      first.between.a[0] = -1;
+    }).toThrow(TypeError);
     expect(only(gap(engine, { bodies: ['A', 'B'] }))).toEqual(kept);
   });
 

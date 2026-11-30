@@ -104,16 +104,20 @@ export function fingerprint(text: string): string {
 export const has = (record: object, key: string): boolean => Object.prototype.hasOwnProperty.call(record, key);
 
 // `value` with every plain object and array in it frozen, the value itself returned. For what the
-// engine keeps and hands out more than once (a memoised answer of a query, a table every engine
-// shares): a caller that changes what it got must not change what the next caller gets (X50, X51).
-// A typed array cannot be frozen, and a map, a set or an instance of a class is not walked into.
+// engine hands out: the answer of a query for its caller, which shares objects of the evaluation
+// (the threads of a body, the names of faces, the surface of a face), what a query keeps for the
+// next one (`Memo`), a table every engine shares. A write to any of them throws instead of
+// changing the evaluation and every later answer (X50, X51); freezing an answer therefore
+// freezes the objects of the evaluation it holds, which is the point.
+// - A typed array cannot be frozen, and a map, a set or an instance of a class is not walked into.
+// - An object that is frozen already is not walked into: it was frozen here, with all it holds,
+//   so a second answer over the same evaluation costs only its own new objects.
 export function deepFreeze<T>(value: T): T {
-  const seen = new WeakSet<object>();
   const walk = (item: unknown): void => {
-    if (item === null || typeof item !== 'object' || seen.has(item)) return;
-    seen.add(item);
+    if (item === null || typeof item !== 'object' || Object.isFrozen(item)) return;
     const prototype = Object.getPrototypeOf(item);
     if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null) return;
+    // frozen before its members are walked, so a cycle ends here
     Object.freeze(item);
     for (const key of Object.keys(item)) walk((item as Record<string, unknown>)[key]);
   };

@@ -87,7 +87,7 @@ export interface StoredMesh {
 // - The model is modelled in one configuration, and that configuration is the zero of every
 //   joint: a body stands where the timeline puts it when all values are 0.
 // - Links and joints are records by ID. An ID follows the rules of every ID (not empty, no `/`,
-//   not `origin`) and is unique among the links, or among the joints; a link may carry the ID of
+//   not `origin`, no lone UTF-16 surrogate) and is unique among the links, or among the joints; a link may carry the ID of
 //   a feature (the link `forearm` holds the body `forearm`).
 // - A name of a link or of a joint is for people, by the rules of a body name: not empty, no
 //   leading or trailing space, at most 200 characters. Without it the ID is shown.
@@ -2650,9 +2650,10 @@ export type ArgPath = readonly (string | number)[];
 //   features the state evaluated. A mistyped ID and one that comes later on the timeline are the
 //   same answer. Also: `at` names no feature.
 // - `failed`: the computation gave up (the geometric kernel, a limit).
-// A result is read-only. What the engine keeps and returns again for the same state (the
-// description of a body, the diagnosis of a sketch) is frozen: copy what you sort or edit. Do not
-// change the rest either, like a state the engine returns.
+// A result is read-only: it is frozen, deeply, before it is returned, and a write to it throws;
+// copy what you sort or edit. It may share objects with the state it answers for (the threads of
+// a body, the names of faces, the surface of a face), and those are frozen with it, so the state
+// cannot be changed through an answer either.
 // What was a successful answer stays one: a sketch that did not evaluate has the diagnosis
 // `status: 'unavailable'`, a list of fewer than two bodies has no collisions.
 export type QueryOutcome<Result> =

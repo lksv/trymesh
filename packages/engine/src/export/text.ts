@@ -38,6 +38,18 @@ export function significant(value: number, scale = value): string {
   return decimals(Math.round(value / step) * step, 0);
 }
 
+// The shortest decimal text without an exponent that reads back as the very double `value`
+// (`Number(text) === value`): for a number whose rounded form would say something false (the
+// tensor of a robot description, `inertiaTexts`). At most 100 decimals, what `toFixed` takes.
+export function exactDecimal(value: number): string {
+  if (!Number.isFinite(value)) return notFinite(value);
+  for (let places = 0; places < 100; places++) {
+    const text = decimals(value, places);
+    if (Number(text) === value) return text;
+  }
+  return decimals(value, 100);
+}
+
 // A coordinate of a mesh in 3MF: the shortest decimal text that reads back as the same float32
 // (`Math.fround(Number(text)) === value`), so a reader gets the very numbers of the mesh and of the
 // STL of the same body, and no digits beyond them (3MF core 4.1.3.1). It may use an exponent

@@ -46,6 +46,7 @@ import {
   referenceEntities,
   entryInput,
   kindOf,
+  loopArea,
   solvedCurves,
   type SketchPattern,
   type ImportedCurve,
@@ -509,15 +510,6 @@ function bodyDetail(engine: Engine, at: string | undefined, id: string): unknown
 const plural = (count: number): string => `${count} ${count === 1 ? 'degree' : 'degrees'} of freedom`;
 
 const constraintLabel = (c: Constraint): string => `${CONSTRAINTS[c.type].title} (${constraintOperands(c).join(', ')})`;
-
-function loopArea(loop: ArrayLike<number>): number {
-  let sum = 0;
-  for (let i = 0, n = loop.length / 2; i < n; i++) {
-    const j = (i + 1) % n;
-    sum += loop[2 * i] * loop[2 * j + 1] - loop[2 * j] * loop[2 * i + 1];
-  }
-  return sum / 2;
-}
 
 // What get_sketch lists of an entry of `external` beyond its fields: its entities by the registry
 // of the engine (the entry itself and its derived points, on which constraints may be put), the

@@ -21,7 +21,7 @@ import { type QueryContext, QueryFailure } from '../query/spec';
 import { toStl } from '../solid';
 import type { ExportFile, Id, Joint, TurningDrive, Vec3 } from '../types';
 import { has } from '../util';
-import { decimals, xmlText } from './text';
+import { decimals, exactDecimal, significant, xmlText } from './text';
 
 // The options both formats take.
 export const ROBOT_OPTIONS = {
@@ -285,6 +285,36 @@ export const fileEffort = (joint: RobotJoint, effort: number): number => (joint.
 export const fileVelocity = (joint: RobotJoint, velocity: number): number => (joint.type === 'prismatic' ? velocity / 1000 : velocity);
 // A limit or a value in the file: radians, or metres from millimetres.
 export const fileLength = (joint: RobotJoint, value: number): number => (joint.type === 'prismatic' ? value / 1000 : value);
+// The six numbers of the inertia tensor of a link (g·mm², the elements: off the diagonal minus the
+// product of inertia) as both formats write them, in kg·m². The diagonal has nine significant
+// digits of its own, so the axial moment of a thin long shaft (1e−9 of the others) is not 0 (X40);
+// a product has nine of the largest diagonal element, so the noise of one that is zero by symmetry
+// is written 0. The written tensor is then tested as a simulator would read it: positive definite,
+// and its principal moments obey the triangle inequality. When the rounding broke either (a shaft
+// that lies across the axes of the model, a thin plate) and the exact tensor has both, all six are
+// written as the doubles they are (`exactDecimal`). A tensor that fails even exactly (a degenerate
+// body) is written rounded, as it is.
+export function inertiaTexts(I: readonly (readonly number[])[]): { xx: string; yy: string; zz: string; xy: string; xz: string; yz: string } {
+  const exact = [I[0][0], I[1][1], I[2][2], I[0][1], I[0][2], I[1][2]].map((value) => value / 1e9);
+  const scale = Math.max(exact[0], exact[1], exact[2]);
+  const rounded = exact.map((value, k) => significant(value, k < 3 ? value : scale));
+  const texts = physicalTensor(rounded.map(Number)) || !physicalTensor(exact) ? rounded : exact.map(exactDecimal);
+  const [xx, yy, zz, xy, xz, yz] = texts;
+  return { xx, yy, zz, xy, xz, yz };
+}
+// The determinant of the symmetric matrix with the diagonal a, b, c and the elements xy, xz, yz.
+const determinant = (a: number, b: number, c: number, xy: number, xz: number, yz: number): number => a * (b * c - yz * yz) - xy * (xy * c - yz * xz) + xz * (xy * yz - b * xz);
+// Whether a tensor (xx, yy, zz, xy, xz, yz) is one of a body, without its eigenvalues:
+// - positive definite: the three leading minors above 0 (Sylvester's criterion);
+// - the triangle inequality of the principal moments (each at most the sum of the others): the
+//   same as (trace/2)·I − T positive semidefinite, all its principal minors not below 0.
+export function physicalTensor([a, b, c, xy, xz, yz]: readonly number[]): boolean {
+  if (!(a > 0 && a * b - xy * xy > 0 && determinant(a, b, c, xy, xz, yz) > 0)) return false;
+  const half = (a + b + c) / 2;
+  const [p, q, r] = [half - a, half - b, half - c];
+  return p >= 0 && q >= 0 && r >= 0 && p * q - xy * xy >= 0 && p * r - xz * xz >= 0 && q * r - yz * yz >= 0 && determinant(p, q, r, -xy, -xz, -yz) >= 0;
+}
+
 // A colour `#rrggbb` as the channels over 255 with six decimals, opaque.
 export const rgba = (color: string): string => `${[1, 3, 5].map((at) => decimals(Number.parseInt(color.slice(at, at + 2), 16) / 255, 6)).join(' ')} 1`;
 export const XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>';

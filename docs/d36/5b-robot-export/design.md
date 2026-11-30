@@ -105,7 +105,7 @@ The whole shape is in `contract.ts`. What decides it:
 
 - lengths in metres and angles in radians: nine decimals (`plain`), a nanometre;
 - a mass, an effort, a velocity, an armature, a gear: nine significant digits;
-- the six numbers of a tensor: nine significant digits of its largest diagonal element, so the noise of a product that is zero by symmetry (−2.3e−19 kg·m² against 1.9e−4) is written 0, and a real product keeps its digits (`ixz="-0.000000237793"` on the forearm); since the reviews of 2026-11-30 (X40) the three of the diagonal have nine significant digits of their own, so the axial moment of a thin long shaft (1e−9 of the others) is not written 0;
+- the six numbers of a tensor: nine significant digits of its largest diagonal element, so the noise of a product that is zero by symmetry (−2.3e−19 kg·m² against 1.9e−4) is written 0, and a real product keeps its digits (`ixz="-0.000000237793"` on the forearm); since the reviews of 2026-11-30 (X40) the three of the diagonal have nine significant digits of their own, so the axial moment of a thin long shaft (1e−9 of the others) is not written 0, and a written tensor that is not positive definite or breaks the triangle inequality while the exact one does not is written with every digit of its doubles;
 - a colour channel: over 255, six decimals.
 
 Every conversion is a division by a power of ten (mm to m by 1000, g·mm² to kg·m² by 10⁹, N·mm to N·m by 1000), so a round number of the model stays round in the file (`0.12`, not `0.12000000000000001`). Measured: the rounding costs at most 2.6e−9 of a mass and 2.8e−9 of a tensor, relative.

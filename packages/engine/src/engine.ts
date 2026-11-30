@@ -1,7 +1,7 @@
 // The facade of the engine: commands, undo/redo, preview, load and save, export.
 import { CommandError, applyCommand, emptyDocument, validateDocument } from './document';
 import { type DragTarget, type Deps, type EvaluateOptions, Evaluator, type WriteBack } from './evaluate';
-import { has } from './util';
+import { deepFreeze, has } from './util';
 import { INTERFERENCE_THRESHOLD, checkInterferenceOptions } from './interference';
 import { EXPORT_FORMATS, runExport } from './export/index';
 import { type Internals, Memo, queryContext } from './query/context';
@@ -135,7 +135,8 @@ export function createEngine(deps: EngineDeps): Engine {
   };
 
   // The methods that were queries before the catalog keep their own checks and their own texts,
-  // and throw; then they run the entry of the catalog that `query` runs, over the same context.
+  // and throw; then they run the entry of the catalog that `query` runs, over the same context,
+  // and freeze the answer as `runQuery` does (X50).
   const contextOf = (name: string, of: EngineState, geometry?: 'modelled') => queryContext(name, of.evaluation, internals.get(of.evaluation) as Internals, queryDeps, geometry);
   const sketchOf = (id: Id, what: string): void => {
     if (!document.features.some((feature) => feature.id === id && feature.type === 'sketch')) throw new Error(`${what}: the sketch "${id}" does not exist`);
@@ -200,14 +201,14 @@ export function createEngine(deps: EngineDeps): Engine {
 
     diagnoseSketch(id) {
       sketchOf(id, 'diagnoseSketch');
-      return QUERIES.sketchDiagnosis.run(contextOf('sketchDiagnosis', stateAt()), { sketch: id });
+      return deepFreeze(QUERIES.sketchDiagnosis.run(contextOf('sketchDiagnosis', stateAt()), { sketch: id }));
     },
 
     explainConstraint(id, constraint) {
       sketchOf(id, 'explainConstraint');
       const feature = document.features.find((f) => f.id === id);
       if (feature?.type !== 'sketch' || !has(feature.constraints, constraint)) throw new Error(`explainConstraint: the constraint "${constraint}" is not in the sketch "${id}"`);
-      return QUERIES.constraintExplanation.run(contextOf('constraintExplanation', stateAt()), { sketch: id, constraint });
+      return deepFreeze(QUERIES.constraintExplanation.run(contextOf('constraintExplanation', stateAt()), { sketch: id, constraint }));
     },
 
     load(json) {
@@ -244,7 +245,7 @@ export function createEngine(deps: EngineDeps): Engine {
     interference(options = {}) {
       const asked = stateAt(options.at);
       checkInterferenceOptions(asked.evaluation.bodies, options.bodies, options.threshold);
-      return QUERIES.interference.run(contextOf('interference', asked), { ...(options.bodies === undefined ? {} : { bodies: options.bodies }), threshold: options.threshold ?? INTERFERENCE_THRESHOLD });
+      return deepFreeze(QUERIES.interference.run(contextOf('interference', asked), { ...(options.bodies === undefined ? {} : { bodies: options.bodies }), threshold: options.threshold ?? INTERFERENCE_THRESHOLD }));
     },
 
     query(name, args, options = {}) {

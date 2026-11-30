@@ -83,7 +83,8 @@ describe('expressions', () => {
     expect(check('module * (Zs / 2 + 1) < 12.75', { module: '0.9', Zs: '24' })).toBe('ok');
     expect(check('module * (Zs / 2 + 1) < 12.75', { module: '1', Zs: '24' })).toBe('failed');
     expect(check('x > 0')).toBe('error');
-    // the remainder is tolerant like equality: 0.3 / 0.1 is not exactly 3
+    // the remainder is 0 when the dividend equals a multiple within the tolerance of equality and
+    // within a millionth of the divisor: 0.3 / 0.1 is not exactly 3
     expect(check('r % 3 == 0', { r: '0.3 / 0.1' })).toBe('ok');
     expect(check('r % 3 == 0', { r: '3.5' })).toBe('failed');
     expect(value('7.5 % 2')).toBe(1.5);

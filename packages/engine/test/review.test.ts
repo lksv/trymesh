@@ -1883,8 +1883,10 @@ describe('the reviews of 2026-11-30: a rename that makes an expression too long,
 
 describe('the reviews of 2026-11-30: answers and messages of the engine', () => {
   // X08: the remainder was snapped to 0 when the quotient was within the tolerance of equality of an
-  // integer, which took half of a large quotient and all of a small one for an integer
-  it('the remainder is 0 only when the quotient is an integer up to rounding error', () => {
+  // integer, which took half of a large quotient and all of a small one for an integer. A tolerance
+  // of rounding on the quotient (the first fix) missed the digits a subtraction loses before the `%`
+  // (the review of the fix): the rule is now on the dividend
+  it('the remainder is 0 when the dividend equals a multiple within the tolerance of equality and a millionth of the divisor', () => {
     const value = (expr: string): unknown => {
       const result = evaluateParameters([{ name: 'r', expr }]).r;
       return result.ok ? result.value : result.error.message;
@@ -1897,6 +1899,13 @@ describe('the reviews of 2026-11-30: answers and messages of the engine', () => 
     expect(value('0.3 % 0.1')).toBe(0);
     expect(value('3e9 % 2')).toBe(0);
     expect(value('7 % 3')).toBe(1);
+    expect(value('(1e12 + 1) % 2')).toBe(1);
+    // the digits a subtraction loses are no remainder: 0.2999999999992724 % 0.1 is 0, not almost 0.1
+    expect(value('(10000.3 - 10000) % 0.1')).toBe(0);
+    expect(value('(1000.006 - 1000) % 0.003')).toBe(0);
+    expect(evaluateParameters([{ name: 'L', expr: '10000.3 - 10000' }, { name: 'ok', expr: 'if(L % 0.1 == 0, 1, 0)' }]).ok).toEqual({ ok: true, value: 1 });
+    // a division by zero stays not finite
+    expect(value('5 % 0')).toMatch(/not a finite number/);
   });
 
   // C19: `-y` at y = 0 is −0, and atan2(−0, −1) was −π, outside the interval (−π, π] of an angle,

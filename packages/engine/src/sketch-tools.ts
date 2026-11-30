@@ -27,7 +27,8 @@ export interface Anchor {
 // The sketch a tool draws into, with its solved state: positions of points come from the result
 // (projected geometry has them only there), otherwise from the document.
 // `parameters` are the values of the parameters of the document (`evaluation.parameters`): with
-// them a size given as an expression is drawn at its value, without them as clicked.
+// them a size given as an expression is drawn at its value; without them a tool refuses a size
+// given as an expression (`sizeOf`).
 export interface SketchToolContext {
   sketch: SketchFeature;
   result?: SketchResult;

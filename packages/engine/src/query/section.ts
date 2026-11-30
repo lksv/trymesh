@@ -106,10 +106,11 @@ export interface SectionOfBody {
 // - `frame`: the cutting plane as it was asked for: after the offset and the flip. The points of
 //   the loops are in its x and y; `origin + x·u + y·v` is the point in the model.
 // - `below`: how far under that plane, against its normal, the section was really taken: the
-//   precision of the coordinates over the bodies asked about whose box reaches the plane (see
-//   `cut`). The loops are those of the plane through `origin − below·normal`, laid into the
-//   frame. A body far from the origin that the plane passes in the same call therefore moves the
-//   cut of every body by that much; one whose box stays clear of the plane does not. Who draws the
+//   precision of the coordinates over the bodies asked about whose box reaches the plane within
+//   their own precision (see `cut`). The loops are those of the plane through
+//   `origin − below·normal`, laid into the frame. A body far from the origin that the plane passes
+//   in the same call therefore moves the cut of every body by that much; one whose box stays clear
+//   of the plane does not. Who draws the
 //   cut clips at that plane, not at the one asked for (`takenAt`), so that the clipped mesh and
 //   the loops are of one plane.
 // - `bodies`: the bodies the plane cuts, in the order they were asked about (without `bodies`,
@@ -579,7 +580,7 @@ export const section: QuerySpec<typeof SECTION_ARGS, SectionResult> = {
   title: 'Section',
   summary: 'What a plane cuts out of the bodies: closed loops with their areas and, for every piece of a loop, the face it lies on.',
   returns:
-    '`frame`: the cutting plane (`origin`, `x`, `y`, `normal`); points are [u, v] in its x and y. `below`: how far under the plane, against its normal, the section was taken (mm; the precision of the coordinates of the bodies asked about whose box reaches the plane). ' +
+    '`frame`: the cutting plane (`origin`, `x`, `y`, `normal`); points are [u, v] in its x and y. `below`: how far under the plane, against its normal, the section was taken (mm; the precision of the coordinates of the bodies asked about whose box reaches the plane within their own precision). ' +
     '`bodies`: for every body the plane cuts, `area` (mm²), `loops` (how many) and `regions`, each with `area`, an `outer` loop and `holes`. The points of a loop are the corners of the polygon the mesh gives (points in line with their neighbours are left out, within the precision of the coordinates of the body); `area` and `length` are of that polygon before points are left out. ' +
     'A loop has `area`, `length` and `spans`: `line`, `arc` (`center` and `radius` of the exact surface, `sweep` in rad, positive counter-clockwise; a whole circle has `from` equal to `to`) or `curve` (`count`, `length`, and `points` while they fit; a curve that is a whole loop lists its corners once), each with the `face` it lies on and `from` and `to` (points of the mesh; an end of an arc where another face cuts it lies inside its circle, by no more than the chord tolerance on a model of ordinary size). With `outline: "polylines"` a loop has `points` instead of `spans`. ' +
     '`inPlane`: bodies with a face that lies in the cutting plane, one face each (such a body shows that face or nothing: move the offset). ' +
@@ -593,13 +594,17 @@ export const section: QuerySpec<typeof SECTION_ARGS, SectionResult> = {
     const ids = [...new Set(args.bodies ?? Object.keys(context.bodies))];
     const names = context.state.evaluation.faceNames;
     // How far under the plane the cut is taken: one number for the call, over the bodies asked
-    // about whose box reaches the plane within the precision of all of them. A body further away is
-    // cut by no plane that close, and its precision would move the cut of the others by up to a
-    // millimetre for a body a kilometre away: a face half a millimetre off the plane in `inPlane`,
-    // a body cut through left out. (Geometry only from the context: the same code answers for a
+    // about whose box reaches the plane within their own precision. A body further away is cut by no
+    // plane that close, and its precision would move the cut of the others by up to a millimetre
+    // for a body a kilometre away: a face half a millimetre off the plane in `inPlane`, a body cut
+    // through left out. Its own precision, not that of all bodies, so that a far body does not
+    // widen which others count either. (Geometry only from the context: the same code answers for a
     // pose.)
-    const reach = coordinatePrecision(...ids.map((id) => context.bodies[id]));
-    const below = coordinatePrecision(...ids.flatMap((id) => (reaches(context.bodies[id].bounds, frame, reach) ? [context.bodies[id]] : [])));
+    const counted = ids.flatMap((id) => {
+      const body = context.bodies[id];
+      return reaches(body.bounds, frame, coordinatePrecision(body)) ? [body] : [];
+    });
+    const below = coordinatePrecision(...counted);
     const taken = takenAt({ frame, below });
     const polylines = args.outline === 'polylines';
     const budget = { left: args.maxPoints, shown: 0, total: 0 };

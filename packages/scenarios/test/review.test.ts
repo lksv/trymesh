@@ -2061,6 +2061,16 @@ describe('the reviews of 2026-11-30: answers and messages of the engine', () => 
     const drawing = engine.export('svg', { plane, offset: 0.5 });
     if (!drawing.ok) throw new Error(drawing.error.message);
     expect(drawing.result.empty).toBeUndefined();
+    // a body far along x, under the plane by more than its own precision (0.1 mm) but within the
+    // precision of the far one (1 mm), is not counted either: a far body does not widen which bodies
+    // count (the review of the fix)
+    run(engine, threadBox('mid', 1e5, 0, 1e5 + 10, 10, 0, 0.3));
+    for (const bodies of [['near', 'mid'], ['near', 'mid', 'far']]) {
+      const asked = engine.query('section', { plane, offset: 0.5, bodies });
+      if (!asked.ok) throw new Error(asked.error.message);
+      expect(asked.result.below, bodies.join()).toBeCloseTo(1e-5, 12);
+      expect(asked.result.bodies.map((body) => body.body)).toEqual(['near']);
+    }
     // a far body that the plane passes still sets the precision for all
     const through = engine.query('section', { plane: { kind: 'base', plane: 'XY' }, offset: 1e6 + 4 });
     if (!through.ok) throw new Error(through.error.message);
@@ -2097,11 +2107,11 @@ describe('the reviews of 2026-11-30: answers and messages of the engine', () => 
     const [far, size] = [1e5, 0.25];
     run(engine, threadBox('a', far, far, far + size, far + size, 0, size));
     const state = run(engine, threadBox('b', far + size / 2, far + size / 2, far + 1.5 * size, far + 1.5 * size, size / 2, 1.5 * size, 'add', 'a'));
-    expect(state.evaluation.features.b.error).toMatchObject({ code: 'emptyResult', message: expect.stringContaining('a union removes nothing: the bodies are smaller than the kernel resolves this far from the origin') });
+    expect(state.evaluation.features.b.error).toMatchObject({ code: 'emptyResult', message: 'The operation would remove the whole body. (the union came out empty: the bodies are smaller than the kernel resolves this far from the origin (about a millionth of the largest coordinate), so its weld left nothing of them; make them larger, or build them nearer the origin)' });
     // and a union of a combine alike
     const bodies = newEngine();
     run(bodies, threadBox('a', far, far, far + size, far + size, 0, size), threadBox('b', far + size / 2, far + size / 2, far + 1.5 * size, far + 1.5 * size, size / 2, 1.5 * size));
     const joined = run(bodies, { type: 'addFeature', feature: { id: 'u', name: 'u', suppressed: false, type: 'combine', operation: 'union', target: 'a', tools: ['b'], keepTools: false } });
-    expect(joined.evaluation.features.u.error).toMatchObject({ code: 'emptyResult', message: expect.stringContaining('a union removes nothing') });
+    expect(joined.evaluation.features.u.error).toMatchObject({ code: 'emptyResult', message: expect.stringContaining('(the union came out empty: ') });
   });
 });

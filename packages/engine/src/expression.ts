@@ -54,7 +54,7 @@ export const EXPRESSION_CONSTANTS: Record<string, { summary: string; value: numb
 export const EXPRESSION_SYNTAX =
   'Numbers (1.5, 2e-3), operators + - * / % (remainder) ^ (power), parentheses, parameter names, constants and functions. ' +
   'Checks, and the condition of if(condition, a, b), also use the comparisons == != < <= > >= and the connectives && || !. Equality is compared with the tolerance 1e-9 · max(1, |a|, |b|); ' +
-  'the remainder is 0 when the quotient is an integer up to rounding error, within 1e-12 · max(1, |quotient|). Both sides of && and || are always evaluated. ' +
+  'the remainder a % b is 0 when a equals a multiple of b within that tolerance and lies within a millionth of b of it. Both sides of && and || are always evaluated. ' +
   'The decimal separator is a dot; a dot inside a name is reserved.';
 
 // ---------------------------------------------------------------- parsing
@@ -357,13 +357,19 @@ export function renameInExpression(expr: Expr, from: string, to: string): Expr {
 // Equality with a tolerance: absolute near zero, relative for large numbers.
 const same = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
-// Remainder: when the quotient is an integer up to rounding error, the remainder is zero. Without it
-// `(0.3 / 0.1) % 3` is 2.9999999999999996 and `x % 3 == 0` fails. The tolerance is of rounding, not
-// the tolerance of equality: that one took half of a large quotient (`999999999 % 2`) and all of a
-// small one (`1 % 1000000000`) for an integer, and both gave 0 instead of 1.
+// Remainder: zero when `a` equals a multiple of `b` within the tolerance of equality and lies
+// within a millionth of `b` of it; otherwise `a % b`. Without it `(0.3 / 0.1) % 3` is
+// 2.9999999999999996 and `x % 3 == 0` fails.
+// - The first part is the equality of the language applied to `a`, not to the quotient: the digits
+//   a subtraction loses before the `%` (`(10000.3 - 10000) % 0.1`) are an error of `a`, whatever `b`
+//   is, and a tolerance on the quotient either missed them (1e-12) or took half of a large quotient
+//   for an integer (1e-9: `999999999 % 2` was 0).
+// - The second keeps a real remainder from being taken for rounding: 999999999 and 1000000000 are
+//   equal within the tolerance of equality, but 1 is not a millionth of 2; `1 % 1000000000` is 1.
+// - A quotient or a multiple that is not finite (`a % 0`) falls through to `a % b`.
 const remainder = (a: number, b: number): number => {
-  const quotient = a / b;
-  return Math.abs(quotient - Math.round(quotient)) <= 1e-12 * Math.max(1, Math.abs(quotient)) ? 0 : a % b;
+  const multiple = Math.round(a / b) * b;
+  return Number.isFinite(multiple) && same(a, multiple) && Math.abs(a - multiple) <= 1e-6 * Math.abs(b) ? 0 : a % b;
 };
 
 const NOT_FINITE: ExpressionError = { code: 'notFinite', message: 'the result is not a finite number (division by zero or a value outside the domain of a function)' };

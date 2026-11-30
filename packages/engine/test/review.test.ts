@@ -2424,6 +2424,9 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
     expect(pieceCount(together(plate, inverted(cube(2, [9, 9, 4]))))).toBe(1);
     expect(pieceCount(inverted(plate))).toBe(0);
     expect(pieceCount(inverted(tiny))).toBe(0);
+    // the fallback goes by the volume of the body, the `volume` of the same answer (the review of
+    // the fix): the wall of a cavity with a tiny shell beside it has a negative volume and no piece
+    expect(pieceCount(together(inverted(plate), tinyApart))).toBe(0);
     expect(pieceCount({ positions: new Float32Array(0), triangles: new Uint32Array(0), faceIds: new Uint32Array(0) })).toBe(0);
     // the warning `notJoined` still needs two pieces above the threshold: none for two tiny shells
     // or a crumb beside a body (the kernel is not asked)

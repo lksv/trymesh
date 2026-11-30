@@ -184,14 +184,16 @@ export function bodyPieces(solid: Solid): { solid: Solid; volume: number }[] {
 }
 
 // The number of pieces of a body for an answer (`pieces` of the query `body`; D79, X28): its
-// pieces (`bodyPieces`), and when no shell is above the threshold, 1 if a shell has a positive
-// volume. A body smaller than the threshold still exists; its shells cannot be told from crumbs
-// by their volume, so it is one piece. The wall of a cavity alone, or no shell, is no piece.
+// pieces (`bodyPieces`), and when no shell is above the threshold, 1 if the body has a positive
+// volume (the sum of its shells, the `volume` of the same answer, so a body of positive volume is
+// never in no piece and a body of none is never in one). A body whose shells are each under the
+// threshold still exists; they cannot be told from crumbs by their volume, so it is one piece.
+// The wall of a cavity alone, or no shell, is no piece.
 // The warning `notJoined` keeps `bodyPieces`: it needs two pieces, which this fallback never makes.
 export function pieceCount(solid: Solid): number {
   const volumes = pieceSolids(solid).map(volumeOf);
   const above = volumes.filter((volume) => volume > INTERFERENCE_THRESHOLD).length;
-  return above > 0 ? above : volumes.some((volume) => volume > 0) ? 1 : 0;
+  return above > 0 ? above : volumeOf(solid) > 0 ? 1 : 0;
 }
 
 // The volume two solids share, for the check of a loose piece of the warning `notJoined` (D79),

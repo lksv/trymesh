@@ -2333,7 +2333,7 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
 
   // X28: a cube of 0.09 mm, made by a successful extrude, answered `pieces: 0`: its only shell is
   // under the threshold that keeps crumbs out of the count
-  it('X28: a body smaller than 0.001 mm³ is one piece, and neither it nor a crumb beside a plate warns notJoined', () => {
+  it('X28: a body smaller than 0.001 mm³ is one piece, and neither it nor a cube that small beside a plate warns notJoined', () => {
     const piecesOf = (engine: ReturnType<typeof newEngine>, body: string): number => asked(engine.query('body', { body })).pieces;
     const tiny = newEngine();
     const cube = run(tiny, boxOf('c', 0, 0, 0.09, 0.09, 0, 0.09));

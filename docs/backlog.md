@@ -326,6 +326,10 @@ The picture of the model without the app and the warning for added material that
 |---|---|---|
 | Print queries: what D42 leaves | **The wall thickness**: an AI that does not see the model finds a thin wall only by a section. Bridges (a small horizontal hole is reported as an overhang; the Gridfinity session of 2026-11-26 had the seats of the magnet holes and the underside of a label tab reported so; a lower limit on the area keeps the noise down). The smallest printable detail; an estimate of the support volume; the print orientation as a body property | Queries over bodies, the document does not change. The wall thickness is the dearest: a ray or a ball per sample of the surface; the others are passes over triangles. The results of queries in `checks` run into the problem of the names of reference dimensions and are not proposed |
 | A `notJoined` withdrawn when a later feature joins the piece (from the warning of D79) | **Why we want it:** a part built from the bottom up (the feet of the Gridfinity bin) keeps the warning on its first piece although the body is one piece at the end; today the author reorders the features or reads `pieces`. | It can be decided from the final mesh (the shell that holds the faces of the feature holds an older face too), but it makes the published warnings of a feature depend on the features after it, which nothing in the evaluator does: the result of a step is the state the next step starts from, and `getState(at)` would show the warning at the feature and not at the end. Needs a design: where the withdrawn form lives, the entries of a pattern, a body used up by a combine. |
+| A free direction of a picture | The seven named views show nothing from below at an angle or from the back corner; with a view of a detail (D85) it is the next thing missed | `ViewCamera` is a direction already (D43); an alternative of the argument `view`, in both drawers (D82 left it so) |
+| A view of a detail by a face or a feature | "Show me this hole" without knowing where it is | Another alternative of `detail.at` (D85): the box of a face in the pose |
+| The fill of a triangle by rows in the server's rasteriser (question 61, answered (a)) | A picture of the joint cut takes 136 to 364 ms, a detail of it up to 0.9 s at 800 by 600, the worst case of D82 8 s and 12 s with a cut | Measured with a prototype in `spikes/picture.spike.ts` (D85, spike K and Q): two to five times faster where faces lie over each other; the inner loop of `rasterPicture`, nothing outside it |
+| The tie of two depths in the server's rasteriser not under the precision of the coordinates | A few small bodies drawn alone far from the origin (`bodies:`) can band where their faces share a plane only to the rounding of a coordinate: the tie goes by the size of the bodies drawn (D82), the rounding by their distance from the origin | `SAME_DEPTH` of `rasterPicture` bounded below by `coordinatePrecision` of the bodies drawn (D85, a reviewer of round 2); it changes pictures of today, so it has a review of its own |
 
 ### Import and export
 
@@ -421,6 +425,7 @@ What earlier versions of this document proposed and the steps of D36 built. What
 | The regions of a sketch that stand beside a fault elsewhere in it | D80 |
 | The offset of an outline inside a sketch (the sketch tool `offset`) | D81 |
 | A picture of the model without the app | D82 |
+| A view of a detail in a picture (`detail` of `view_image`), and a shade of the server's picture that shows a hollow | D85 |
 | Every copy of a pattern as the tools of a combine (`copiesOf`) | D83 |
 | Suppressing a feature by a condition (variants by a parameter) | D84 |
 

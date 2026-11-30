@@ -973,16 +973,17 @@ describe('the reviews of 2026-11-30: the picture of the model', () => {
 
   // X29: the legend searched the list of bodies at each comparison of colours and walked every
   // body listed for each body, twice: 160, 320 and 640 bodies took 11, 76 and 573 ms
-  it('X29: the legend of 640 bodies of one mesh is quick', () => {
+  it('X29: the legend of 1280 bodies of one mesh is quick', () => {
     const one = block([0, 0, 0], [1, 1, 1]);
     const bodies: Record<string, unknown> = {};
-    for (let i = 0; i < 640; i++) bodies[`b${i}`] = { ...one, bounds: { min: [2 * i, 0, 0], max: [2 * i + 1, 1, 1] }, edges: [] };
+    for (let i = 0; i < 1280; i++) bodies[`b${i}`] = { ...one, bounds: { min: [2 * i, 0, 0], max: [2 * i + 1, 1, 1] }, edges: [] };
     const started = performance.now();
     const { bodies: legend } = pictureModel(request(bodies, undefined));
-    // about 1 ms alone, against 570 ms before: the bound leaves room for a loaded machine
+    // about 4 ms alone, against 4.6 s before (1280 bodies, where 640 took 0.6 s): the bound leaves
+    // room for a loaded machine and still fails the code before on a machine many times faster
     expect(performance.now() - started).toBeLessThan(200);
-    expect(legend).toHaveLength(640);
-    expect(legend[0]).toEqual({ body: 'b0', color: '#4e79a7', colorName: 'blue', sharedWith: Array.from({ length: 63 }, (_, k) => `b${10 * (k + 1)}`) });
+    expect(legend).toHaveLength(1280);
+    expect(legend[0]).toEqual({ body: 'b0', color: '#4e79a7', colorName: 'blue', sharedWith: Array.from({ length: 127 }, (_, k) => `b${10 * (k + 1)}`) });
   });
 
   // X29: the answer of every request is the one of the function before, member for member and in

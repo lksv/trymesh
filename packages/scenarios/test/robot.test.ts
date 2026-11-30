@@ -278,9 +278,10 @@ describe('the export of a robot: names, numbers and refusals', () => {
     const quoted = previewOf(engine, { type: 'batch', commands: [{ type: 'removeJoint', id: 'turn' }, { type: 'setJoint', id: 'loket "B" & spoj ž', joint: { type: 'revolute', parent: 'base', child: 'top', axis: Z, lower: -1, upper: 1, value: 0, effort: 500, velocity: 2 } }] });
     expect(text(exportOf(engine, 'urdf', { name: 'a <b>' }, quoted).files[0])).toContain('<robot name="a &lt;b&gt;">');
     expect(text(exportOf(engine, 'urdf', {}, quoted).files[0])).toContain('<joint name="loket &quot;B&quot; &amp; spoj ž" type="revolute">');
-    const control = previewOf(engine, { type: 'batch', commands: [{ type: 'removeJoint', id: 'turn' }, { type: 'setJoint', id: 'turn\u0001', joint: { type: 'fixed', parent: 'base', child: 'top' } }, { type: 'setLink', id: 'x\uD800', bodies: [] }] });
+    const control = previewOf(engine, { type: 'batch', commands: [{ type: 'removeJoint', id: 'turn' }, { type: 'setJoint', id: 'turn\u0001', joint: { type: 'fixed', parent: 'base', child: 'top' } }, { type: 'setLink', id: 'x\uFFFE', bodies: [] }] });
     expect(refusalOf(engine, 'mjcf', { root: 'base' }, control).message).toBe(`mjcf: ${ROBOT_REFUSALS.badName.text}"turn\\u0001"`);
-    expect(refusalOf(engine, 'urdf', { root: 'x\uD800' }, control).message).toBe(`urdf: ${ROBOT_REFUSALS.badName.text}"\\ud800"`.replace('"\\ud800"', JSON.stringify('x\uD800')));
+    // a lone surrogate is no ID since X20 (newId refuses it); U+FFFE is one XML cannot hold
+    expect(refusalOf(engine, 'urdf', { root: 'x\uFFFE' }, control).message).toBe(`urdf: ${ROBOT_REFUSALS.badName.text}${JSON.stringify('x\uFFFE')}`);
     // a body: refused when it is written, not when it is auxiliary (written nowhere)
     const odd = (use: 'part' | 'auxiliary'): EngineState =>
       previewOf(engine, {

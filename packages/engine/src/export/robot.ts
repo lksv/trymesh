@@ -20,8 +20,8 @@ import { mass as massQuery } from '../query/mass';
 import { type QueryContext, QueryFailure } from '../query/spec';
 import { toStl } from '../solid';
 import type { ExportFile, Id, Joint, TurningDrive, Vec3 } from '../types';
-import { has } from '../util';
-import { decimals, xmlText } from './text';
+import { has, symmetricEigenvalues } from '../util';
+import { decimals, exactDecimal, significant, xmlText } from './text';
 
 // The options both formats take.
 export const ROBOT_OPTIONS = {
@@ -54,7 +54,7 @@ export const ROBOT_REFUSALS = {
   missingBodies: { code: 'failed', text: 'a link lists bodies the model does not have (a link would be written lighter than it is): ' },
   massless: { code: 'failed', text: 'a link that a joint moves has no mass, neither of its own nor on the links fixed to it (no body, or only auxiliary bodies); a simulation cannot move it: ' },
   bodyMass: { code: 'failed', text: 'the mass of a link cannot be computed: ' },
-  badName: { code: 'failed', text: 'an ID holds a character XML cannot hold (a control character, half of a surrogate pair), so it cannot be written as it is: ' },
+  badName: { code: 'failed', text: 'an ID holds a character XML cannot hold (a control character, U+FFFE, U+FFFF), so it cannot be written as it is: ' },
   caseClash: { code: 'failed', text: 'two mesh files would differ only in the case of letters, which one folder on macOS or Windows cannot hold: ' },
   mjcfLocked: {
     code: 'failed',
@@ -114,7 +114,7 @@ export interface RobotTree {
 // The file name of the mesh of a body: `<name>.stl`, where every byte of the body ID as UTF-8
 // outside A–Z, a–z, 0–9, `.` and `-` is `_` and two hexadecimal digits, upper case (`screws/1` →
 // `screws_2F1.stl`, `a_b` → `a_5Fb.stl`). Different IDs give different names (over the IDs the
-// export accepts: no lone surrogate), and every character is unreserved in a URI (RFC 3986, 2.3),
+// engine accepts: no lone surrogate, X20), and every character is unreserved in a URI (RFC 3986, 2.3),
 // so a reader that takes `filename` as a URI (ROS) and one that takes it as a path (MuJoCo) open
 // the same file. (`bodyFileName` writes `%2F`, which a URI reader decodes to a slash.)
 export function meshName(body: Id): string {
@@ -285,6 +285,35 @@ export const fileEffort = (joint: RobotJoint, effort: number): number => (joint.
 export const fileVelocity = (joint: RobotJoint, velocity: number): number => (joint.type === 'prismatic' ? velocity / 1000 : velocity);
 // A limit or a value in the file: radians, or metres from millimetres.
 export const fileLength = (joint: RobotJoint, value: number): number => (joint.type === 'prismatic' ? value / 1000 : value);
+// The six numbers of the inertia tensor of a link (g·mm², the elements: off the diagonal minus the
+// product of inertia) as both formats write them, in kg·m².
+// - Rounded first: the diagonal with nine significant digits of its own, so the axial moment of
+//   a thin long shaft (1e−9 of the others) is not 0 (X40); a product with nine of the largest
+//   diagonal element, so the noise of one that is zero by symmetry is written 0.
+// - The rounded texts are kept only when the tensor read back from them is the computed one as
+//   a simulator sees it: each eigenvalue (a principal moment) within 1e−6 of the computed one of
+//   the same rank, and positive and obeying the triangle inequality (the largest at most the sum
+//   of the other two) wherever the computed ones are and do.
+// - Otherwise all six are written as the doubles they are (`exactDecimal`), which read back as
+//   the computed tensor itself. A product of a shaft across the axes of the model is rounded by a
+//   step larger than its axial moment, and a thin plate keeps the triangle inequality by 1e−10:
+//   both are written exactly. When in doubt, exact: the computed tensor is never judged first.
+export function inertiaTexts(I: readonly (readonly number[])[]): { xx: string; yy: string; zz: string; xy: string; xz: string; yz: string } {
+  const exact = [I[0][0], I[1][1], I[2][2], I[0][1], I[0][2], I[1][2]].map((value) => value / 1e9);
+  const scale = Math.max(exact[0], exact[1], exact[2]);
+  const rounded = exact.map((value, k) => significant(value, k < 3 ? value : scale));
+  const [xx, yy, zz, xy, xz, yz] = keepsTensor(exact, rounded.map(Number)) ? rounded : exact.map(exactDecimal);
+  return { xx, yy, zz, xy, xz, yz };
+}
+// Whether `written` (xx, yy, zz, xy, xz, yz) is `computed` as far as the principal moments go.
+function keepsTensor(computed: readonly number[], written: readonly number[]): boolean {
+  const eigenvalues = ([a, b, c, xy, xz, yz]: readonly number[]) => symmetricEigenvalues([[a, xy, xz], [xy, b, yz], [xz, yz, c]]);
+  const [want, got] = [eigenvalues(computed), eigenvalues(written)];
+  if (!got.every((value, k) => Math.abs(value - want[k]) <= 1e-6 * Math.abs(want[k]))) return false;
+  const triangle = (e: readonly number[]): boolean => e[0] + e[1] >= e[2];
+  return (!(want[0] > 0) || got[0] > 0) && (!triangle(want) || triangle(got));
+}
+
 // A colour `#rrggbb` as the channels over 255 with six decimals, opaque.
 export const rgba = (color: string): string => `${[1, 3, 5].map((at) => decimals(Number.parseInt(color.slice(at, at + 2), 16) / 255, 6)).join(' ')} 1`;
 export const XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>';

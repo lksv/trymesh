@@ -52,14 +52,19 @@ declare module './spec' {
   }
 }
 
-const loopArea = (xy: ArrayLike<number>): number => {
+// The signed area of a polygon given as x, y, x, y, … (counter-clockwise positive), the one reader
+// of the area of a loop of a region (this query, get_sketch). The products are taken about the
+// first vertex, not the origin: far from the origin they would be large and their sum would lose
+// the area of a small loop (X12).
+export function loopArea(xy: ArrayLike<number>): number {
   let sum = 0;
+  const [ox, oy] = [xy[0], xy[1]];
   for (let i = 0; i < xy.length; i += 2) {
     const j = (i + 2) % xy.length;
-    sum += xy[i] * xy[j + 1] - xy[j] * xy[i + 1];
+    sum += (xy[i] - ox) * (xy[j + 1] - oy) - (xy[j] - ox) * (xy[i + 1] - oy);
   }
-  return Math.abs(sum / 2);
-};
+  return sum / 2;
+}
 const boxOf = (xy: ArrayLike<number>): [number, number, number, number] => {
   const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < xy.length; i += 2) {
@@ -106,7 +111,7 @@ export const sketchRegions: QuerySpec<typeof SKETCH_REGIONS_ARGS, SketchRegionsR
       regions.push({
         index: i,
         ref: { outerLoop: [...region.ref.outerLoop] },
-        area: loopArea(outer) - inner.reduce((sum, loop) => sum + loopArea(loop), 0),
+        area: Math.abs(loopArea(outer)) - inner.reduce((sum, loop) => sum + Math.abs(loopArea(loop)), 0),
         box: boxOf(outer),
         holes: inner.length,
         ...(loops ? { holeLoops: loops } : {}),

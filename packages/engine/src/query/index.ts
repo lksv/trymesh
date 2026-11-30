@@ -2,7 +2,7 @@
 // directory and one line here. `Engine.query` and the MCP tool `query` reach every entry; the
 // description for the AI and a form in the app read the catalog.
 import type { ArgPath, Evaluation, QueryOutcome } from '../types';
-import { has } from '../util';
+import { deepFreeze, has } from '../util';
 import { checkArgs } from './check';
 import { body } from './body';
 import { catalog } from './catalog';
@@ -37,7 +37,9 @@ export function runQuery(name: string, args: unknown, evaluation: Evaluation, in
   if (!checked.ok) return refused(checked.code, `${name}: ${checked.message}`, checked.arg);
   try {
     // the checker has made the values what the description derives; that is the one cast
-    return { ok: true, result: spec.run(queryContext(name, evaluation, internals, deps, spec.geometry ? 'modelled' : geometry), checked.value as never) };
+    // Frozen for the caller, with the objects of the evaluation it shares: a caller that writes to
+    // the answer gets an exception, not a changed evaluation (X50).
+    return { ok: true, result: deepFreeze(spec.run(queryContext(name, evaluation, internals, deps, spec.geometry ? 'modelled' : geometry), checked.value as never)) };
   } catch (error) {
     if (error instanceof QueryFailure) return refused(error.code, `${name}: ${error.message}`, error.arg);
     throw error;

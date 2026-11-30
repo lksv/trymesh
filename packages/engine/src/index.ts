@@ -115,6 +115,6 @@ export { DUPLICATE, type ProjectedKind, REGIONS_ON_A_POINT, type SketchMap, UNDE
 export { PROJECT_SKETCH_IDS, type ProjectSketchInput } from './sketch-project';
 export type { SketchSource, SketchSourcesResult, SourceEntity } from './query/sketch-sources';
 export { ENTRY_PAGE_POSITIONS, type EntryCurvesResult, type ListedCurve } from './query/entry-curves';
-export { REGION_PAGE_IDS, type RegionRow, type SketchRegionsResult } from './query/sketch-regions';
+export { REGION_PAGE_IDS, type RegionRow, type SketchRegionsResult, loopArea } from './query/sketch-regions';
 // The geometry of a spline (D70): its Bezier pieces, its polyline, where it runs.
 export { MAX_SPLINE_POINTS, MIN_SPLINE_POINTS, bsplineBeziers, splineBeziers, splineBox, splinePolyline, splineThrough } from './spline';

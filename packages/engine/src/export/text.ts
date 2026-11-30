@@ -38,6 +38,25 @@ export function significant(value: number, scale = value): string {
   return decimals(Math.round(value / step) * step, 0);
 }
 
+// The shortest decimal text without an exponent that reads back as the very double `value`
+// (`Number(text) === value`), for any finite double: for a number whose rounded form would say
+// something false (the tensor of a robot description, `inertiaTexts`). The digits are those of
+// `String(value)`, the shortest that read back; an exponent is undone by moving the decimal point
+// in the text, not by arithmetic, so 2.2e−308 and 1.5e21 are written whole. Never "-0".
+export function exactDecimal(value: number): string {
+  if (!Number.isFinite(value)) return notFinite(value);
+  if (value === 0) return '0';
+  const text = String(value);
+  const parts = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(text);
+  if (!parts) return text;
+  const [, sign, whole, fraction = '', exponent] = parts;
+  const digits = whole + fraction;
+  const point = whole.length + Number(exponent); // where the decimal point falls among `digits`
+  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return `${sign}${digits}${'0'.repeat(point - digits.length)}`;
+  return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
 // A coordinate of a mesh in 3MF: the shortest decimal text that reads back as the same float32
 // (`Math.fround(Number(text)) === value`), so a reader gets the very numbers of the mesh and of the
 // STL of the same body, and no digits beyond them (3MF core 4.1.3.1). It may use an exponent

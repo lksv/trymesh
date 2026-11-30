@@ -11,7 +11,7 @@ import { stl } from '../src/import/stl';
 import { readSvg } from '../src/import/svg';
 import { OUTLINE_REFUSALS, curveProblem } from '../src/imported-curve';
 import { storedCurves } from '../src/references/outline';
-import { DATA_CATALOGS, catalogTable } from '../src/data-catalogs';
+import { type CatalogTable, DATA_CATALOGS, catalogTable } from '../src/data-catalogs';
 import { type Move, movedOutline, nestingOf, outlineRegions, selectionOutline, wallOutline } from '../src/recompute/outline';
 import type { Outline, ProfileProblem } from '../src/recompute/state';
 import { type Region, type SketchGeometry, detectProfile } from '../src/sketch';
@@ -20,7 +20,7 @@ import type { ArgSpecs } from '../src/query/args';
 import { checkArgs } from '../src/query/check';
 import type { EntityShape } from '../src/query/entity';
 import { exactBetween } from '../src/query/measure';
-import { closest } from '../src/mesh-distance';
+import { closest, coordinatePrecisionAlong } from '../src/mesh-distance';
 import { type CutLoop, corners, nested } from '../src/query/section';
 import { box, cutOf, moved, planeAt, regular, together, turned, prism } from './section-kit';
 import { evaluateParameters } from '../src/expression';
@@ -29,7 +29,10 @@ import { freshIds } from '../src/sketch-tools';
 import { edgeName, faceName } from '../src/validation';
 import { piecesOfArc, sweepSlack } from '../src/export/outline';
 import { QueryFailure } from '../src/query/spec';
-import { decimals, float32Text, xmlText } from '../src/export/text';
+import { decimals, exactDecimal, float32Text, significant, xmlText } from '../src/export/text';
+import { baseMaterials } from '../src/export/threemf';
+import { inertiaTexts } from '../src/export/robot';
+import { frameOfDirection, printPass } from '../src/query/print';
 import { BASE } from '../src/recompute/services';
 import { Memo, queryContext } from '../src/query/context';
 import { QUERIES } from '../src/query/index';
@@ -2177,5 +2180,222 @@ describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
     expect(stl.read(textBytes(`solid my facet normal vertex model\n${facets('\n')}\nendsolid my facet normal vertex model\n`), {}).corners.length).toBe(4 * 9);
     expect(stl.read(textBytes(`solid x ${facets(' ')} endsolid x`), {}).corners.length).toBe(4 * 9);
     expect(stl.read(textBytes(`solid facet normal ${facets(' ')} endsolid`), {}).corners.length).toBe(4 * 9);
+  });
+});
+
+describe('the reviews of 2026-11-30: queries and exports', () => {
+  const solver = { solve: () => ({ status: 'failed', points: {}, radii: {}, degreesOfFreedom: 0, conflicting: [], redundant: [] }) } as never;
+  const newEngine = () => createEngine({ solver, kernel: {} as never });
+
+  // X50: what a query keeps was handed to the caller as it was kept; a caller that changed it
+  // changed every later answer for the same state
+  it('what a query keeps is frozen, and so is the diagnosis every engine gives a sketch that did not evaluate', () => {
+    const memo = new Memo();
+    const owner = {};
+    const kept = memo.get([owner], 'k', () => ({ faces: [{ name: 'a', normal: [0, 0, 1] }], solid: { positions: new Float32Array(3) } }));
+    expect(() => kept.faces.splice(0, 1)).toThrow(TypeError);
+    expect(() => {
+      (kept.faces[0].normal as number[])[2] = -1;
+    }).toThrow(TypeError);
+    expect(memo.get([owner], 'k', () => ({ faces: [], solid: { positions: new Float32Array(0) } })).faces).toEqual([{ name: 'a', normal: [0, 0, 1] }]);
+    // a typed array cannot be frozen and is left as it is
+    expect(kept.solid.positions.length).toBe(3);
+    const engine = newEngine();
+    engine.execute({ type: 'addFeature', feature: { ...emptySketch('S', 'S', { kind: 'base', plane: 'XY' }), suppressed: true } });
+    const unavailable = engine.diagnoseSketch('S');
+    expect(unavailable.status).toBe('unavailable');
+    expect(() => unavailable.free.push({} as never)).toThrow(TypeError);
+  });
+
+  // X51: the query catalog copied the map of the columns but not the columns, which every engine
+  // of the process shares
+  it('a table of the query catalog cannot be changed, nor can the catalogs; catalogTable copies them', () => {
+    const [first, second] = [newEngine(), newEngine()];
+    const table = first.query('catalog', { name: 'materials' });
+    if (!table.ok) throw new Error(table.error.message);
+    const title = table.result.columns.density.title;
+    expect(() => {
+      // @ts-expect-error the answer is read-only in its type too
+      table.result.columns.density.title = 'changed';
+    }).toThrow(TypeError);
+    expect(() => {
+      (table.result.rows.PLA as Record<string, number | string>).density = 999;
+    }).toThrow(TypeError);
+    const again = second.query('catalog', { name: 'materials' });
+    if (!again.ok) throw new Error(again.error.message);
+    expect(again.result.columns.density.title).toBe(title);
+    expect(again.result.rows.PLA.density).toBe(DATA_CATALOGS.materials.rows.PLA.density);
+    expect(() => {
+      // @ts-expect-error a catalog is read-only in its type too
+      DATA_CATALOGS.materials.columns.density.title = 'changed';
+    }).toThrow(TypeError);
+    expect(Object.isFrozen(DATA_CATALOGS.metricThreads.rows.M3)).toBe(true);
+    const nuts = catalogTable(DATA_CATALOGS, 'hexNuts') as CatalogTable;
+    expect(nuts.columns).toEqual(DATA_CATALOGS.hexNuts.columns);
+    expect(nuts.columns.thread).not.toBe((DATA_CATALOGS.hexNuts.columns as CatalogTable['columns']).thread);
+  });
+
+  // X48, second round: the contact with the bed was measured within the precision of the largest
+  // coordinate too, so the foot of an L 0.5 mm above the bed lay on it once the body was 1e6 mm
+  // along X. (With the real kernel such a step that far out is no step: the kernel merges its
+  // wall into a ramp, measured in the review. The query itself is pinned with a mesh written by
+  // hand in print.test.ts, "the precision of the contact".)
+  it('print: the contact with the bed is measured to the precision along the normal of the face', () => {
+    const normals: Vec3[] = [[0, 0, -1], [0, 0, 1], [0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]];
+    for (const x0 of [0, 1e6]) {
+      const foot = moved(box(), [x0 + 4, 0, 0.5]);
+      const solid = together(moved(box(), [x0, 0, 0]), { ...foot, faceIds: foot.faceIds.map((face) => face + 10) });
+      const bounds = { min: [x0, 0, 0] as Vec3, max: [x0 + 8, 3, 10.5] as Vec3 };
+      const pass = printPass(solid, frameOfDirection([0, 0, 1]), Math.PI / 4, (face) => normals[face % 10], (along) => coordinatePrecisionAlong(along, { bounds }));
+      expect([...pass.contact.keys()], `at ${x0}`).toEqual([0]);
+      expect(pass.overhang.get(10)?.from, `at ${x0}`).toBeCloseTo(0.5, 6);
+    }
+  });
+
+  // X40, second round: with the products rounded to nine digits of the largest diagonal element,
+  // the shaft of X40 laid along (1, 2, 3) was written with a negative eigenvalue, and a plate
+  // 100 × 100 × 0.001 broke ixx + iyy ≥ izz (it did before X40 too). Third round: a test by
+  // minors in doubles misjudged the tight triangle inequality of a skew shaft, and a rounded tensor
+  // it let through could have an axial moment several times too large.
+  describe('robot descriptions: the written inertia tensor has the principal moments of the computed one', () => {
+    // the test's own eigenvalue solver: Jacobi rotations on the largest element, ascending
+    const eigenvalues = (matrix: number[][]): number[] => {
+      const a = matrix.map((row) => [...row]);
+      for (let step = 0; step < 100; step++) {
+        let [p, q] = [0, 1];
+        for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (Math.abs(a[i][j]) > Math.abs(a[p][q])) [p, q] = [i, j];
+        if (Math.abs(a[p][q]) < 1e-300) break;
+        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const [c, s] = [1 / Math.sqrt(t * t + 1), t / Math.sqrt(t * t + 1)];
+        for (let k = 0; k < 3; k++) [a[k][p], a[k][q]] = [c * a[k][p] - s * a[k][q], s * a[k][p] + c * a[k][q]];
+        for (let k = 0; k < 3; k++) [a[p][k], a[q][k]] = [c * a[p][k] - s * a[q][k], s * a[p][k] + c * a[q][k]];
+      }
+      return [a[0][0], a[1][1], a[2][2]].sort((x, y) => x - y);
+    };
+    const symmetric = ([xx, yy, zz, xy, xz, yz]: number[]): number[][] => [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]];
+    // Asserts on the texts as a reader parses them. The tolerances of the test's own solver:
+    // an eigenvalue is known to a few 1e−15 of the largest, so a difference of 1e−14 of the largest
+    // is noise on top of the 1e−6 the rule allows, and the triangle inequality of the computed
+    // tensor counts only when it holds by more than that noise.
+    const written = (I: number[][]): { exactly: boolean; worst: number } => {
+      const t = inertiaTexts(I);
+      const texts = [t.xx, t.yy, t.zz, t.xy, t.xz, t.yz];
+      for (const text of texts) expect(text).toMatch(/^-?\d+(\.\d+)?$/); // a plain decimal, no exponent
+      const exact = [I[0][0], I[1][1], I[2][2], I[0][1], I[0][2], I[1][2]].map((value) => value / 1e9);
+      const [want, got] = [eigenvalues(symmetric(exact)), eigenvalues(symmetric(texts.map(Number)))];
+      const noise = 1e-14 * Math.abs(want[2]);
+      let worst = 0;
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(got[k] - want[k])).toBeLessThanOrEqual(1e-6 * Math.abs(want[k]) + noise);
+        if (want[k] !== 0) worst = Math.max(worst, Math.abs(got[k] - want[k]) / Math.abs(want[k]));
+      }
+      if (want[0] > noise) expect(got[0]).toBeGreaterThan(0);
+      if (want[0] + want[1] - want[2] > noise) expect(got[0] + got[1] - got[2]).toBeGreaterThanOrEqual(-noise);
+      return { exactly: texts.every((text, k) => Number(text) === exact[k]) && texts.some((text, k) => text !== significant(exact[k], k < 3 ? exact[k] : Math.max(...exact.slice(0, 3)))), worst };
+    };
+    // a cylinder (g, mm) along the unit vector d, and a box turned by the rows of `turn`, in g·mm²
+    const cylinder = (m: number, r: number, length: number, d: number[]): number[][] => {
+      const [axial, across] = [(m * r * r) / 2, (m * (3 * r * r + length * length)) / 12];
+      return [0, 1, 2].map((i) => [0, 1, 2].map((j) => across * ((i === j ? 1 : 0) - d[i] * d[j]) + axial * d[i] * d[j]));
+    };
+    const box = (m: number, a: number, b: number, c: number, turn: number[][] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]): number[][] => {
+      const principal = [(m * (b * b + c * c)) / 12, (m * (a * a + c * c)) / 12, (m * (a * a + b * b)) / 12];
+      return [0, 1, 2].map((i) => [0, 1, 2].map((j) => principal.reduce((sum, moment, k) => sum + turn[k][i] * moment * turn[k][j], 0)));
+    };
+    // seeded: the same directions and turns on every run
+    let seed = 20261130;
+    const random = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const direction = (): number[] => {
+      for (;;) {
+        const v = [2 * random() - 1, 2 * random() - 1, 2 * random() - 1];
+        const length = Math.hypot(...v);
+        if (length > 0.1 && length <= 1) return v.map((x) => x / length);
+      }
+    };
+    const rotation = (): number[][] => {
+      const [w, x, y, z] = (() => {
+        for (;;) {
+          const q = [2 * random() - 1, 2 * random() - 1, 2 * random() - 1, 2 * random() - 1];
+          const length = Math.hypot(...q);
+          if (length > 0.1 && length <= 1) return q.map((v) => v / length);
+        }
+      })();
+      return [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+        [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+        [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+      ];
+    };
+    const shaftMass = (1.24 * Math.PI * 0.01 * 10000) / 1000;
+    const unit = (v: number[]): number[] => v.map((x) => x / Math.hypot(...v));
+
+    it('the shaft of X40 along fixed and random directions', () => {
+      const fixed = [[1, 1, 1], [1, 1, 0], [1, 2, 2], [0, 1, 2], [1, 2, 3], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map(unit);
+      for (const d of [...fixed, ...Array.from({ length: 300 }, direction)]) written(cylinder(shaftMass, 0.1, 10000, d));
+      // along an axis of the model the rounded texts are the computed tensor already
+      expect(written(cylinder(shaftMass, 0.1, 10000, [0, 0, 1])).exactly).toBe(false);
+      // across the axes the products cannot be rounded: the axial moment is below their step
+      expect(written(cylinder(shaftMass, 0.1, 10000, unit([1, 1, 1]))).exactly).toBe(true);
+    });
+
+    it('a thin strip turned at random, and the thin plate', () => {
+      for (let k = 0; k < 200; k++) written(box(1.24, 100, 1, 0.01, rotation()));
+      expect(written(box(12.4, 100, 100, 0.001)).exactly).toBe(true);
+    });
+
+    it('an ordinary body is written rounded, as before', () => {
+      const ordinary = [[3000.5, -12.25, 0], [-12.25, 2500.125, 1e-14], [0, 1e-14, 1800]];
+      expect(inertiaTexts(ordinary)).toEqual({ xx: '0.0000030005', yy: '0.000002500125', zz: '0.0000018', xy: '-0.00000001225', xz: '0', yz: '0' });
+      // and so is one that is exact as rounded, also without volume
+      expect(inertiaTexts([[1, 0, 0], [0, 1, 0], [0, 0, 0]])).toEqual({ xx: '0.000000001', yy: '0.000000001', zz: '0', xy: '0', xz: '0', yz: '0' });
+    });
+
+    it('exactDecimal reads back every finite double, written without an exponent', () => {
+      for (const value of [2.2e-308, 5e-324, -4.9e-324, 1.5e21, -1.7976931348623157e308, 1e-7, 1.2345678901234567e-12, 0.1, 123.456, Number.MAX_SAFE_INTEGER]) {
+        const text = exactDecimal(value);
+        expect(text).toMatch(/^-?\d+(\.\d+)?$/);
+        expect(Number(text)).toBe(value);
+      }
+      expect(exactDecimal(1.5e21)).toBe('1500000000000000000000');
+      expect(exactDecimal(1e-7)).toBe('0.0000001');
+      expect(exactDecimal(-0)).toBe('0');
+      expect(exactDecimal(0)).toBe('0');
+    });
+  });
+
+  // X20: two IDs with lone surrogates (`a\ud800`, `a\ud801`) were accepted, and UTF-8 made both
+  // U+FFFD, so the STL of each body had one name and the export threw
+  it('an ID with half of a character is refused, in a command and in a loaded document', () => {
+    const XY = { kind: 'base', plane: 'XY' } as const;
+    for (const id of ['a\ud800', 'a\udc00', '\udfffa', 'a\ud800\ud800']) {
+      expect(() => applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch(id, 's', XY) })).toThrow(`addFeature.feature.id: the ID ${JSON.stringify(id)} is not allowed: it holds half of a character (a lone UTF-16 surrogate); an ID is whole text`);
+    }
+    const sketch = applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch('S', 'S', XY) });
+    expect(() => applyCommand(sketch, { type: 'addPoint', sketch: 'S', id: 'p\ud801', x: 0, y: 0 })).toThrow(/addPoint\.id: the ID "p\\ud801" is not allowed: it holds half of a character/);
+    // a whole pair is one character and stays allowed, as do names and labels
+    expect(applyCommand(sketch, { type: 'addPoint', sketch: 'S', id: 'p😀', x: 0, y: 0 }).features[0]).toMatchObject({ points: { 'p😀': { x: 0, y: 0 } } });
+    expect(applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch('S', 'name \ud800', XY) }).features[0].name).toBe('name \ud800');
+    const saved = JSON.stringify(applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch('S', 'S', XY) })).replace('"id":"S"', '"id":"S\\ud800"');
+    expect(() => validateDocument(JSON.parse(saved))).toThrow(/the ID "S\\ud800" is not allowed: it holds half of a character/);
+    const engine = newEngine();
+    expect(engine.load(saved)).toMatchObject({ ok: false, error: { code: 'invalidDocument' } });
+  });
+
+  // X55: a material named as the shown name of another (`PLA #ff0000` beside red and blue PLA) gave
+  // two base materials one name
+  it('3MF: a base material name that repeats gets a number', () => {
+    const { bases, indexOf } = baseMaterials([
+      { body: 'a', name: 'a', color: '#ff0000', material: 'PLA' },
+      { body: 'b', name: 'b', color: '#0000ff', material: 'PLA' },
+      { body: 'c', name: 'c', color: '#808080', material: 'PLA #ff0000' },
+      { body: 'd', name: 'd', color: '#808080', material: 'PLA #ff0000' },
+      { body: 'e', name: 'e', color: '#00ff00', material: 'PLA #ff0000 (2)' },
+    ]);
+    expect(bases.map((base) => base.name)).toEqual(['PLA #ff0000', 'PLA #0000ff', 'PLA #ff0000 (2)', 'PLA #ff0000 (2) (2)']);
+    expect(indexOf).toEqual([0, 1, 2, 2, 3]);
   });
 });

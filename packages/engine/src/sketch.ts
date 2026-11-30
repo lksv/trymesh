@@ -1286,25 +1286,29 @@ function buildProfile(curves: readonly SketchCurve[], joins: (id: Id) => Id, geo
   }
 
   // The signed area of a loop: the polygon of the vertices plus the circular segments of the arcs.
+  // The products are taken about the first vertex of the loop, not the origin: far from the origin
+  // they would be large and their sum would lose the area of a small loop (X12).
   const position = new Map<string, Vec2>();
   for (const s of open) position.set(s.a, s.pa).set(s.b, s.pb);
   const areaOf = (loop: number[]): number => {
     let area = 0;
+    const origin = position.get(halves[loop[0]].from) as Vec2;
+    const about = (point: Vec2): Vec2 => sub2(point, origin);
     for (const i of loop) {
       const h = halves[i];
       const s = h.shape;
       switch (s.kind) {
         case 'line':
-          area += cross2(position.get(h.from) as Vec2, position.get(h.to) as Vec2) / 2;
+          area += cross2(about(position.get(h.from) as Vec2), about(position.get(h.to) as Vec2)) / 2;
           break;
         case 'arc':
-          area += cross2(position.get(h.from) as Vec2, position.get(h.to) as Vec2) / 2;
+          area += cross2(about(position.get(h.from) as Vec2), about(position.get(h.to) as Vec2)) / 2;
           area += ((h.forward ? 1 : -1) * s.r * s.r * (s.sweep - Math.sin(s.sweep))) / 2; // the segment of the arc
           break;
         case 'spline': {
           // its polyline in the direction the loop passes it, in place of the chord
           let along = 0;
-          for (let k = 0; k + 1 < s.pts.length; k++) along += cross2(s.pts[k], s.pts[k + 1]) / 2;
+          for (let k = 0; k + 1 < s.pts.length; k++) along += cross2(about(s.pts[k]), about(s.pts[k + 1])) / 2;
           area += h.forward ? along : -along;
           break;
         }
@@ -1671,9 +1675,11 @@ export function polygonProblem(loops: Loop[], signs: number[]): PolygonProblem |
   for (const [l, loop] of loops.entries()) {
     const count = loop.keys.length;
     let [area, length] = [0, 0];
+    // about the first vertex, as `areaOf` of `detectProfile` (X12)
+    const [ox, oy] = [loop.xy[0], loop.xy[1]];
     for (let i = 0; i < count; i++) {
       const j = (i + 1) % count;
-      area += (loop.xy[2 * i] * loop.xy[2 * j + 1] - loop.xy[2 * j] * loop.xy[2 * i + 1]) / 2;
+      area += ((loop.xy[2 * i] - ox) * (loop.xy[2 * j + 1] - oy) - (loop.xy[2 * j] - ox) * (loop.xy[2 * i + 1] - oy)) / 2;
       length += Math.hypot(loop.xy[2 * j] - loop.xy[2 * i], loop.xy[2 * j + 1] - loop.xy[2 * i + 1]);
     }
     if (Math.sign(area) !== signs[l] || !(Math.abs(area) > tol * length)) return { what: 'area', curves: [...new Set(loop.curves)] };

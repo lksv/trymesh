@@ -13,7 +13,7 @@ import { addOutline } from './board-kit';
 import { canonicalEdge } from '../../engine/src/util';
 import { projection } from '../../engine/src/references/projection';
 import { STEPPED, box, chamfer, edge, fillet, profileXZ } from './blend-kit';
-import { M10, box as threadBox, m6, rod, rod as threadRod, rodSide, thread } from './thread-kit';
+import { M10, box as boxOf, box as threadBox, m6, rod, rod as threadRod, rodSide, thread } from './thread-kit';
 import { type SolidKernel, createEngine } from '@trymesh/engine';
 import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
 import { createPakoDeflater } from '@trymesh/deflate-pako';
@@ -2151,5 +2151,183 @@ describe('the reviews of 2026-11-30: answers and messages of the engine', () => 
     run(bodies, threadBox('a', far, far, far + size, far + size, 0, size), threadBox('b', far + size / 2, far + size / 2, far + 1.5 * size, far + 1.5 * size, size / 2, 1.5 * size));
     const joined = run(bodies, { type: 'addFeature', feature: { id: 'u', name: 'u', suppressed: false, type: 'combine', operation: 'union', target: 'a', tools: ['b'], keepTools: false } });
     expect(joined.evaluation.features.u.error).toMatchObject({ code: 'emptyResult', message: expect.stringContaining('(the union came out empty: ') });
+  });
+});
+
+describe('the reviews of 2026-11-30: queries and exports', () => {
+  const asked = <T,>(outcome: { ok: true; result: T } | { ok: false; error: { message: string } }): T => {
+    if (!outcome.ok) throw new Error(outcome.error.message);
+    return outcome.result;
+  };
+
+  // X40: the six numbers of a tensor were all written to nine digits of its largest diagonal
+  // element, so the axial moment of a thin long shaft (1e-9 of the others) came out as 0
+  it('URDF and MJCF write the axial moment of a thin long shaft, not 0', () => {
+    const engine = newEngine();
+    run(
+      engine,
+      boxOf('low', 10, 0, 20, 10, 0, 5),
+      rod('shaft', 0, 0, 0.1, 0, 10000),
+      batch(
+        { type: 'setBodyMaterial', body: 'low', material: 'PLA' },
+        { type: 'setBodyMaterial', body: 'shaft', material: 'PLA' },
+        { type: 'setLink', id: 'base', bodies: ['low'] },
+        { type: 'setLink', id: 'top', bodies: ['shaft'] },
+        { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'top', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0, effort: 1, velocity: 1 } },
+      ),
+    );
+    const axial = asked(engine.query('mass', { bodies: ['shaft'] })).inertia[2][2] / 1e9; // kg·m²
+    expect(axial).toBeGreaterThan(1e-12);
+    expect(axial).toBeLessThan(2e-12);
+    const fileOf = (format: 'urdf' | 'mjcf'): string => new TextDecoder().decode(asked(engine.export(format, {})).files[0].bytes);
+    const urdf = /<link name="top">\n {4}<inertial>\n.*\n.*\n {6}<inertia ixx="([^"]+)" ixy="([^"]+)" ixz="([^"]+)" iyy="([^"]+)" iyz="([^"]+)" izz="([^"]+)"\/>/.exec(fileOf('urdf'));
+    if (!urdf) throw new Error('no inertia of the link top');
+    const [ixx, , , iyy, , izz] = urdf.slice(1).map(Number);
+    expect(izz / axial).toBeCloseTo(1, 7);
+    expect(ixx / axial).toBeGreaterThan(1e9);
+    expect(iyy).toBe(ixx);
+    // the products of inertia stay written to the scale of the tensor: zero by symmetry is 0
+    expect(urdf.slice(1).filter((_, k) => k === 1 || k === 2 || k === 4)).toEqual(['0', '0', '0']);
+    const mjcf = /<body name="top"[^>]*>\n.*\n? *<inertial pos="[^"]*" mass="[^"]*" fullinertia="([^"]+)"\/>/.exec(fileOf('mjcf'));
+    if (!mjcf) throw new Error('no inertial of the body top');
+    const full = mjcf[1].split(' ').map(Number);
+    expect(full[2] / axial).toBeCloseTo(1, 7);
+    expect(full.slice(3)).toEqual([0, 0, 0]);
+  });
+
+  // X50: the faces of a body description were the array the engine keeps; a splice of one answer
+  // emptied the next
+  it('a body description cannot be changed through an answer', () => {
+    const engine = newEngine();
+    run(engine, boxOf('c', 0, 0, 10, 10, 0, 8));
+    const first = asked(engine.query('body', { body: 'c' }));
+    const count = first.faces.length;
+    expect(() => first.faces.splice(0, count)).toThrow(TypeError);
+    expect(() => {
+      first.faces[0].area = 0;
+    }).toThrow(TypeError);
+    const second = asked(engine.query('body', { body: 'c' }));
+    expect(second.faces.length).toBe(count);
+    expect(second.faces[0].area).toBeGreaterThan(0);
+    // a copy is the caller's to sort
+    expect([...second.faces].sort((a, b) => a.area - b.area).length).toBe(count);
+  });
+
+  // X50, second round: an answer also shared objects of the evaluation itself (the threads of
+  // a body, the surface of a face in `measure`, the plane of a section, the names of faces in
+  // `print`, the roots of `mechanism`, the frame of a drawing in the `about` of dxf and svg); a caller
+  // that wrote to them changed the evaluation and every later answer. Every answer is now frozen
+  // where a query or an export runs for a caller.
+  it('writing to every field of every answer of a query or an export changes neither the evaluation nor the next answer', () => {
+    const engine = newEngine();
+    run(
+      engine,
+      boxOf('plate', -10, -10, 10, 10, 0, 5),
+      rod('pin', 0, 0, 3, -5, 15),
+      thread('t', m6('pin', [rodSide('pin')])),
+      batch({ type: 'setBodyMaterial', body: 'plate', material: 'PLA' }, { type: 'setBodyMaterial', body: 'pin', material: 'PLA' }, { type: 'setLink', id: 'base', bodies: ['plate'] }, { type: 'setLink', id: 'top', bodies: ['pin'] }, { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'top', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0, effort: 1, velocity: 1 } }),
+    );
+    const pinSketch = engine.getState().document.features.find((feature) => feature.id === 'pinS') as SketchFeature;
+    const asks: Record<string, object> = {
+      interference: {},
+      sketchDiagnosis: { sketch: 'pinS' },
+      constraintExplanation: { sketch: 'pinS', constraint: Object.keys(pinSketch.constraints)[0] },
+      sketchContacts: { sketch: 'pinS' },
+      sketchSources: { sketch: 'pinS' },
+      sketchRegions: { sketch: 'plateS' },
+      entryCurves: { sketch: 'pinS', entry: 'nothing' },
+      body: { body: 'pin' },
+      catalog: { name: 'materials' },
+      measure: { from: { kind: 'face', body: 'plate', face: { feature: 'plate', role: 'startCap' } }, to: { kind: 'face', body: 'plate', face: { feature: 'plate', role: 'endCap' } } },
+      section: { plane: { kind: 'base', plane: 'XY' }, offset: 2 },
+      gap: {},
+      mass: {},
+      print: { orientations: [{ by: { up: [0, 0, 1] } }] },
+      hardwareHole: { use: 'tapped', size: 'M3' },
+      mechanism: {},
+      partsList: {},
+    };
+    const text = (value: unknown): string => JSON.stringify(value, (_key, item) => (ArrayBuffer.isView(item) ? `typed ${(item as Float32Array).length}` : item));
+    // a write to every number, text and flag, and a push to every list; each one that goes through is counted
+    const vandal = (value: unknown, seen = new Set<object>()): number => {
+      if (value === null || typeof value !== 'object' || seen.has(value) || ArrayBuffer.isView(value)) return 0;
+      seen.add(value);
+      let written = 0;
+      const record = value as Record<string, unknown>;
+      for (const key of Object.keys(record)) {
+        const item = record[key];
+        written += vandal(item, seen);
+        try {
+          if (typeof item === 'number') record[key] = 777;
+          else if (typeof item === 'string') record[key] = 'X';
+          else if (typeof item === 'boolean') record[key] = !item;
+          else continue;
+          written++;
+        } catch {}
+      }
+      if (Array.isArray(value)) {
+        try {
+          value.push('pushed');
+          written++;
+        } catch {}
+      }
+      return written;
+    };
+    const evaluation = text(engine.getState().evaluation);
+    // the exports first: a drawing hands out the plane of a sketch, which a section asked before
+    // would have frozen already
+    const exports: [string, object][] = [['dxf', { plane: { kind: 'base', plane: 'XY' }, offset: 2 }], ['svg', { plane: { kind: 'base', plane: 'XY' }, offset: 2 }], ['stl', {}], ['3mf', {}], ['partsCsv', {}], ['urdf', {}], ['mjcf', {}]];
+    for (const [format, options] of exports) {
+      const first = engine.export(format as never, options as never);
+      expect(first.ok, format).toBe(true);
+      const answer = text(first.ok && first.result);
+      expect(vandal(first.ok && first.result), format).toBe(0);
+      expect(text((engine.export(format as never, options as never) as { result?: unknown }).result), format).toBe(answer);
+      expect(text(engine.getState().evaluation), format).toBe(evaluation);
+    }
+    for (const [name, args] of Object.entries(asks)) {
+      const first = engine.query(name as never, args as never) as { ok: boolean; result?: unknown };
+      expect(first.ok, name).toBe(true);
+      const answer = text(first.result);
+      expect(vandal(first.result), name).toBe(0);
+      expect(text((engine.query(name as never, args as never) as { result?: unknown }).result), name).toBe(answer);
+      expect(text(engine.getState().evaluation), name).toBe(evaluation);
+    }
+    // the methods that were queries before the catalog freeze their answers too
+    expect(vandal(engine.diagnoseSketch('pinS'))).toBe(0);
+    expect(vandal(engine.interference())).toBe(0);
+    // what an answer shares with the evaluation is frozen with it: the threads of the body
+    expect(Object.isFrozen(engine.getState().evaluation.threads[0])).toBe(true);
+  });
+
+  // X48: the slack of `fits` was the precision of the largest coordinate, so a body 1 km up in Z
+  // was allowed half a millimetre more across than one on the ground
+  it('print: a body far along Z does not fit a bed it is wider than', () => {
+    const engine = newEngine();
+    run(engine, boxOf('near', 0, 0, 10, 10, 0, 8), boxOf('far', 0, 0, 10, 10, 1e6, 1e6 + 8));
+    const fits = (body: string, side: number): boolean | undefined =>
+      asked(engine.query('print', { bodies: [body], orientations: [{ by: { up: [0, 0, 1] } }], bed: { x: side, y: side, height: 100 } })).bodies[0].orientations[0].fits;
+    expect([fits('near', 9.5), fits('far', 9.5)]).toEqual([false, false]);
+    expect([fits('near', 9.99), fits('far', 9.99)]).toEqual([false, false]);
+    // a body exactly as large as the bed still fits
+    expect([fits('near', 10), fits('far', 10)]).toEqual([true, true]);
+  });
+
+  // X12: the area of a loop was a sum of products about the origin: a square of 1 mm at 1e8 mm had
+  // no region, and one of 0.01 mm at 1e6 mm had 0.00012207 mm²
+  it('the area of a region does not depend on how far the sketch is from the origin', () => {
+    const S = 'far';
+    const fixedPoint = (id: string, x: number, y: number): Command[] => [
+      { type: 'addPoint', sketch: S, id, x, y },
+      { type: 'addConstraint', sketch: S, id: `f_${id}`, constraint: { type: 'fixed', point: id, x, y } as never },
+    ];
+    const edge = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: S, id, curve: { type: 'line', a, b } });
+    for (const [x0, side] of [[0, 1], [1e6, 1], [1e8, 1], [1e6, 0.01], [0, 0.01]]) {
+      const engine = newEngine();
+      run(engine, addSketch(S, XY), batch(...fixedPoint('p1', x0, x0), ...fixedPoint('p2', x0 + side, x0), ...fixedPoint('p3', x0 + side, x0 + side), ...fixedPoint('p4', x0, x0 + side), edge('a', 'p1', 'p2'), edge('b', 'p2', 'p3'), edge('c', 'p3', 'p4'), edge('d', 'p4', 'p1')));
+      const regions = asked(engine.query('sketchRegions', { sketch: S })).regions;
+      expect(regions.length, `a square of ${side} at ${x0}`).toBe(1);
+      expect(regions[0].area / (side * side), `a square of ${side} at ${x0}`).toBeCloseTo(1, 6);
+    }
   });
 });

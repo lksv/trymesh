@@ -19,7 +19,7 @@
 //   bounds (as written) is refused. MJCF reserves the body name `world`.
 import { QueryFailure } from '../query/spec';
 import type { ExportFile, Id } from '../types';
-import { NO_MECHANISM, ROBOT_FILES, ROBOT_OPTIONS, ROBOT_REFUSALS, type RobotAbout, type RobotTree, XML_HEAD, fileEffort, fileLength, linkById, metres, rgba, robotTree, writtenOptions } from './robot';
+import { NO_MECHANISM, ROBOT_FILES, ROBOT_OPTIONS, ROBOT_REFUSALS, type RobotAbout, type RobotTree, XML_HEAD, fileEffort, fileLength, inertiaTexts, linkById, metres, rgba, robotTree, writtenOptions } from './robot';
 import { cosmeticThreadNotes, notesOf } from './notes';
 import type { ExportFormatSpec } from './spec';
 import { plain, significant, xmlText } from './text';
@@ -69,8 +69,8 @@ export function mjcfText(tree: RobotTree, options: { name: string; collision: bo
     }
     if (link.mass) {
       const { mass, centerOfMass, inertia: I } = link.mass;
-      const scale = Math.max(I[0][0], I[1][1], I[2][2]) / 1e9;
-      const full = [I[0][0], I[1][1], I[2][2], I[0][1], I[0][2], I[1][2]].map((value) => significant(value / 1e9, scale)).join(' ');
+      const tensor = inertiaTexts(I);
+      const full = [tensor.xx, tensor.yy, tensor.zz, tensor.xy, tensor.xz, tensor.yz].join(' ');
       lines.push(`${indent}  <inertial pos="${vector(centerOfMass.map((value, k) => metres(value - link.origin[k])))}" mass="${significant(mass / 1000)}" fullinertia="${full}"/>`);
     }
     for (const written of link.bodies) {

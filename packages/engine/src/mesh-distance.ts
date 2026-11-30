@@ -15,6 +15,14 @@ export function coordinatePrecision(...bodies: Pick<BodyResult, 'bounds'>[]): nu
   return 1e-6 * Math.max(1, ...bodies.flatMap((body) => [...body.bounds.min, ...body.bounds.max].map(Math.abs)));
 }
 
+// The same for a length along the unit vector `axis` (a size in a frame): each coordinate is known
+// to a millionth of the largest of its own axis, weighed by how much of `axis` lies along it. A body
+// far up in Z is still measured to the micrometre across (X48).
+export function coordinatePrecisionAlong(axis: Vec3, ...bodies: Pick<BodyResult, 'bounds'>[]): number {
+  const largest = (k: number): number => Math.max(0, ...bodies.flatMap((body) => [Math.abs(body.bounds.min[k]), Math.abs(body.bounds.max[k])]));
+  return 1e-6 * Math.max(1, Math.abs(axis[0]) * largest(0) + Math.abs(axis[1]) * largest(1) + Math.abs(axis[2]) * largest(2));
+}
+
 // An estimate of how far a distance measured on the mesh may be from the distance of the exact
 // shapes: one chord tolerance of the document for each listed body that has a face which is not
 // planar, plus the precision of the coordinates. A body is listed once per side of the

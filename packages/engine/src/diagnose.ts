@@ -4,9 +4,10 @@
 import type { SketchAnalysis } from './analysis';
 import { constraintKey, constraintOperands, curvePoints } from './sketch-content';
 import type { ConstraintExplanation, Constraint, Id, SketchDiagnosis, SolveInput } from './types';
-import { has } from './util';
+import { deepFreeze, has } from './util';
 
-export const UNAVAILABLE: SketchDiagnosis = { status: 'unavailable', degreesOfFreedom: 0, conflicting: [], duplicates: [], redundant: [], removable: [], free: [] };
+// Frozen: it is the answer of every engine for a sketch that did not evaluate (X50).
+export const UNAVAILABLE: SketchDiagnosis = deepFreeze({ status: 'unavailable', degreesOfFreedom: 0, conflicting: [], duplicates: [], redundant: [], removable: [], free: [] });
 
 // What is needed about an evaluated sketch: the input of the solver with the positions used, the
 // result of solving and the analysis (which only a solved sketch has).

@@ -121,9 +121,13 @@ describe('the query mass', () => {
     expect(sparse.inertia[2][2]).toBeCloseTo(0.4 * solid.inertia[2][2], 6);
     expect(sparse.centerOfMass).toEqual(solid.centerOfMass);
     // review: an answer changed by its reader does not change the next one (the centre of a body is remembered by its mesh)
-    sparse.bodies[0].centerOfMass[0] = -1;
-    sparse.centerOfMass[1] = -1;
-    sparse.inertia[2][2] = -1;
+    // and the answer is frozen (X50): a write throws
+    expect(() => {
+      sparse.bodies[0].centerOfMass[0] = -1;
+    }).toThrow(TypeError);
+    expect(() => {
+      sparse.inertia[2][2] = -1;
+    }).toThrow(TypeError);
     expect(mass(engine, { bodies: ['A'], density: PLA, fill: 0.4 })).toMatchObject({ centerOfMass: solid.centerOfMass, bodies: [{ centerOfMass: solid.centerOfMass }], inertia: [expect.anything(), expect.anything(), near([0, 0, 0.4 * solid.inertia[2][2]], 6)] });
     // every body by `densities`: `density` is not needed
     expect(mass(engine, { bodies: ['A', 'B'], densities: { A: 1, B: 2 } }).mass).toBeCloseTo(12 + 6, 6);

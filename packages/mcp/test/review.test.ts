@@ -776,3 +776,35 @@ describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
     }
   });
 });
+
+describe('the reviews of 2026-11-30: queries and exports', () => {
+  // X12, second round: get_sketch summed the area of a region about the origin with its own copy
+  // of the sum, so a square of 1 mm at 1e8 mm had the area 0 there and 1 in the query sketchRegions
+  it('get_sketch gives a region far from the origin the area the query sketchRegions gives', () => {
+    for (const [x0, side] of [[0, 1], [1e8, 1], [1e6, 0.01]]) {
+      const engine = newEngine();
+      const fixed = (id: string, x: number, y: number): Command[] => [
+        { type: 'addPoint', sketch: 's', id, x, y },
+        { type: 'addConstraint', sketch: 's', id: `f_${id}`, constraint: { type: 'fixed', point: id, x, y } as never },
+      ];
+      const edge = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: 's', id, curve: { type: 'line', a, b } });
+      const commands: Command[] = [
+        { type: 'addFeature', feature: emptySketch('s', 's', { kind: 'base', plane: 'XY' }) },
+        ...fixed('p1', x0, x0),
+        ...fixed('p2', x0 + side, x0),
+        ...fixed('p3', x0 + side, x0 + side),
+        ...fixed('p4', x0, x0 + side),
+        edge('a', 'p1', 'p2'),
+        edge('b', 'p2', 'p3'),
+        edge('c', 'p3', 'p4'),
+        edge('d', 'p4', 'p1'),
+      ];
+      expect(callTool(engine, 'execute', { command: { type: 'batch', commands } }).ok).toBe(true);
+      const sketch = callTool(engine, 'get_sketch', { sketch: 's' });
+      if (!sketch.ok) throw new Error(sketch.error);
+      const regions = (sketch.result as { regions: { area: number }[] }).regions;
+      expect(regions.length, `a square of ${side} at ${x0}`).toBe(1);
+      expect(regions[0].area / (side * side), `a square of ${side} at ${x0}`).toBeCloseTo(1, 4);
+    }
+  });
+});

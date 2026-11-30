@@ -1,6 +1,6 @@
 // The query `print` (D42): how a body prints in given orientations: its size against the bed,
 // the area that lies on the bed and the area that overhangs, per named face.
-import { coordinatePrecision } from '../mesh-distance';
+import { coordinatePrecisionAlong } from '../mesh-distance';
 import { printedBodies } from '../sections/body-properties';
 import type { FaceName, Id, Solid, Truncated, Vec3 } from '../types';
 import { ANGLE_TOLERANCE, cross3, dot3, len3, mul3, sub3 } from '../util';
@@ -164,8 +164,11 @@ export function turned(frame: PrintFrame, turn: number): PrintFrame {
 //   the face is known exactly.
 // - A planar face is contact as a whole, with all its area, when it looks straight down (its
 //   normal against `up` within `ANGLE_TOLERANCE`) and nothing of the body reaches beyond its
-//   plane, measured along the normal of the face and within `precision`. `precision` is the
-//   precision of the coordinates (`coordinatePrecision` over the body).
+//   plane, measured along the normal of the face and within `precision` along that normal.
+//   `precision` is the precision of the coordinates along a direction (`coordinatePrecisionAlong`
+//   over the body), or one number for every direction: along the normal, not of the largest
+//   coordinate, so a step of the body above the bed is not taken for contact once the body is far
+//   from the origin across (X48).
 //   - The direction is tested as well as the height: on a body thinner than the precision the
 //     top and the sides are that low too.
 //   - What is below a face is measured along the normal of that face, not along `up`. Along
@@ -187,7 +190,8 @@ export interface PrintPass {
   contact: Map<number, number>; // face → mm2
   overhang: Map<number, { area: number; from: number }>;
 }
-export function printPass(solid: Solid, frame: PrintFrame, angle: number, normalOf: (face: number) => Vec3 | undefined, precision: number): PrintPass {
+export function printPass(solid: Solid, frame: PrintFrame, angle: number, normalOf: (face: number) => Vec3 | undefined, precision: number | ((along: Vec3) => number)): PrintPass {
+  const precisionAlong = typeof precision === 'number' ? () => precision : precision;
   const { positions: p, triangles, faceIds } = solid;
   const at = (i: number): Vec3 => [p[3 * i], p[3 * i + 1], p[3 * i + 2]];
   // the box in the frame
@@ -243,7 +247,7 @@ export function printPass(solid: Solid, frame: PrintFrame, angle: number, normal
   const contact = new Map<number, number>();
   for (const [face, whole] of planar) {
     // only a face that looks straight down is measured: there are few of them
-    if (straightDown(whole.normal) && furthest(whole.normal) - whole.reach <= precision) contact.set(face, whole.area);
+    if (straightDown(whole.normal) && furthest(whole.normal) - whole.reach <= precisionAlong(whole.normal)) contact.set(face, whole.area);
     else if (leans(whole.normal)) overhang.set(face, { area: whole.area, from: whole.lowest - bed });
   }
   return { size, contact, overhang };
@@ -310,7 +314,6 @@ export const print: QuerySpec<typeof PRINT_ARGS, PrintReport> = {
     const bySize = <T extends { area: number; number: number }>(a: T, b: T): number => rounded(b.area) - rounded(a.area) || a.number - b.number;
     const bodies = [...new Set(args.bodies ?? printedBodies(context.state.evaluation.bodyProperties))].map((id) => {
       const body = context.bodies[id]; // from the context: the same code answers for a pose
-      const precision = coordinatePrecision(body);
       // the normal of a planar face, out of the body; undefined for a face that is not planar
       const planar = new Set(body.faces.filter((face) => face.planar).map((face) => face.id));
       const normalOf = (face: number): Vec3 | undefined => {
@@ -319,11 +322,13 @@ export const print: QuerySpec<typeof PRINT_ARGS, PrintReport> = {
         return 'problem' in frame ? undefined : frame.normal;
       };
       const orientations = placed.map(({ frame, onBed }): PrintOrientation => {
-        const pass = printPass(body.solid, frame, args.overhang, normalOf, precision);
+        const pass = printPass(body.solid, frame, args.overhang, normalOf, (along) => coordinatePrecisionAlong(along, body));
         const [width, depth, height] = pass.size;
-        // a body exactly as large as the bed fits: its size is known to the precision of the coordinates
-        const within = (length: number, room: number): boolean => length <= room + precision;
-        const fits = bed && within(height, bed.height) && ((within(width, bed.x) && within(depth, bed.y)) || (within(width, bed.y) && within(depth, bed.x)));
+        // a body exactly as large as the bed fits: its size is known to the precision of the
+        // coordinates along that size, not of the largest coordinate (X48)
+        const [alongX, alongY, alongUp] = [frame.x, frame.y, frame.up].map((axis) => coordinatePrecisionAlong(axis, body));
+        const within = (length: number, room: number, slack: number): boolean => length <= room + slack;
+        const fits = bed && within(height, bed.height, alongUp) && ((within(width, bed.x, alongX) && within(depth, bed.y, alongY)) || (within(width, bed.y, alongX) && within(depth, bed.x, alongY)));
         const contact = [...pass.contact].map(([number, area]) => ({ number, area })).sort(bySize);
         const over = [...pass.overhang].map(([number, value]) => ({ number, ...value })).sort(bySize);
         const large = over.filter((entry) => entry.area >= args.minArea);

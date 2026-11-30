@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { type Command, EXPORT_FORMATS, type Engine, IMPORT_FORMATS, type Document, type ImportFormat, type MeshReport, documentIds, exportPathProblem, OUTLINE_FORMATS, OUTLINE_LIMITS, fileStemOf, idFromFile, importFormatOf, importMesh, meshNameOf, namedBySections } from '@trymesh/engine';
+import { type Command, EXPORT_FORMATS, type Engine, IMPORT_FORMATS, type Document, type ImportFormat, type MeshReport, documentIds, exportPathProblem, OUTLINE_FORMATS, OUTLINE_LIMITS, fileStemOf, idFromFile, importFormatOf, importMesh, meshNameOf, namedBySections, TEXT_LIMIT } from '@trymesh/engine';
 import { type Bridge, type BridgeFailure, DEFAULT_BRIDGE_PORT } from './bridge';
 import { Failure, type OutFile, type Wording, writeExport, writeWhole } from './export-writer';
 import { hostOperations } from './api';
@@ -346,7 +346,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
           format: { type: 'string', enum: Object.keys(IMPORT_FORMATS), description: 'the format; by default the extension of the path decides' },
           options: { type: 'object', description: 'the options of the format, by name (STL: `unit`, one of mm, cm, m, in)' },
           id: { type: 'string', description: 'the ID of the stored mesh; by default the name of the file' },
-          name: { type: 'string', description: 'the name of the stored mesh and of the feature in `next`, for people; by default the name of the file (the feature: without its extension)' },
+          name: { type: 'string', description: 'the name of the stored mesh and of the feature in `next`, for people, without the spaces at its ends and cut to the length of a name; by default the name of the file (the feature: without its extension)' },
         },
         required: ['path'],
         additionalProperties: false,
@@ -356,6 +356,13 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         const target = path(args, true) as string;
         const format = (args.format ?? importFormatOf(target)) as ImportFormat | undefined;
         if (format === undefined) throw new Failure(`the format of "${basename(target)}" cannot be told from its extension; give \`format\` (${Object.keys(IMPORT_FORMATS).join(', ')})`);
+        // the name given or the name of the file, trimmed and cut to the length of a name
+        // (`meshNameOf`), checked before anything goes to the app: addMesh refuses a name with
+        // spaces at its ends after the app has been told that the document changes
+        const given = args.name === undefined || args.name === null ? undefined : args.name;
+        if (given !== undefined && typeof given !== 'string') throw new Failure('argument "name": a text is expected');
+        const name = given === undefined ? meshNameOf(target) : given.trim().slice(0, TEXT_LIMIT).trim();
+        if (given !== undefined && name === '') throw new Failure('argument "name": the name is empty without the spaces at its ends; give a name, or leave it out for the name of the file');
         const before = await appDocument(session);
         let bytes: Uint8Array;
         try {
@@ -363,9 +370,6 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         } catch (error) {
           throw new Failure(`the file cannot be read: ${error instanceof Error ? error.message : String(error)}`);
         }
-        // the name of the file, trimmed and cut to the length of a name, unless one is given
-        const name = args.name === undefined || args.name === null ? meshNameOf(target) : args.name;
-        if (name !== undefined && typeof name !== 'string') throw new Failure('argument "name": a text is expected');
         const outcome = importMesh(format, bytes, (args.options ?? undefined) as never, name);
         if (!outcome.ok) throw new Failure(`${outcome.error.code}: ${outcome.error.message}`);
         // the ID: given, or from the name of the file, among the stored meshes of the engine the other tools use
@@ -380,7 +384,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         for (let n = 2; used.has(feature); n++) feature = `${id}_${n}`;
         // the feature is named by the name given, as insert_document names its insertion; else by
         // the stem of the file
-        const featureName = (args.name === undefined || args.name === null ? fileStemOf(target) : String(name)).trim() || feature;
+        const featureName = (given === undefined ? fileStemOf(target).trim() : name) || feature;
         const command: Command = {
           type: 'batch',
           commands: [

@@ -111,12 +111,12 @@ declare module './host' {
 
 export const GET_SELECTION_ARGS = {} as const satisfies ArgSpecs;
 
-// Numbers of the answer to six decimal places, as the tool query rounds them; a number whose product
-// overflows has no decimals to cut and stays (`round` of tools.ts, not imported: tools.ts reaches
-// this module through api.ts and the registry of operations).
+// Numbers of the answer to six decimal places, as the tool query rounds them; from 2^53 / 1e6 on a
+// double has no millionths left to cut and the number stays as it is (`round` of tools.ts, not
+// imported: tools.ts reaches this module through api.ts and the registry of operations).
 function rounded(value: unknown): Json {
   if (typeof value === 'number') {
-    if (!Number.isFinite(value * 1e6)) return value;
+    if (Math.abs(value) >= 2 ** 53 / 1e6) return value;
     const r = Math.round(value * 1e6) / 1e6;
     return r === 0 ? 0 : r;
   }

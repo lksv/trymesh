@@ -3,7 +3,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, sy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch } from '@trymesh/engine';
+import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch, storedMesh } from '@trymesh/engine';
 import { apiLookup, commandTypes, engineTypes } from '../src/api';
 import { startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
@@ -591,10 +591,12 @@ describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
     // the one function of the tools, which the report of import_mesh is rounded by as well
     expect([round(1e305), round(-1e305), round(1.23456789), round(-1e-9)]).toEqual([1e305, -1e305, 1.234568, 0]);
     expect(Object.is(round(-1e-9), 0)).toBe(true);
+    // from 2^53 / 1e6 on there are no millionths to cut: multiplying and dividing changed the last bit
+    expect([round(24921627181.829174), round(-24921627181.829174), round(9e9 + 0.1234567)]).toEqual([24921627181.829174, -24921627181.829174, 9000000000.123457]);
     // get_selection rounds the answer of the app the same way
-    const selection = { mode: { kind: 'model' }, click: { point: [1e305, 0.1234567, 0] } };
+    const selection = { mode: { kind: 'model' }, click: { point: [1e305, 0.1234567, 24921627181.829174] } };
     const outcome = await getSelection.run({ selection: { selection: () => selection } } as never, {} as never, engine.getState(), [] as never);
-    expect(outcome).toEqual({ ok: true, result: { kind: 'data', data: { mode: { kind: 'model' }, click: { point: [1e305, 0.123457, 0] } } } });
+    expect(outcome).toEqual({ ok: true, result: { kind: 'data', data: { mode: { kind: 'model' }, click: { point: [1e305, 0.123457, 24921627181.829174] } } } });
   });
 
   // carbon 15: the line of insert said its bodies were `<id>/<number>` after its summary said `<feature>/<its ID there>`
@@ -639,22 +641,61 @@ describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
 
   // codex 37: an addMesh with an empty mesh was counted as a change, and the app ended its form for
   // a command the engine then refused
-  it('changesDocument judges a bare addMesh by its shape', async () => {
-    const engine = newEngine();
-    const stored = { positions: 'AAAA', triangles: 'AAAA' };
-    const changes = (command: Record<string, unknown>): boolean => changesDocument(engine, 'execute', { command: { type: 'addMesh', id: 'm', ...command } });
-    expect(changes({ mesh: {} })).toBe(false);
-    expect(changes({ mesh: { positions: 'AAAA' } })).toBe(false);
-    expect(changes({ mesh: { ...stored, name: 3 } })).toBe(false);
-    expect(changes({ mesh: { ...stored, colour: 'red' } })).toBe(false);
-    expect(changes({ mesh: stored, extra: 1 })).toBe(false);
-    expect(changes({ id: 'a/b', mesh: stored })).toBe(false);
-    expect(changes({ id: 'origin', mesh: stored })).toBe(false);
-    expect(changes({ id: '', mesh: stored })).toBe(false);
-    expect(callTool(engine, 'execute', { command: { type: 'addMesh', id: 'm', mesh: {} } }).ok).toBe(false);
-    // the shape of a stored mesh counts; its data are not decoded here
-    expect(changes({ mesh: stored })).toBe(true);
-    expect(changes({ mesh: { ...stored, name: 'motor' } })).toBe(true);
+  it('changesDocument judges a bare addMesh by the checks the engine makes before it decodes the mesh', () => {
+    // a tetrahedron, each face turned outwards: a closed solid the engine takes
+    const tetra = storedMesh({ positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10]), triangles: new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]) });
+    const mesh = { positions: tetra.positions, triangles: tetra.triangles };
+    // the same data cut short: texts of base64 the engine refuses only once it has decoded them
+    const broken = { positions: tetra.positions.slice(0, 8), triangles: tetra.triangles };
+    // Each row on a fresh engine (with the stored mesh `taken`): what changesDocument answers before
+    // the call against what execute then does. They may differ only where the engine refuses data
+    // once decoded (`decoded`), which changesDocument does not decode on purpose: it would check
+    // megabytes once more before the command does. Any other difference is a rule of the engine
+    // that addMeshShape no longer mirrors; one where changesDocument says false and the command
+    // changes the document is the worse kind (the app would keep a form open over a changed model).
+    const ROWS: { row: string; command: Record<string, unknown>; decoded?: true }[] = [
+      { row: 'a valid mesh', command: { id: 'm', mesh } },
+      { row: 'the name undefined', command: { id: 'm', mesh: { ...mesh, name: undefined } } },
+      { row: "the name 'ok'", command: { id: 'm', mesh: { ...mesh, name: 'ok' } } },
+      { row: "the name ' x'", command: { id: 'm', mesh: { ...mesh, name: ' x' } } },
+      { row: 'the name empty', command: { id: 'm', mesh: { ...mesh, name: '' } } },
+      { row: 'a name of 200 characters', command: { id: 'm', mesh: { ...mesh, name: 'n'.repeat(200) } } },
+      { row: 'a name of 201 characters', command: { id: 'm', mesh: { ...mesh, name: 'n'.repeat(201) } } },
+      { row: 'the name null', command: { id: 'm', mesh: { ...mesh, name: null } } },
+      { row: 'the name a number', command: { id: 'm', mesh: { ...mesh, name: 3 } } },
+      { row: 'an extra key of the command, undefined', command: { id: 'm', mesh, extra: undefined } },
+      { row: 'an extra key of the command', command: { id: 'm', mesh, extra: 1 } },
+      { row: 'an extra key of the mesh, undefined', command: { id: 'm', mesh: { ...mesh, colour: undefined } } },
+      { row: 'an extra key of the mesh', command: { id: 'm', mesh: { ...mesh, colour: 'red' } } },
+      { row: 'the ID constructor', command: { id: 'constructor', mesh } },
+      { row: 'the ID __proto__', command: { id: '__proto__', mesh } },
+      { row: 'the ID origin', command: { id: 'origin', mesh } },
+      { row: 'the ID a/b', command: { id: 'a/b', mesh } },
+      { row: 'the ID empty', command: { id: '', mesh } },
+      { row: 'the ID a number', command: { id: 3, mesh } },
+      { row: 'the ID taken', command: { id: 'taken', mesh } },
+      { row: 'the mesh empty', command: { id: 'm', mesh: {} } },
+      { row: 'the positions empty', command: { id: 'm', mesh: { ...mesh, positions: '' } } },
+      { row: 'the triangles empty', command: { id: 'm', mesh: { ...mesh, triangles: '' } } },
+      { row: 'the positions missing', command: { id: 'm', mesh: { triangles: mesh.triangles } } },
+      { row: 'the mesh a list', command: { id: 'm', mesh: [] } },
+      { row: 'the data cut short', command: { id: 'm', mesh: broken }, decoded: true },
+    ];
+    const seen = ROWS.map(({ row, command, decoded }) => {
+      const fresh = (): Engine => {
+        const engine = newEngine();
+        expect(engine.execute({ type: 'addMesh', id: 'taken', mesh }).ok).toBe(true);
+        return engine;
+      };
+      const full = { type: 'addMesh', ...command } as unknown as Command;
+      const said = changesDocument(fresh(), 'execute', { command: full });
+      const done = fresh().execute(full).ok;
+      return { row, said, done: decoded ? !done : done };
+    });
+    expect(seen.filter((r) => r.said !== r.done)).toEqual([]);
+    // the rows counted as a change: those that change the document, and the data refused once
+    // decoded, the known limit
+    expect(seen.filter((r) => r.said).map((r) => r.row)).toEqual(['a valid mesh', 'the name undefined', "the name 'ok'", 'a name of 200 characters', 'an extra key of the command, undefined', 'an extra key of the mesh, undefined', 'the data cut short']);
   });
 
   // carbon 27: import_mesh stored the mesh under the name given, but the feature of `next` was named by the file
@@ -680,6 +721,14 @@ describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
       expect(named.next.command.commands[0].feature).toMatchObject({ id: 'raw_vendor_export_rev9', name: 'NEMA 17 Stepper' });
       const plain = await s.call('import_mesh', { path: file });
       expect(plain.next.command.commands[0].feature).toMatchObject({ id: 'raw_vendor_export_rev9_2', name: 'raw_vendor_export_rev9' });
+      // a name with spaces at its ends is trimmed, as the name of a file is, for the stored mesh and the feature alike
+      const padded = await s.call('import_mesh', { path: file, name: '  Motor ' });
+      expect(padded.error).toBeUndefined();
+      expect([s.engine.getState().document.meshes[padded.mesh].name, padded.next.command.commands[0].feature.name]).toEqual(['Motor', 'Motor']);
+      // one that is empty without them is an error of the call, and nothing is stored
+      const meshes = Object.keys(s.engine.getState().document.meshes).length;
+      expect(await s.call('import_mesh', { path: file, name: '   ' })).toEqual({ error: expect.stringMatching(/argument "name": the name is empty/) });
+      expect(Object.keys(s.engine.getState().document.meshes).length).toBe(meshes);
     } finally {
       await s.close();
       await rm(dir, { recursive: true, force: true });

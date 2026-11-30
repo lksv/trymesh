@@ -6,8 +6,8 @@
 // This module has no dependency on Node or on a browser: the server and the app share it.
 import type { Frame, Id, RigidTransform, Solid, ThreadResult, Vec2, Vec3 } from '@trymesh/engine';
 import type { ImageRequest, RenderedImage, ViewCamera } from '../view-image';
-import { reachedBy } from './camera';
-import { type Pose, placedCorners, placedSegments, poseOf } from './pose';
+import { keptSide, reachedBy } from './camera';
+import { type Pose, placePoint, placedCorners, placedSegments, poseOf } from './pose';
 
 // ---------------------------------------------------------------- the types of a picture
 
@@ -288,8 +288,9 @@ function below(value: number): number {
 // What a request draws: the bodies asked for (all without `bodies`) in the order of the state,
 // their edges, and the cut: the bodies and their edges clipped, the regions filled and outlined.
 // - A body keeps its colour whatever else is drawn: the colour goes by its place in the state.
-// - A body the cut leaves nothing of (its box lies in the half-space that is cut away) is not
-//   drawn and is listed in `cutAway`, so that an answer does not name a colour nobody can see.
+// - A body the cut leaves nothing of (no vertex of its mesh on the side kept, C12; the box decides
+//   alone where it lies whole on one side) is not drawn and is listed in `cutAway`, so that an
+//   answer does not name a colour nobody can see.
 // - A body is drawn where `pose` puts it (D49), with its edges and its box: by default the pose of
 //   the mechanism of the state, as the view draws it in the model mode. The cut of a section is in
 //   the pose already (the query answers there).
@@ -301,7 +302,8 @@ function below(value: number): number {
 //   helix of a cosmetic thread drawn on it, which lies outside the box of a pin's mesh.
 export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.state.evaluation.mechanism)): { model: PictureModel; bodies: RenderedImage['bodies']; cutAway: Id[] } {
   const all = Object.keys(request.state.evaluation.bodies);
-  const asked = request.bodies ? all.filter((id) => request.bodies?.includes(id)) : all;
+  const wanted = request.bodies ? new Set(request.bodies) : undefined;
+  const asked = wanted ? all.filter((id) => wanted.has(id)) : all;
   // the palette by the place in the state; with the colours of the model the colour of the body
   // properties first (D73), and for a body without one the palette without the colours a body of
   // the state has of its own by name, so that a palette body does not look like a coloured one
@@ -312,23 +314,49 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
   }));
   const free = PALETTE.filter((entry) => !owned.has(entry.name));
   const palette = free.length ? free : PALETTE;
+  // the colour of each body once, by its place in the state (X29: a search of the list at every
+  // comparison of the legend made it grow with the cube of the count of bodies)
+  const place = new Map(all.map((id, i) => [id, i]));
+  const colors = new Map<Id, { color: number; name: string }>();
   const colorOf = (id: Id): { color: number; name: string } => {
-    const stated = own(id);
-    if (stated === undefined) return palette[Math.max(0, all.indexOf(id)) % palette.length];
-    const color = Number.parseInt(stated.slice(1), 16);
-    return { color, name: colorName(color) };
+    let entry = colors.get(id);
+    if (!entry) {
+      const stated = own(id);
+      const color = stated === undefined ? undefined : Number.parseInt(stated.slice(1), 16);
+      entry = color === undefined ? palette[(place.get(id) ?? 0) % palette.length] : { color, name: colorName(color) };
+      colors.set(id, entry);
+    }
+    return entry;
   };
   const clip = request.cut ? { origin: request.cut.frame.origin, normal: request.cut.frame.normal } : undefined;
-  // the lowest corner of the box of a body above the plane of the cut, along its normal (the
-  // corners of the box as modelled, moved to the pose)
+  const kept = clip ? keptSide(clip) : undefined;
+  // Whether the cut leaves nothing of a body (C12). The box answers where it is certain: every
+  // corner on the side cut away (heights along the normal, the corners of the box as modelled
+  // moved to the pose), or none. Where the plane passes through the box, the vertices of the
+  // mesh in the pose decide, by the side the rasteriser reads (`keptSide`): a body with no vertex
+  // strictly on the kept side is gone. So a body that only touches the plane from the side cut
+  // away is gone, as by its box: the section, taken just below the plane, has no region of it.
   const gone = (id: Id): boolean => {
-    if (!clip) return false;
-    const corners = placedCorners(request.state.evaluation.bodies[id].bounds, pose(id).transform);
-    const lowest = Math.min(...corners.map((corner) => [0, 1, 2].reduce((sum, axis) => sum + clip.normal[axis] * (corner[axis] - clip.origin[axis]), 0)));
-    return lowest >= 0;
+    if (!clip || !kept) return false;
+    const body = request.state.evaluation.bodies[id];
+    const { transform } = pose(id);
+    const heights = placedCorners(body.bounds, transform).map((corner) => [0, 1, 2].reduce((sum, axis) => sum + clip.normal[axis] * (corner[axis] - clip.origin[axis]), 0));
+    if (Math.min(...heights) >= 0) return true;
+    if (Math.max(...heights) < 0) return false;
+    const { positions } = body.solid;
+    // a mesh without vertices says nothing of where the body is: its box decides, as before C12
+    if (positions.length === 0) return false;
+    const [a, b, c] = kept.normal;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = transform ? placePoint(transform, positions[i], positions[i + 1], positions[i + 2]) : [positions[i], positions[i + 1], positions[i + 2]];
+      if (a * x + b * y + c * z + kept.constant > 0) return false;
+    }
+    return true;
   };
   const cutAway = asked.filter(gone);
-  const drawn = asked.filter((id) => !cutAway.includes(id));
+  const removed = new Set(cutAway);
+  const drawn = asked.filter((id) => !removed.has(id));
+  const shown = new Set(drawn);
   const edges: number[] = [];
   for (const id of drawn) {
     for (const edge of request.state.evaluation.bodies[id].edges) {
@@ -344,7 +372,7 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
   for (const thread of request.state.evaluation.threads ?? []) {
     if (thread.modelled) continue;
     for (const piece of threadPieces(thread)) {
-      if (!drawn.includes(piece.body)) continue;
+      if (!shown.has(piece.body)) continue;
       const segments = placedSegments(piece.segments, pose(piece.body).transform);
       const own = helixOf.get(piece.body) ?? [];
       for (let i = 0; i < segments.length; i++) {
@@ -386,18 +414,29 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
   const listed = drawn.filter(inFrame);
   // bodies drawn in one colour cannot be told apart in the picture: the legend says so (D73,
   // review). One colour by name, as the palette leaves out colours by name: #ff0000 and #fe0101
-  // are both red to whoever reads the legend
-  const sharing = (id: Id): Id[] => listed.filter((other) => other !== id && colorOf(other).name === colorOf(id).name);
+  // are both red to whoever reads the legend. The bodies listed are grouped by that name once, in
+  // their order (X29: walking them all for each body did not scale)
+  const byName = new Map<string, Id[]>();
+  for (const id of listed) {
+    const { name } = colorOf(id);
+    const group = byName.get(name);
+    if (group) group.push(id);
+    else byName.set(name, [id]);
+  }
   return {
     model,
-    bodies: listed.map((id) => ({
-      body: id,
-      color: hex(colorOf(id).color),
-      colorName: colorOf(id).name,
-      ...(cut.has(id) ? { cutColor: hex(shaded(colorOf(id).color)) } : {}),
-      ...(request.colors === 'model' ? { colorFrom: own(id) === undefined ? ('palette' as const) : ('model' as const) } : {}),
-      ...(sharing(id).length ? { sharedWith: sharing(id) } : {}),
-    })),
+    bodies: listed.map((id) => {
+      const { color, name } = colorOf(id);
+      const sharing = (byName.get(name) ?? []).filter((other) => other !== id);
+      return {
+        body: id,
+        color: hex(color),
+        colorName: name,
+        ...(cut.has(id) ? { cutColor: hex(shaded(color)) } : {}),
+        ...(request.colors === 'model' ? { colorFrom: own(id) === undefined ? ('palette' as const) : ('model' as const) } : {}),
+        ...(sharing.length ? { sharedWith: sharing } : {}),
+      };
+    }),
     cutAway: cutAway.filter(inFrame),
   };
 }

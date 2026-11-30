@@ -2653,7 +2653,9 @@ export type ArgPath = readonly (string | number)[];
 // A result is read-only: it is frozen, deeply, before it is returned, and a write to it throws;
 // copy what you sort or edit. It may share objects with the state it answers for (the threads of
 // a body, the names of faces, the surface of a face), and those are frozen with it, so the state
-// cannot be changed through an answer either.
+// cannot be changed through an answer either. A state itself (`getState`, `preview`, the result of
+// a command) is not frozen, apart from what answers shared: do not change it, the engine keeps it
+// and reuses it.
 // What was a successful answer stays one: a sketch that did not evaluate has the diagnosis
 // `status: 'unavailable'`, a list of fewer than two bodies has no collisions.
 export type QueryOutcome<Result> =
@@ -2706,7 +2708,8 @@ export type BodyEdge = { name: EdgeName; length: number; segments: number } & (
 
 // What an export format returns: files. `file`: one file, and the caller's path names it (`path`
 // of the file is then only a suggested name). `directory`: the caller's path names a folder and
-// `path` of each file is relative to it.
+// `path` of each file is relative to it. Frozen like the result of a query (`QueryOutcome`), apart
+// from the bytes of a file.
 export interface Exported {
   layout: 'file' | 'directory';
   files: ExportFile[];

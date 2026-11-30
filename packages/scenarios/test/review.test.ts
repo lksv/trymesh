@@ -2025,16 +2025,17 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
 
   // X50, second round: an answer also shared objects of the evaluation itself (the threads of
   // a body, the surface of a face in `measure`, the plane of a section, the names of faces in
-  // `print`, the roots of `mechanism`); a caller that wrote to them changed the evaluation and
-  // every later answer. Every answer is now frozen where a query runs for a caller.
-  it('writing to every field of every answer changes neither the evaluation nor the next answer', () => {
+  // `print`, the roots of `mechanism`, the frame of a drawing in the `about` of dxf and svg); a caller
+  // that wrote to them changed the evaluation and every later answer. Every answer is now frozen
+  // where a query or an export runs for a caller.
+  it('writing to every field of every answer of a query or an export changes neither the evaluation nor the next answer', () => {
     const engine = newEngine();
     run(
       engine,
       boxOf('plate', -10, -10, 10, 10, 0, 5),
       rod('pin', 0, 0, 3, -5, 15),
       thread('t', m6('pin', [rodSide('pin')])),
-      batch({ type: 'setBodyMaterial', body: 'plate', material: 'PLA' }, { type: 'setBodyMaterial', body: 'pin', material: 'PLA' }, { type: 'setLink', id: 'base', bodies: ['plate'] }, { type: 'setLink', id: 'top', bodies: ['pin'] }, { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'top', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0 } }),
+      batch({ type: 'setBodyMaterial', body: 'plate', material: 'PLA' }, { type: 'setBodyMaterial', body: 'pin', material: 'PLA' }, { type: 'setLink', id: 'base', bodies: ['plate'] }, { type: 'setLink', id: 'top', bodies: ['pin'] }, { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'top', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0, effort: 1, velocity: 1 } }),
     );
     const pinSketch = engine.getState().document.features.find((feature) => feature.id === 'pinS') as SketchFeature;
     const asks: Record<string, object> = {
@@ -2083,6 +2084,17 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
       return written;
     };
     const evaluation = text(engine.getState().evaluation);
+    // the exports first: a drawing hands out the plane of a sketch, which a section asked before
+    // would have frozen already
+    const exports: [string, object][] = [['dxf', { plane: { kind: 'base', plane: 'XY' }, offset: 2 }], ['svg', { plane: { kind: 'base', plane: 'XY' }, offset: 2 }], ['stl', {}], ['3mf', {}], ['partsCsv', {}], ['urdf', {}], ['mjcf', {}]];
+    for (const [format, options] of exports) {
+      const first = engine.export(format as never, options as never);
+      expect(first.ok, format).toBe(true);
+      const answer = text(first.ok && first.result);
+      expect(vandal(first.ok && first.result), format).toBe(0);
+      expect(text((engine.export(format as never, options as never) as { result?: unknown }).result), format).toBe(answer);
+      expect(text(engine.getState().evaluation), format).toBe(evaluation);
+    }
     for (const [name, args] of Object.entries(asks)) {
       const first = engine.query(name as never, args as never) as { ok: boolean; result?: unknown };
       expect(first.ok, name).toBe(true);

@@ -4,7 +4,7 @@ import { checkArgs } from '../query/check';
 import { type ContextDeps, type Internals, queryContext } from '../query/context';
 import { QueryFailure } from '../query/spec';
 import type { ArgPath, Evaluation, ExportFile, Exported, QueryOutcome } from '../types';
-import { has } from '../util';
+import { deepFreeze, has } from '../util';
 import type { AnyExportFormat, ExportCatalog } from './spec';
 import { dxf } from './dxf';
 import { mjcf } from './mjcf';
@@ -53,5 +53,8 @@ export function runExport(format: string, options: unknown, evaluation: Evaluati
   const problem = exportPathProblem(exported.files);
   if (problem) throw new Error(`export ${format}: ${problem}`);
   if (exported.layout === 'file' && exported.files.length !== 1) throw new Error(`export ${format}: the layout \`file\` is one file, not ${exported.files.length}`);
-  return { ok: true, result: exported };
+  // Frozen for the caller like the answer of a query (X50): the `about` of a file may share
+  // objects with the evaluation (the plane of a sketch in the frame of a drawing). The bytes are a
+  // typed array, which is left as it is.
+  return { ok: true, result: deepFreeze(exported) };
 }

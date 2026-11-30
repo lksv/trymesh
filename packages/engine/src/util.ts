@@ -38,6 +38,28 @@ export const cross3 = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[
 export const len3 = (a: Vec3): number => Math.hypot(a[0], a[1], a[2]);
 export const unit3 = (a: Vec3): Vec3 => mul3(a, 1 / len3(a));
 
+// The eigenvalues of a symmetric 3 × 3 matrix, ascending: cyclic Jacobi rotations, a fixed number
+// of sweeps (it converges quadratically; ten sweeps leave the elements off the diagonal at the
+// noise of the arithmetic). Accurate in absolute terms, to about 1e−16 of the largest eigenvalue in
+// size; a small eigenvalue of a matrix with a large one is known only to that.
+export function symmetricEigenvalues(matrix: readonly (readonly number[])[]): [number, number, number] {
+  const a = [0, 1, 2].map((i) => [matrix[i][0], matrix[i][1], matrix[i][2]]);
+  for (let sweep = 0; sweep < 10; sweep++) {
+    for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+      if (a[p][q] === 0) continue;
+      const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+      // the smaller root of t² + 2θt − 1 = 0; a huge θ gives t = 0 (no rotation), not an overflow
+      const t = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+      const c = 1 / Math.sqrt(t * t + 1);
+      const s = t * c;
+      for (let k = 0; k < 3; k++) [a[k][p], a[k][q]] = [c * a[k][p] - s * a[k][q], s * a[k][p] + c * a[k][q]];
+      for (let k = 0; k < 3; k++) [a[p][k], a[q][k]] = [c * a[p][k] - s * a[q][k], s * a[p][k] + c * a[q][k]];
+    }
+  }
+  const values = [a[0][0], a[1][1], a[2][2]].sort((x, y) => x - y);
+  return [values[0], values[1], values[2]];
+}
+
 export const sub2 = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]];
 export const dot2 = (a: Vec2, b: Vec2): number => a[0] * b[0] + a[1] * b[1];
 export const cross2 = (a: Vec2, b: Vec2): number => a[0] * b[1] - a[1] * b[0];

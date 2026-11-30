@@ -22,13 +22,13 @@
 //   the centre held to `origin/x`, a `horizontalDistance` apart.
 import { MAX_NUMBER } from './catalog';
 import { applyCommand } from './document';
-import { type Move, chainOfCurves, midpoint, movedChain, shown, tangent } from './recompute/outline';
+import { type Move, chainOfCurves, movedChain, placesOn, shown, tangent } from './recompute/outline';
 import type { ProfileProblem } from './recompute/state';
 import { sketchWorld, toolBase } from './references/world';
 import { type OutlineCurve, type SketchCurve, curveEnds, curvesTouch, profileOf, profileProblem, sameRegion, touchingCurves } from './sketch';
 import { profileSourceOf, regionHas } from './sketch-cut';
 import type { NewId, SketchToolCall, SketchToolResult } from './sketch-tools';
-import type { Command, Constraint, Curve, Expr, FeaturePatch, Id, RegionRef, SketchFeature, Vec2 } from './types';
+import type { Command, Constraint, Curve, Expr, Feature, FeaturePatch, Id, RegionRef, SketchFeature, Vec2 } from './types';
 import { ANGLE_TOLERANCE, cross2, dot2, isOriginAxis, sub2 } from './util';
 
 export interface OffsetInput {
@@ -346,18 +346,34 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
       }
     }
     // the region the copy lies in, by the profile before the batch, which is valid when a feature
-    // reads regions (step 1)
+    // reads regions (step 1). The copy crosses and touches nothing (the check above), so all of it
+    // lies in one region or in none, and any place on it tells which. One place is not enough: a
+    // region with a spline in a loop does not decide a place within the margin of that loop, and
+    // a circle copied to 0.015 mm of the spline side of its plate had its one place there: the
+    // plate got no region of the copy and lost the ring between the circles with no message (the
+    // review of 2026-11-30). So the places of every curve of the copy are asked, the holder is the
+    // region that holds one of them, and where none is held while a region a feature reads is
+    // ruled out by none either, the tool is refused: the feature could not be kept as it is.
     if (readers.length > 0) {
       const before = profileOf([...world.curves.values()], world.joins, world.geometry, chord);
-      const p = midpoint(copy[0]);
-      const holder = before.regions.find((region) => regionHas(p, region, 2 * chord) === true);
+      const margin = 2 * chord;
+      const places = copy.flatMap(placesOn);
+      const answers = before.regions.map((region) => places.map((p) => regionHas(p, region, margin)));
+      const reading = (region: RegionRef): Feature[] => readers.filter((feature) => (profileSourceOf(feature) as { regions: RegionRef[] }).regions.some((read) => sameRegion(read, region)));
+      const holder = before.regions.find((_, i) => answers[i].includes(true));
       if (holder) {
         const added: RegionRef = { outerLoop: [...curves].sort() };
-        for (const feature of readers) {
-          const read = profileSourceOf(feature);
-          if (read?.type !== 'regions' || !read.regions.some((region) => sameRegion(region, holder.ref))) continue;
+        for (const feature of reading(holder.ref)) {
+          const read = profileSourceOf(feature) as { regions: RegionRef[] };
           commands.push({ type: 'updateFeature', id: feature.id, patch: { profile: { regions: [...read.regions, added] } } as FeaturePatch });
           patched.push(feature.id);
+        }
+      } else {
+        const open = before.regions.filter((region, i) => !answers[i].includes(false) && reading(region.ref).length > 0);
+        if (open.length > 0) {
+          const over = [...new Set(open.flatMap((region) => reading(region.ref).map((feature) => feature.id)))];
+          const where = open.map((region) => `{ outerLoop: [${quoted(region.ref.outerLoop)}] }`).join(', ');
+          return failed(`${move.subject} puts all of the copy within ${shown(margin)} mm of a spline of the region ${where}: whether the copy lies in that region cannot be told, so the features over it (${quoted(over)}) could not be kept as they are. Give another distance.`);
         }
       }
     }

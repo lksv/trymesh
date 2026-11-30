@@ -57,10 +57,17 @@ function reversed(curve: OutlineCurve): OutlineCurve {
 }
 // A loop with its vertices numbered by position: one per corner.
 const numbered = (loop: OutlineCurve[]): OutlineCurve[] => loop.map((curve, i) => (curve.type === 'circle' ? curve : { ...curve, ends: [String(i), String((i + 1) % loop.length)] as [string, string] }));
-// The middle of a curve of an outline (a circle: its point at the angle 0). Exported for the region
-// a copy of the sketch tool `offset` lies in (D81).
-export const midpoint = (curve: OutlineCurve): Vec2 =>
+// The middle of a curve of an outline (a circle: its point at the angle 0).
+const midpoint = (curve: OutlineCurve): Vec2 =>
   curve.type === 'circle' ? onCircle(curve.center, curve.radius, 0) : curve.type === 'line' ? [(curve.from[0] + curve.to[0]) / 2, (curve.from[1] + curve.to[1]) / 2] : onCircle(curve.center, curve.radius, curve.start + curve.sweep / 2);
+// Places on a curve of an outline, its middle first (a circle: its point at the angle 0), spread
+// over its length away from its ends. Exported for the region a copy of the sketch tool `offset`
+// lies in (D81): one place alone can lie where a region cannot tell.
+const PLACES = [1 / 2, 1 / 4, 3 / 4, 1 / 8, 3 / 8, 5 / 8, 7 / 8];
+export const placesOn = (curve: OutlineCurve): Vec2[] =>
+  curve.type === 'circle'
+    ? Array.from({ length: 16 }, (_, k) => onCircle(curve.center, curve.radius, (TAU * k) / 16))
+    : PLACES.map((t): Vec2 => (curve.type === 'line' ? [curve.from[0] + t * (curve.to[0] - curve.from[0]), curve.from[1] + t * (curve.to[1] - curve.from[1])] : onCircle(curve.center, curve.radius, curve.start + t * curve.sweep)));
 
 // The signed area of a loop: the polygon of its corners plus the circular segments of its arcs.
 function areaOf(loop: OutlineCurve[]): number {

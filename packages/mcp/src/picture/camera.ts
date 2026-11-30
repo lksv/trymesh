@@ -77,19 +77,28 @@ export function cameraOf(camera: ViewCamera, bodies: readonly { solid: Solid; tr
   return { right, up, back, center: [0, 1, 2].map((k) => right[k] * u + up[k] * v + back[k] * w) as Vec3, scale: span / width };
 }
 
-// Whether the frame of a picture reaches a box, for what the answer of a detail lists (D85): the
-// rectangle of the corners across the view against the rectangle of the picture grown by one
-// pixel on every side (a line colours a sample beyond where it runs). The corners are the eight
-// of the box where the pose puts it: in a view that is not along an axis the extreme two are not
-// the least and the greatest. Without a detail every box is reached: the view is fitted. It can
-// say yes of a body that shows nothing there; it does not say no of one that shows.
+// Whether the frame of a picture reaches a body, for what the answer of a detail lists (D85): the
+// rectangle of its points across the view against the rectangle of the picture grown by one
+// pixel on every side (a line colours a sample beyond where it runs). The points are the eight
+// corners of its box where the pose puts it (in a view that is not along an axis the extreme two
+// are not the least and the greatest), and those of what is drawn outside the box (the helix of
+// a cosmetic thread, `pictureModel`). Without a detail every body is reached: the view is fitted.
+// It can say yes of a body that shows nothing there; it does not say no of one whose faces or
+// lines show.
 export function reachedBy(camera: ViewCamera, width: number, height: number, corners: readonly Vec3[]): boolean {
   if (!camera.detail) return true;
   // across the view the bodies do not matter: they only place the camera along it
   const { right, up, center, scale } = cameraOf(camera, [], width, height);
   const across = (axis: Vec3, half: number): boolean => {
-    const along = corners.map((corner) => dot(corner, axis) - dot(center, axis));
-    return Math.min(...along) <= half && Math.max(...along) >= -half;
+    // a loop, not a spread: the helices of many threads are many points
+    let [low, high] = [Infinity, -Infinity];
+    const middle = dot(center, axis);
+    for (const corner of corners) {
+      const along = dot(corner, axis) - middle;
+      low = Math.min(low, along);
+      high = Math.max(high, along);
+    }
+    return low <= half && high >= -half;
   };
   return across(right, (width / 2 + 1) * scale) && across(up, (height / 2 + 1) * scale);
 }

@@ -419,11 +419,12 @@ describe('a detail (D85)', () => {
     expect(count(drawn, edge)).toBeGreaterThan(1000);
     expect(same(drawn, whole(fan, close, 640, 480))).toBe(true);
     // the twelve edges of a box of 2 m at the smallest span: the whole walk is about 300 million
-    // steps a picture; the steps that can land in it a few thousand (1 ms measured)
+    // steps a picture; the steps that can land in it a few thousand (1 ms of lines measured; the
+    // call 23 to 48 ms alone, against 1.2 s with the whole walk: the bound leaves room for load)
     const large = boxEdges([-1000, -1000, -1000], [1000, 1000, 1000]);
     const started = performance.now();
     const corner = rasterPicture(model([], { lines: [large] }), detail(ISO, [1000, -1000, 1000], 0.1), 800, 600).rgb;
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(600);
     expect(count(corner, edge)).toBeGreaterThan(1000);
   });
 
@@ -524,10 +525,10 @@ describe('a detail (D85)', () => {
       const two = rasterPicture(model([{ solid: joined, color: PALETTE[2].color }], { clip }), view as { from: Vec3; up: Vec3 }, 200, 150).rgb;
       expect(same(one, two)).toBe(true);
     }
-    // a box whose face lies in the plane: all three corners of its triangles are on it, not cut away, and drawn
-    const flush = box([-5, -5, -5], [0, 5, 5]);
+    // a lone quad in the plane: all three corners of its triangles are on it, so it is not cut
+    // away, and nothing else of the model could show in its place
+    const flush = mesh([{ corners: [[0, -5, -5], [0, 5, -5], [0, 5, 5], [0, -5, 5]], out: [1, 0, 0] }]);
     const { rgb } = rasterPicture(model([{ solid: flush, color: PALETTE[2].color }], { clip }), RIGHT, 200, 150);
-    // from the right the light is 0.4 along Y, 0.7 along Z and 1 along X: the face turned to +X
     expect(pixel(rgb, 200, 100, 75)).toEqual(times(PALETTE[2].color, SHADE_FLOOR + (1 - SHADE_FLOOR) / Math.hypot(1, 0.4, 0.7)));
   });
 });

@@ -332,6 +332,50 @@ describe('view_image with a detail (D85)', () => {
     expect(listed(await about(server, { ...close, after: undefined }))).toEqual([]);
   });
 
+  it('a pin with a cosmetic thread at a coarse chord tolerance, from the front and from the left: a frame that shows its helix lists it (review of D85)', async () => {
+    // The mesh of a pin of radius 3 falls short of the radius where its polygon has no vertex, by
+    // up to the chord tolerance, and the helix is drawn at 3.03: a frame just off the box of the
+    // mesh, grown by a hundredth of the radius, still shows the helix.
+    const helix = [(THREAD_COLOR >> 16) & 255, (THREAD_COLOR >> 8) & 255, THREAD_COLOR & 255];
+    let shown = 0;
+    for (const chord of [0.01, 0.05]) {
+      const pin = newEngine();
+      const loaded = pin.load(JSON.stringify({ ...JSON.parse(pin.save()), settings: { chordTolerance: chord } }));
+      if (!loaded.ok) throw new Error(loaded.error.message);
+      const done = pin.execute({
+        type: 'batch',
+        commands: [
+          sketch('s'),
+          { type: 'addCurve', sketch: 's', id: 'm', curve: { type: 'circle', center: 'origin' }, radius: 3 },
+          extrude('pin', 's', ['m'], 20),
+          { type: 'addFeature', feature: { id: 'm6', name: 'm6', suppressed: false, type: 'thread', body: 'pin', faces: [{ feature: 'pin', role: 'side', curve: 'm' }], modelled: false, diameter: 6, pitch: 1, hand: 'right', direction: 'backward' } },
+        ],
+      });
+      if (!done.ok) throw new Error(done.error.message);
+      const host: Host = { engine: pin, view: serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes) } }) };
+      const { min, max } = pin.getState().evaluation.bodies.pin.bounds;
+      const span = 2;
+      const pixel = span / 800;
+      // from the front +X is to the right, from the left +Y is to the left: a frame whose near edge
+      // lies two pixels beyond the box grown by 0.03, on each side
+      for (const [view, axis] of [['front', 0], ['left', 1]] as const) {
+        for (const sign of [1, -1]) {
+          const edge = sign > 0 ? max[axis] + 0.03 + 2 * pixel : min[axis] - 0.03 - 2 * pixel;
+          const middle = edge + (sign * span) / 2;
+          const at = axis === 0 ? [middle, 0, 10] : [0, middle, 10];
+          const seen = await pictureOf(host, { view, detail: { at, span }, width: 800, height: 600 });
+          const rgb = pixels(seen.base64);
+          let drawn = 0;
+          for (let i = 0; i < rgb.length; i += 3) if (rgb[i] === helix[0] && rgb[i + 1] === helix[1] && rgb[i + 2] === helix[2]) drawn++;
+          shown += drawn;
+          if (drawn > 0) expect(listed(seen.about as unknown as About), `${view}, chord ${chord}, side ${sign}: ${drawn} pixels of helix`).toEqual(['pin']);
+        }
+      }
+    }
+    // the frames do show the helix somewhere: the case is not empty
+    expect(shown).toBeGreaterThan(0);
+  });
+
   it('only some bodies, with the point on another: no body listed; a colour shared only among bodies listed', async () => {
     expect(listed(await about(server, { view: 'front', bodies: ['pin'], detail: { at: [0, 0, 5], span: 4 }, width: 400, height: 300 }))).toEqual([]);
     // the disc and the pin in one green, the block too: in a frame on the disc and the pin from

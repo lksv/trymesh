@@ -129,9 +129,11 @@ export declare function cameraOf(camera: ViewCameraAfter, bodies: readonly { sol
 // rectangle of the picture **grown by one pixel on every side** (a line reaches a sample beyond
 // where it runs: an edge a third of a pixel outside the frame colours a column of it). Without
 // a detail every box is reached (the view is fitted).
-// `pictureModel` asks it of the box of each body of the request, the box grown first by
-// a hundredth of the radius of the largest cosmetic thread on the body: the helix of a thread on
-// a pin is drawn that far outside its body (`threadLines`).
+// `pictureModel` asks it of the corners of the box of each body of the request and, for a body
+// with a cosmetic thread, the points of its helix as drawn (`threadLines`, in the pose, as the cut
+// leaves it). (The draft grew the box by a hundredth of the radius of the thread; the review of
+// the implementation showed that the mesh falls short of the nominal radius by up to the chord
+// tolerance, so the helix can lie beyond such a box: design.md, "What the picture holds".)
 // It can list a body that shows nothing; it does not miss one that shows.
 export declare function reachedBy(camera: ViewCameraAfter, width: number, height: number, corners: readonly Vec3[]): boolean;
 

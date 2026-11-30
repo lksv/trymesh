@@ -113,7 +113,12 @@ describe('scenario 20: pictures of a bowl and its lid, with no app (D85)', () =>
       const answer = outcome.result as { kind: 'image'; base64: string; about: unknown };
       return { about: answer.about as About, ...decode(answer.base64) };
     };
-    const cutColorOf = (seen: Seen, body: Id): number => parse(seen.about.bodies.find((entry) => entry.body === body)?.cutColor ?? '#ffffff');
+    // a body without a cut colour fails here: otherwise an assertion of distances would pass on nothing
+    const cutColorOf = (seen: Seen, body: Id): number => {
+      const color = seen.about.bodies.find((entry) => entry.body === body)?.cutColor;
+      if (color === undefined) throw new Error(`${body} is not cut`);
+      return parse(color);
+    };
 
     // ---- 1. the cut from the front: the area of each cut by its pixels against the query `section`
     // A pixel has the colour of a cut where all four of its samples are the fill. The outline of
@@ -186,7 +191,10 @@ describe('scenario 20: pictures of a bowl and its lid, with no app (D85)', () =>
       return answer.result.pairs.length;
     };
     expect(interference()).toBe(0);
-    expect(between(close).least, 'seated, the two cuts keep the clearance apart').toBeGreaterThanOrEqual(((2 / 3) * CLEARANCE) / close.about.scale);
+    const seated = between(close).least;
+    // finite: both cuts are in some row together
+    expect(Number.isFinite(seated)).toBe(true);
+    expect(seated, 'seated, the two cuts keep the clearance apart').toBeGreaterThanOrEqual(((2 / 3) * CLEARANCE) / close.about.scale);
     const colliding = await picture(wrongPhase);
     expect(interference(wrongPhase.after)).toBe(1);
     expect(between(colliding).rows, 'at the default phase the cut of one runs into the cut of the other').toBeGreaterThanOrEqual(50);

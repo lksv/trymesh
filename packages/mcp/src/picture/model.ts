@@ -202,9 +202,8 @@ export function colorName(color: number): string {
 //   frame, so the size of the model, by which the rasteriser's tolerances go, and the bodies the
 //   camera is placed by stay those of the fitted view. Only what the answer lists goes by the
 //   frame: `bodies` and `cutAway` name the bodies of the request whose box it reaches
-//   (`reachedBy`), and `sharedWith` only bodies listed. The box of a body with a cosmetic thread
-//   is grown by a hundredth of the radius of its largest thread: the helix of a thread on a pin is
-//   drawn that far outside its body.
+//   (`reachedBy`), and `sharedWith` only bodies listed. A body is reached by its box or by the
+//   helix of a cosmetic thread drawn on it, which lies outside the box of a pin's mesh.
 export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.state.evaluation.mechanism)): { model: PictureModel; bodies: RenderedImage['bodies']; cutAway: Id[] } {
   const all = Object.keys(request.state.evaluation.bodies);
   const asked = request.bodies ? all.filter((id) => request.bodies?.includes(id)) : all;
@@ -246,12 +245,18 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
   // the helix of every cosmetic thread on each body drawn (D76), in its pose and over the stretch
   // it has, so that a picture shows which holes are threaded
   const helices: number[] = [];
+  const helixOf = new Map<Id, number[]>(); // per body, for what the frame of a detail reaches
   for (const thread of request.state.evaluation.threads ?? []) {
     if (thread.modelled) continue;
     for (const piece of threadPieces(thread)) {
       if (!drawn.includes(piece.body)) continue;
       const segments = placedSegments(piece.segments, pose(piece.body).transform);
-      for (let i = 0; i < segments.length; i++) helices.push(segments[i]);
+      const own = helixOf.get(piece.body) ?? [];
+      for (let i = 0; i < segments.length; i++) {
+        helices.push(segments[i]);
+        own.push(segments[i]);
+      }
+      helixOf.set(piece.body, own);
     }
   }
   const regions = request.cut?.regions ?? [];
@@ -270,19 +275,18 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
     ...(clip ? { clip } : {}),
   };
   const cut = new Set(regions.map((region) => region.body));
-  // what the frame of a detail reaches; every body without one
+  // What the frame of a detail reaches; every body without one. A body is tested by the corners
+  // of its box and the points of the helices drawn on it, as the picture holds them (in the pose,
+  // what the cut leaves): a helix is drawn a hundredth of the radius off the nominal wall, and the
+  // mesh can fall short of that wall by the chord tolerance where its polygon has no vertex, so no
+  // growth of the box covers it.
   const camera = request.camera;
-  const helixReach = new Map<Id, number>();
-  for (const thread of request.state.evaluation.threads ?? []) {
-    if (thread.modelled) continue;
-    for (const body of thread.bodies) helixReach.set(body, Math.max(helixReach.get(body) ?? 0, 0.01 * thread.radius));
-  }
   const inFrame = (id: Id): boolean => {
     if (camera === 'current' || !camera.detail) return true;
-    const { min, max } = request.state.evaluation.bodies[id].bounds;
-    const grow = helixReach.get(id) ?? 0;
-    const box = { min: min.map((value) => value - grow) as Vec3, max: max.map((value) => value + grow) as Vec3 };
-    return reachedBy(camera, request.width, request.height, placedCorners(box, pose(id).transform));
+    const points = placedCorners(request.state.evaluation.bodies[id].bounds, pose(id).transform);
+    const helix = keptSegments(helixOf.get(id) ?? [], clip);
+    for (let i = 0; i + 2 < helix.length; i += 3) points.push([helix[i], helix[i + 1], helix[i + 2]]);
+    return reachedBy(camera, request.width, request.height, points);
   };
   const listed = drawn.filter(inFrame);
   // bodies drawn in one colour cannot be told apart in the picture: the legend says so (D73,

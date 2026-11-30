@@ -1,14 +1,14 @@
 // Regressions from reviews of the MCP package.
-import { mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch } from '@trymesh/engine';
 import { apiLookup, engineTypes } from '../src/api';
 import { startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
-import { writeExport } from '../src/export-writer';
-import { callTool, openEndAdvice } from '../src/tools';
+import { writeExport, writeWhole } from '../src/export-writer';
+import { DOCUMENT_REPLACED, callTool, openEndAdvice } from '../src/tools';
 import { connect, newEngine } from './kit';
 
 // The disk of the tests of the files of the server (the last block): a write or a read of a path
@@ -273,19 +273,28 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
   const parameter = (name: string, expr: string) => ({ command: { type: 'setParameter', name, expr } });
   const names = (json: string): string[] => (JSON.parse(json).parameters as { name: string; expr: string }[]).map((p) => `${p.name}=${p.expr}`);
   const inFile = async (file: string) => names(await readFile(file, 'utf8'));
-  // Holds the first write or read of `path` until the returned function is called.
-  const hold = (path: string, what: 'write' | 'read'): (() => void) => {
+  afterEach(() => {
+    disk.held = undefined;
+    disk.full = undefined;
+  });
+  // Holds the first write or read of `path` until `release` is called; `reached` settles when the
+  // tool has come to it. A file is written beside its target first, so a write of any file of
+  // the folder of `path` is held.
+  const hold = (path: string, what: 'write' | 'read'): { release: () => void; reached: Promise<void> } => {
     let release = (): void => undefined;
+    let arrived = (): void => undefined;
     const gate = new Promise<void>((done) => (release = done));
+    const reached = new Promise<void>((done) => (arrived = done));
     disk.held = (at, how) => {
-      if (at !== path && !(what === 'write' && at.startsWith(join(path, '..') + '/.trymesh-'))) return undefined;
-      if (how !== what) return undefined;
+      if (how !== what || (at !== path && !(what === 'write' && at.startsWith(`${join(path, '..')}/.trymesh-`)))) return undefined;
       disk.held = undefined;
+      arrived();
       return gate;
     };
-    return release;
+    return { release, reached };
   };
-  const tick = () => new Promise((done) => setTimeout(done, 20));
+  // the calls sent so far have reached the server and wait for their turn
+  const sent = () => new Promise((done) => setTimeout(done, 20));
 
   // codex 17: one record of the last emptying; after two new documents an undo brought the first
   // document back under the file of the second, and a save without a path wrote it there
@@ -350,13 +359,13 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     const s = await connect();
     await s.call('execute', parameter('a', '1'));
     // a save of A held on the disk, then the opening of B sent before it is done
-    let release = hold(A, 'write');
+    let held = hold(A, 'write');
     const saving = s.call('save_document', { path: A });
-    await tick();
+    await held.reached;
     const opening = s.call('open_document', { path: B });
-    await tick();
+    await sent();
     expect(names(s.engine.save())).toEqual(['a=1']); // the opening waits for the save
-    release();
+    held.release();
     expect(await saving).toMatchObject({ file: A });
     expect(await opening).toMatchObject({ file: B });
     expect((await s.call('session_status')).file).toBe(B);
@@ -364,12 +373,13 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     expect([await inFile(A), await inFile(B)]).toEqual([['a=1'], ['b=2']]);
     // two saves of one file: the later one lands last
     await s.call('execute', parameter('version', '1'));
-    release = hold(B, 'write');
+    held = hold(B, 'write');
     const first = s.call('save_document');
-    await tick();
+    await held.reached;
     const changing = s.call('execute', parameter('version', '2'));
     const second = s.call('save_document');
-    release();
+    await sent();
+    held.release();
     await Promise.all([first, changing, second]);
     expect(await inFile(B)).toEqual(['b=2', 'version=2']);
     await s.close();
@@ -386,12 +396,12 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     await writeFile(B, other.save());
     const s = await connect();
     await s.call('execute', { command: { type: 'addFeature', feature: sketch } });
-    const release = hold(svg, 'read');
+    const held = hold(svg, 'read');
     const importing = s.call('import_outline', { path: svg, sketch: 's' });
-    await tick();
+    await held.reached;
     const opening = s.call('open_document', { path: B });
-    await tick();
-    release();
+    await sent();
+    held.release();
     expect(await importing).toMatchObject({ entry: { id: 'board', sketch: 's' } });
     await opening;
     // the document opened afterwards is as its file has it
@@ -413,37 +423,50 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     const app = newEngine();
     let status: BridgeStatus = 'off';
     const connection = connectBridge(app, { url: `http://127.0.0.1:${bridge.port}`, retryMs: 20, onStatus: (next) => (status = next) });
-    await vi.waitFor(() => expect(status === 'connected' && bridge.connected()).toBe(true));
-    const sketch = emptySketch('s', 's', { kind: 'base', plane: 'XY' });
-    await s.call('execute', { command: { type: 'addFeature', feature: sketch } });
-    const replaced = 'the document in the app was replaced while the file was read (New or Open in the app): nothing was changed. Call the tool again if it is meant for the document open now';
-    for (const [tool, path, args] of [
-      ['import_outline', svg, { sketch: 's' }],
-      ['import_mesh', stl, {}],
-      ['insert_document', join(at, 'B.json'), {}],
-    ] as const) {
-      if (tool === 'insert_document') await writeFile(path, newEngine().save());
-      const release = hold(path, 'read');
-      const importing = s.call(tool, { path, ...args });
-      await tick();
-      // the user opens another document with a sketch of the same ID
-      expect(app.load(JSON.stringify({ ...app.getState().document })).ok).toBe(true);
+    try {
+      await vi.waitFor(() => expect(status === 'connected' && bridge.connected()).toBe(true));
+      const sketch = emptySketch('s', 's', { kind: 'base', plane: 'XY' });
+      await s.call('execute', { command: { type: 'addFeature', feature: sketch } });
+      for (const [tool, path, args] of [
+        ['import_outline', svg, { sketch: 's' }],
+        ['import_mesh', stl, {}],
+        ['insert_document', join(at, 'B.json'), {}],
+      ] as const) {
+        if (tool === 'insert_document') await writeFile(path, newEngine().save());
+        const held = hold(path, 'read');
+        const importing = s.call(tool, { path, ...args });
+        await held.reached; // the tool has asked the app for the number of its document
+        // the user opens another document with a sketch of the same ID
+        expect(app.load(JSON.stringify({ ...app.getState().document })).ok).toBe(true);
+        connection.documentReplaced();
+        held.release();
+        expect(await importing, tool).toEqual({ error: DOCUMENT_REPLACED });
+        const document = app.getState().document;
+        expect([Object.keys((document.features[0] as SketchFeature).external), Object.keys(document.meshes), Object.keys(document.documents)], tool).toEqual([[], [], []]);
+      }
+      // with the document left alone the same calls are placed
+      expect(await s.call('import_outline', { path: svg, sketch: 's' })).toMatchObject({ entry: { id: 'board', sketch: 's' } });
+      expect(await s.call('import_mesh', { path: stl })).toMatchObject({ mesh: 'part' });
+      // a look at a file changes nothing and is answered whatever the app does meanwhile
+      const held = hold(svg, 'read');
+      const looking = s.call('import_outline', { path: svg });
+      await held.reached;
       connection.documentReplaced();
-      release();
-      expect(await importing, tool).toEqual({ error: replaced });
-      const document = app.getState().document;
-      expect([Object.keys((document.features[0] as SketchFeature).external), Object.keys(document.meshes), Object.keys(document.documents)], tool).toEqual([[], [], []]);
+      held.release();
+      expect(await looking).toMatchObject({ report: { curves: 4 } });
+      // the app gone while the file is read: said as that
+      const gone = hold(svg, 'read');
+      const late = s.call('import_outline', { path: svg, sketch: 's', id: 'again' });
+      await gone.reached;
+      connection.stop();
+      await vi.waitFor(() => expect(bridge.connected()).toBe(false));
+      gone.release();
+      expect(await late).toEqual({ error: 'the app disconnected during the tool' });
+    } finally {
+      connection.stop();
+      await s.close();
+      await bridge.close();
     }
-    // a look at a file changes nothing and is answered whatever the app does meanwhile
-    const release = hold(svg, 'read');
-    const looking = s.call('import_outline', { path: svg });
-    await tick();
-    connection.documentReplaced();
-    release();
-    expect(await looking).toMatchObject({ report: { curves: 4 } });
-    connection.stop();
-    await s.close();
-    await bridge.close();
   });
 
   // codex 15: the file was written in place, so a write that failed on the way left its start
@@ -471,5 +494,36 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     expect((await readdir(at)).sort()).toEqual(['A.json', 'link.json']);
     expect(await inFile(link)).toEqual(['a=1', 'b=2']);
     await s.close();
+  });
+
+  // the review of the fix: what a write in place did and the first writer beside the target did not
+  it('the writer keeps the permission bits, makes the file a link leads to, and writes in place where no file can be made beside', async () => {
+    const at = await folder('writer');
+    // the bits of the file replaced, whatever the mask of the process
+    const open = join(at, 'open.json');
+    await writeFile(open, 'old');
+    await chmod(open, 0o666);
+    await writeWhole(open, 'new');
+    expect([(await stat(open)).mode & 0o777, await readFile(open, 'utf8')]).toEqual([0o666, 'new']);
+    // a link to a file that is not there yet: the file is made, the link stays
+    const [link, missing] = [join(at, 'link.json'), join(at, 'missing.json')];
+    await symlink('missing.json', link);
+    await writeWhole(link, 'through');
+    expect([(await lstat(link)).isSymbolicLink(), await readFile(missing, 'utf8')]).toEqual([true, 'through']);
+    // a folder that takes no new file: its file is written in place
+    const closed = join(at, 'closed');
+    await mkdir(closed);
+    const inside = join(closed, 'file.json');
+    await writeFile(inside, 'old');
+    await chmod(closed, 0o555);
+    try {
+      await writeWhole(inside, 'in place');
+      expect(await readFile(inside, 'utf8')).toBe('in place');
+    } finally {
+      await chmod(closed, 0o755);
+    }
+    // a folder is no file to write
+    await expect(writeWhole(closed, 'x')).rejects.toThrow(`${closed} is a directory, not a file`);
+    expect((await readdir(at)).sort()).toEqual(['closed', 'link.json', 'missing.json', 'open.json']);
   });
 });

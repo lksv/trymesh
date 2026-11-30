@@ -152,26 +152,24 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
     else ownSlot().path = path;
   };
   // The number of the document open in the app now, undefined for the own engine. A tool that
-  // reads a file and then changes the document asks before and after the read: the user may press
-  // New or Open in the app meanwhile, and an outline read for a sketch of one document was placed
-  // in the sketch of that ID of the next (the reviews of 2026-11-30). The own engine changes only
-  // by the tools, which run in turn.
+  // reads a file and then changes the document asks before the read and sends the number with
+  // the call that changes it (`call` with `document`): the user may press New or Open in the app
+  // meanwhile, and an outline read for a sketch of one document was placed in the sketch of that
+  // ID of the next (the reviews of 2026-11-30). The app refuses the call when its document is
+  // another one by then. The own engine changes only by the tools, which run in turn.
   const appDocument = async (session: number | undefined): Promise<number | undefined> => {
     if (session === undefined) return undefined;
     await call(session, '_ping');
     return bridge?.document();
   };
-  const sameDocument = (session: number | undefined, before: number | undefined) => {
-    if (session !== undefined && bridge?.document() !== before) throw new Failure('the document in the app was replaced while the file was read (New or Open in the app): nothing was changed. Call the tool again if it is meant for the document open now');
-  };
 
   // A tool runs over the app's engine when it is connected, otherwise over the own one. `session` is
   // the connection found at the start of the tool: a tool made of several steps thus works wholly over
   // one engine, even if the app connected or disconnected in the meantime.
-  const call = (session: number | undefined, name: string, args: Record<string, unknown> = {}): Promise<ToolOutcome> => {
+  const call = (session: number | undefined, name: string, args: Record<string, unknown> = {}, document?: number): Promise<ToolOutcome> => {
     if (session === undefined) return Promise.resolve(callTool(engine, name, args));
     if (!bridge || bridge.session() !== session) return Promise.resolve({ ok: false, error: 'the app disconnected during the tool' });
-    return bridge.call(name, args);
+    return bridge.call(name, args, document);
   };
   const must = async (session: number | undefined, name: string, args?: Record<string, unknown>): Promise<Json> => {
     const outcome = await call(session, name, args);
@@ -192,7 +190,8 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
   // the document opened meanwhile, the earlier of two saves of one file landed last, an outline
   // read for one document was placed in the next (the reviews of 2026-11-30), and two exports
   // checking and writing one directory could not keep "nothing is written unless every file can
-  // be". In turn, a tool starts on what the tool before it left.
+  // be". In turn, a tool starts on what the tool before it left. A tool that waits holds the ones
+  // behind it (an app that does not answer: 30 s a call).
   let turn: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     const run = turn.then(work, work);
@@ -325,13 +324,9 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
           if (error instanceof Failure) throw error;
           throw new Failure(`the file cannot be read: ${error instanceof Error ? error.message : String(error)}`);
         }
-        if (placing && session !== undefined) {
-          await appDocument(session);
-          sameDocument(session, before);
-        }
         const { path: _, ...rest } = args;
         // the bytes go where the engine is, over the bridge as base64 (D72)
-        const outcome = await call(session, OUTLINE_BRIDGE_TOOL, { ...rest, file: { name: basename(target), base64: Buffer.from(bytes).toString('base64') } });
+        const outcome = await call(session, OUTLINE_BRIDGE_TOOL, { ...rest, file: { name: basename(target), base64: Buffer.from(bytes).toString('base64') } }, before);
         // an app older than this server has no `_outline`: said as for `_export`
         if (!outcome.ok) throw new Failure(session !== undefined && unknownTool(outcome.error, OUTLINE_BRIDGE_TOOL) ? 'the connected app is older than this server and cannot import an outline; reload the app' : outcome.error);
         return { ...(outcome.result as { [key: string]: Json }), file: target };
@@ -373,9 +368,8 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         if (!outcome.ok) throw new Failure(`${outcome.error.code}: ${outcome.error.message}`);
         // the ID: given, or from the name of the file, among the stored meshes of the engine the other tools use
         const document = (await must(session, 'get_document')) as unknown as Document;
-        sameDocument(session, before);
         const id = args.id === undefined || args.id === null ? idFromFile(target, (taken) => Object.prototype.hasOwnProperty.call(document.meshes, taken)) : args.id;
-        const added = await call(session, 'execute', { command: { type: 'addMesh', id, mesh: outcome.mesh } });
+        const added = await call(session, 'execute', { command: { type: 'addMesh', id, mesh: outcome.mesh } }, before);
         if (!added.ok) throw new Failure(added.error);
         // the feature takes the ID of the mesh when the document does not use it (a feature, an entity
         // of a sketch, an ID a section names), else the next free one
@@ -439,12 +433,11 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         if (name !== undefined && typeof name !== 'string') throw new Failure('argument "name": a text is expected');
         // the ID among the stored documents of the engine the other tools use
         const document = (await must(session, 'get_document')) as unknown as Document;
-        sameDocument(session, before);
         const stored = document.documents ?? {};
         const has = (key: string): boolean => Object.prototype.hasOwnProperty.call(stored, key);
         if (replace && (typeof args.id !== 'string' || !has(args.id))) throw new Failure(`argument "id": with \`replace\` the ID of a stored document to replace is required${Object.keys(stored).length ? ` (the stored documents: ${Object.keys(stored).join(', ')})` : ' (the document has none)'}`);
         const id = args.id === undefined || args.id === null ? idFromFile(target, has, 'document') : args.id;
-        const added = await call(session, 'execute', { command: replace ? { type: 'replaceDocument', id, document: parsed, ...(args.name === undefined || args.name === null ? {} : { name }) } : { type: 'addDocument', id, document: parsed, ...(name === undefined ? {} : { name }) } });
+        const added = await call(session, 'execute', { command: replace ? { type: 'replaceDocument', id, document: parsed, ...(args.name === undefined || args.name === null ? {} : { name }) } : { type: 'addDocument', id, document: parsed, ...(name === undefined ? {} : { name }) } }, before);
         if (!added.ok) throw new Failure(added.error);
         // the feature takes the ID of the stored document when the document does not use it (a
         // feature, an entity of a sketch, an ID a section names), else the next free one
@@ -579,10 +572,12 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
     tools: [...tools().filter((tool) => !tool.hidden), ...fileTools, ...operationTools()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema: inputSchema as { type: 'object' } })),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name } = request.params;
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     return inTurn(async () => {
+      // a call the client gave up while it waited for its turn is not run: the AI was told it failed
+      if (extra.signal.aborted) return reply(`the call of ${name} was cancelled before its turn came: nothing was done`, true);
       // the first answer after the tools switched engines says so (D73, review)
       const note = switched(bridge?.session());
       ownSlot();

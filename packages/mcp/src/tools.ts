@@ -1264,6 +1264,9 @@ const COMMAND: JsonSchema = {
 // Tools that change the document (including the internal loading).
 // (`_export` and `query` preview a command of their caller; they write nothing.)
 export const MUTATING: readonly string[] = ['execute', 'sketch_tool', 'undo', 'redo', 'new_document', '_load', '_outline'];
+// The refusal of a call that names the document it is meant for (its number in the app) when the
+// app has another one open by then: a tool of the server that read a file first.
+export const DOCUMENT_REPLACED = 'the document in the app was replaced while the file was read (New or Open in the app): nothing was changed. Call the tool again if it is meant for the document open now';
 
 // The list of tools. It is built on every query, because the descriptions come from the engine's catalog.
 export function tools(): Tool[] {

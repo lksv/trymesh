@@ -2,7 +2,7 @@
 // browser and in Node (tests), so it reads the event stream through fetch and not through EventSource.
 import type { Engine } from '@trymesh/engine';
 import { HOST_OPERATIONS, type Host, type HostOperationSet, callHostOperation, hostOperationProblems, isHostOperation } from './host';
-import { MUTATING, type ToolOutcome, callProblem, callTool, tools } from './tools';
+import { DOCUMENT_REPLACED, MUTATING, type ToolOutcome, callProblem, callTool, tools } from './tools';
 
 export { MUTATING, changesDocument, outlineSaid } from './tools';
 
@@ -46,10 +46,13 @@ export function connectBridge(engine: Engine, options: BridgeClientOptions = {})
     if (status !== next) options.onStatus?.((status = next));
   };
 
-  const serve = async (session: number, call: { id: number; name: string; args: Record<string, unknown> }) => {
+  const serve = async (session: number, call: { id: number; name: string; args: Record<string, unknown>; document?: number }) => {
     let outcome: ToolOutcome;
     try {
-      if (isHostOperation(call.name, operations)) {
+      // a call meant for a document that went (the server read a file for it meanwhile) is refused
+      // before the app tidies anything up for it
+      if (call.document !== undefined && call.document !== document) outcome = { ok: false, error: DOCUMENT_REPLACED };
+      else if (isHostOperation(call.name, operations)) {
         // an operation of the app changes nothing in the document, so the app has nothing to tidy up before it
         outcome = await callHostOperation(options.host, call.name, call.args ?? {}, operations);
       } else {

@@ -37,7 +37,11 @@ export async function openOutline(host: SketchHost, m: SketchMode, file: File, r
   const storedWith = entry?.readWith;
   const stored = storedWith?.format === format;
   const options = stored ? (({ format: _, ...rest }) => rest)(storedWith) : {};
-  const draft: OutlineDraft = { file: file.name, bytes: new Uint8Array(await file.arrayBuffer()), format, options, anchor: entry?.anchor ?? 'origin', regions: entry?.regions ?? true, remove: false, ...(replace !== undefined ? { replace, stored } : {}), outcome: { ok: false, error: { code: 'empty', message: '' } } };
+  const bytes = await host.readFile(file, 'bytes');
+  if (bytes === undefined) return;
+  // the sketch was left while the file was read: the draft would go to a form nobody sees
+  if (host.sketch !== m) return host.say(`${file.name} was read for a sketch that is no longer open. Choose the file again in the sketch.`, true);
+  const draft: OutlineDraft = { file: file.name, bytes, format, options, anchor: entry?.anchor ?? 'origin', regions: entry?.regions ?? true, remove: false, ...(replace !== undefined ? { replace, stored } : {}), outcome: { ok: false, error: { code: 'empty', message: '' } } };
   draft.outcome = read(draft);
   m.outline = draft;
   host.renderPanel();

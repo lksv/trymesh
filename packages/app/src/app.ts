@@ -253,10 +253,19 @@ export class App implements SketchHost, SceneHost {
           const said = outlineSaid(outcome.result);
           return said ? this.say(said.text, said.error) : undefined;
         }
-        // the AI emptied the document (D74): the click was on the document that went
-        if (name === 'new_document' && outcome.ok) this.markClick(undefined);
+        // the AI emptied the document (D74): the click was on the document that went, and so
+        // were a form of the mechanism left open and a file being read for it
+        if (name === 'new_document' && outcome.ok) {
+          this.markClick(undefined);
+          this.documentReplaced(false);
+          if (this.mechanism.form) {
+            this.mechanism.form = undefined;
+            this.refresh(); // the panel was drawn with the form when the engine sent the new state
+          }
+        }
         if (name === '_load') {
           if (!outcome.ok) restore?.();
+          else this.documentReplaced(false);
           restore = undefined;
           this.refresh();
         }
@@ -458,33 +467,83 @@ export class App implements SketchHost, SceneHost {
   private newDocument(): void {
     this.resetUi();
     this.engine.load(JSON.stringify(emptyDocument()));
-    this.bridge?.documentReplaced();
+    this.documentReplaced();
     this.say('New document.');
   }
 
+  // The count of the documents this app has had open, and of the files chosen by Open. A file is
+  // read with a wait, and the user or the AI may replace the document meanwhile: a file read for
+  // a document that went is not used for the one open now (`readFile`), and of two files chosen
+  // by Open the one chosen last is opened, whichever is read first. Without them a revision of a
+  // stored part read in one project replaced the part of that ID in the project opened meanwhile,
+  // a mesh read for one landed in the other, and a slow Open took the place of the document
+  // opened after it with its undo history (the reviews of 2026-11-30).
+  private documents = 0;
+  private opening = 0;
+  // The document was replaced by another one; `tell`: the bridge is told (it counts a document
+  // loaded by the AI itself).
+  private documentReplaced(tell = true): void {
+    this.documents += 1;
+    if (tell) this.bridge?.documentReplaced();
+  }
+
+  readFile(file: File, as: 'text'): Promise<string | undefined>;
+  readFile(file: File, as: 'bytes'): Promise<Uint8Array | undefined>;
+  async readFile(file: File, as: 'text' | 'bytes'): Promise<string | Uint8Array | undefined> {
+    const documents = this.documents;
+    let content: string | Uint8Array | undefined;
+    try {
+      content = as === 'text' ? await file.text() : new Uint8Array(await file.arrayBuffer());
+    } catch (error) {
+      // of a document that went, the line below says all there is to say
+      if (documents === this.documents) this.say(`${file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`, true);
+    }
+    if (documents !== this.documents) {
+      this.say(`${file.name} was read for the document that was open before; nothing was changed. Choose the file again for this one.`, true);
+      return undefined;
+    }
+    return content;
+  }
+
   private async open(input: HTMLInputElement): Promise<void> {
-    const text = await input.files?.[0]?.text();
-    if (text === undefined) return;
+    const file = input.files?.[0];
+    if (!file) return;
+    // the same file can be chosen again: an input that keeps its file sends no change for it
+    input.value = '';
+    const [request, documents] = [++this.opening, this.documents];
+    // another file was chosen, or the document was replaced (New, the AI), while this one was
+    // read: what was done last stands, and its line is in the status bar, also when this read failed
+    const replaced = (): boolean => request !== this.opening || documents !== this.documents;
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (error) {
+      return replaced() ? undefined : this.say(`${file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`, true);
+    }
+    if (replaced()) return;
     // The state of the UI is replaced before loading (the engine sends out the new state during it) and
     // restored on error.
     const restore = this.swapUi();
     const result = this.engine.load(text);
     if (result.ok) {
-      this.bridge?.documentReplaced();
+      this.documentReplaced();
       this.say('Document loaded.');
       return this.fit();
     }
     restore();
     this.say(`The file cannot be opened: ${result.error.message}`, true);
+    this.refresh();
   }
 
   // Returns the UI to its initial state and gives a function that restores the original state.
   private swapUi(): () => void {
-    const saved = { mode: this.mode, marker: this.marker, hidden: [...this.hidden], pending: this.pending, selectedFeature: this.selectedFeature, click: this.click };
+    const saved = { mode: this.mode, marker: this.marker, hidden: [...this.hidden], pending: this.pending, selectedFeature: this.selectedFeature, selected: this.selected, click: this.click, form: this.mechanism.form, query: this.queries.open, exporting: this.queries.exporting };
     this.resetUi();
     return () => {
-      Object.assign(this, { mode: saved.mode, marker: saved.marker, pending: saved.pending, selectedFeature: saved.selectedFeature });
+      Object.assign(this, { mode: saved.mode, marker: saved.marker, pending: saved.pending, selectedFeature: saved.selectedFeature, selected: saved.selected });
       for (const id of saved.hidden) this.hidden.add(id);
+      this.mechanism.form = saved.form;
+      Object.assign(this.queries, { open: saved.query, exporting: saved.exporting });
       this.markClick(saved.click);
     };
   }
@@ -496,6 +555,14 @@ export class App implements SketchHost, SceneHost {
     this.selectedFeature = undefined;
     this.selected = undefined;
     this.hidden.clear();
+    // a form of the mechanism is of the document that goes: confirmed in the next one, it would
+    // make its link or joint there; a pose previewed by a slider goes with it
+    this.mechanism.form = undefined;
+    this.mechanism.preview = undefined;
+    // so are the form of a query and of an export: their arguments name bodies and faces of that
+    // document, and an export confirmed in the next one would write its bodies of the same IDs
+    this.queries.open = undefined;
+    this.queries.exporting = undefined;
     this.markClick(undefined); // the click was on the document that goes
   }
 

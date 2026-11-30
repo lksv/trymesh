@@ -50,7 +50,9 @@ export async function importFile(host: PanelHost, file: File): Promise<Id | unde
     host.say(`${file.name}: the app reads ${Object.entries(IMPORT_FORMATS).map(([, spec]) => `.${spec.extensions.join(', .')}`).join(', ')} files.`, true);
     return undefined;
   }
-  const outcome = importMesh(format, new Uint8Array(await file.arrayBuffer()), {}, meshNameOf(file.name));
+  const bytes = await host.readFile(file, 'bytes');
+  if (bytes === undefined) return undefined;
+  const outcome = importMesh(format, bytes, {}, meshNameOf(file.name));
   if (!outcome.ok) {
     host.say(`${file.name} cannot be imported: ${outcome.error.message}`, true);
     return undefined;

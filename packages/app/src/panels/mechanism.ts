@@ -281,6 +281,10 @@ function linkForm(host: PanelHost, panel: MechanismPanel, form: LinkForm): HTMLE
 function confirmLink(host: PanelHost, panel: MechanismPanel, form: LinkForm): void {
   const section = host.doc.mechanism;
   const old = own(section.links, form.id) ? section.links[form.id] : undefined;
+  // setLink makes and changes: a new link under the ID of another would take its name and its bodies
+  if (old && !form.editing) return host.say(`The mechanism has a link "${form.id}" already: give the new link another ID, or edit that one.`, true);
+  // and the other way: a link removed while its form was open (an undo, the AI) is not made again
+  if (!old && form.editing) return host.say(`The link "${form.id}" is no longer in the mechanism; cancel the form.`, true);
   const name = form.name.trim();
   const set = { type: 'setLink' as const, id: form.id, ...(name !== '' ? { name } : old?.name !== undefined ? { name: null } : {}), bodies: form.bodies };
   const givers = Object.keys(section.links).filter((other) => other !== form.id && section.links[other].bodies.some((body) => form.bodies.includes(body)));
@@ -418,6 +422,9 @@ export function takeMechanismSelection(host: PanelHost, panel: MechanismPanel, p
 // An empty drive field is left out of a new joint and sent as `null` for a joint being edited:
 // setJoint keeps a drive field it is not given.
 function confirmJoint(host: PanelHost, panel: MechanismPanel, form: JointForm): void {
+  // setJoint makes and changes: a new joint under the ID of another would replace it
+  if (!form.editing && own(host.doc.mechanism.joints, form.id)) return host.say(`The mechanism has a joint "${form.id}" already: give the new joint another ID, or edit that one.`, true);
+  if (form.editing && !own(host.doc.mechanism.joints, form.id)) return host.say(`The joint "${form.id}" is no longer in the mechanism; cancel the form.`, true);
   const unit = unitOf(form.type);
   const numbers: Partial<Record<NumberPath, number | Expr>> = {};
   for (const { path, spec } of JOINT_FIELDS[form.type]) {

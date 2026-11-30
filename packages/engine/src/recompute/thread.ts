@@ -575,8 +575,7 @@ export function threadRecords(feature: ThreadFeature, state: State, solid: Solid
 export interface ThreadToolPlan {
   build(first: number, variant?: ToolVariant): { solid: Solid; faces: { name: FaceName; info: FaceInfo }[] };
   walls: number;
-  triangles: number;
-  trianglesOf(variant: ToolVariant): number; // the count of a variant, for the cap
+  trianglesOf(variant: ToolVariant): number; // the count of a variant (an upper bound), for the cap and the facts
 }
 export function threadToolPlan(feature: ThreadFeature, made: Extract<ThreadStepResult, { records: unknown }>, state: Pick<State, 'chordTolerance'>, solid: Solid): ThreadToolPlan | { refs: unknown[]; detail: string } {
   const tol = state.chordTolerance;
@@ -621,7 +620,6 @@ export function threadToolPlan(feature: ThreadFeature, made: Extract<ThreadStepR
   }
   return {
     walls: placed.length,
-    triangles,
     trianglesOf: (variant) => placed.reduce((sum, p) => sum + threadTriangles(p.shape, p.z0, p.z1, tol, variant), 0),
     build: (first, variant = {}) => {
       const solids: Solid[] = [];

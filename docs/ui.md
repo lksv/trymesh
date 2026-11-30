@@ -55,9 +55,7 @@ These requirements were missing from the original design of the API and have bee
 
 ## Left out on purpose
 
-- How constrained each entity of a sketch is (the engine reports the degrees of freedom only for the whole sketch).
 - Manipulators in 3D (dragging the arrow of an extrude).
-- Trimming and extending curves, mirror, pattern.
 - Visibility stored in the document.
 
 ## Implementation status

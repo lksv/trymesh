@@ -1878,3 +1878,16 @@ describe('the reviews of 2026-11-30: a rename that makes an expression too long,
     expect([result.guarded, result.guardedNames]).toMatchObject([{ ok: true, value: 0 }, { ok: true, value: 7 }]);
   });
 });
+
+// The reviews of 2026-11-30 (package B12): what the documentation and the configuration found in the engine.
+describe('the reviews of 2026-11-30: documentation and configuration', () => {
+  // R-P1.3: `schemaSteps: null` was read as no list (`?? []`) and the document loaded
+  it('a document with schemaSteps null is refused, as one with any other value that is not a list of names', () => {
+    const saved = JSON.parse(JSON.stringify(emptyDocument()));
+    expect(() => validateDocument({ ...saved, schemaSteps: null })).toThrow(/^document\.schemaSteps: a list of names of upgrade steps is expected/);
+    const engine = createEngine({ solver: {} as never, kernel: {} as never });
+    expect(engine.load(JSON.stringify({ ...saved, schemaSteps: null }))).toMatchObject({ ok: false, error: { code: 'invalidDocument', message: expect.stringContaining('schemaSteps') } });
+    // a document without the field is still one with no step to leave out
+    expect(validateDocument(saved)).toEqual(emptyDocument());
+  });
+});

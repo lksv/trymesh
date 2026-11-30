@@ -40,10 +40,11 @@ export function createEngine(deps: EngineDeps): Engine {
     if (kept) kept.document = doc;
     return { document: doc, evaluation: result, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 };
   };
-  // Listeners get the states in the order they arose, even when one of them calls the engine
-  // itself: a nested change is sent out only after the running round finishes. An exception of a
-  // listener does not deprive the other listeners of the message; it is thrown only at the end (the
-  // state is already written by then).
+  // Listeners get the latest state after each round, not every state: when one of them calls the
+  // engine itself, the nested change is sent out only after the running round finishes, as one more
+  // round with the state as it is then, so changes made one after the other within one round reach
+  // the others as the last of them. An exception of a listener does not deprive the other listeners
+  // of the message; it is thrown only at the end (the state is already written by then).
   let notifying = false;
   let again = false;
   const notify = () => {
@@ -70,13 +71,15 @@ export function createEngine(deps: EngineDeps): Engine {
     }
     if (failures.length > 0) throw failures[0];
   };
-  // Do the documents differ in content? Features with the same identity are not compared.
+  // Do the documents differ in content? Parts with the same identity are not compared.
+  const partDiffers = (x: unknown, y: unknown): boolean => x !== y && JSON.stringify(x) !== JSON.stringify(y);
   const differs = (a: Document, b: Document): boolean =>
     a !== b &&
-    (a.settings.chordTolerance !== b.settings.chordTolerance ||
-      JSON.stringify([a.parameters, a.checks]) !== JSON.stringify([b.parameters, b.checks]) ||
+    (partDiffers(a.settings, b.settings) ||
+      partDiffers(a.parameters, b.parameters) ||
+      partDiffers(a.checks, b.checks) ||
       a.features.length !== b.features.length ||
-      a.features.some((feature, i) => feature !== b.features[i] && JSON.stringify(feature) !== JSON.stringify(b.features[i])) ||
+      a.features.some((feature, i) => partDiffers(feature, b.features[i])) ||
       sectionsDiffer(a, b));
   const invalid = (error: unknown, code: 'invalidCommand' | 'invalidDocument'): CommandResult => {
     if (!(error instanceof CommandError) && !(error instanceof SyntaxError)) throw error;

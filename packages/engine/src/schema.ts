@@ -130,7 +130,8 @@ export function upgradeDocument(o: Dict, upgrades: readonly UpgradeStep[] = UPGR
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return fail(`${what}: the schema version ${JSON.stringify(version) ?? 'undefined'} is not a version of the document (this build saves ${saved})`);
   if (version > saved) return fail(`${what}: the schema version ${version} is newer than this build reads (it saves ${saved}); open the document with a newer build`);
   const after = upgrades.slice(version - 1);
-  const given = o.schemaSteps ?? [];
+  // absent is no step; null is no list, as any other value that is not one
+  const given = o.schemaSteps === undefined ? [] : o.schemaSteps;
   if (!Array.isArray(given) || given.some((name) => typeof name !== 'string')) return fail(`${what}.schemaSteps: a list of names of upgrade steps is expected`);
   const done = new Set<string>();
   for (const name of given as string[]) {

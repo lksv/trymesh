@@ -9,7 +9,7 @@ trymesh is an experiment in **how far one can get with Claude Fable 5.2**. The o
 - **Claude Fable 5.2** did the architecture, the designs of the work packages and the design reviews.
 - **Claude Opus 5.5** implemented much of the code, ran the code reviews and made the fixes. Some designs were also reviewed by other vendors' models.
 
-Of the 491 commits, 203 are co-authored by Fable 5.2 and 235 by Opus 5.5. The whole history covers 13 to 25 November 2026.
+Of the 614 commits, 251 are co-authored by Fable 5.2 and 310 by Opus 5.5. The whole history covers 13 to 30 November 2026.
 
 The work followed a fixed procedure for each point of work (see [CLAUDE.md](CLAUDE.md)):
 
@@ -20,7 +20,7 @@ The work followed a fixed procedure for each point of work (see [CLAUDE.md](CLAU
 5. an independent review by an agent that did not write the code, as deep as the risk of the change requires;
 6. fixes, each round in a commit of its own.
 
-The decisions behind the design are recorded in [docs/decisions.md](docs/decisions.md), D1 to D76, with their reasons and the alternatives considered.
+The decisions behind the design are recorded in [docs/decisions.md](docs/decisions.md), numbered from D1, with their reasons and the alternatives considered.
 
 ## What it can do
 
@@ -50,6 +50,8 @@ Solids are closed triangle meshes, not B-rep. Lengths are in millimetres and ang
 ## Architecture
 
 ```
+ ┌────── imports (bridge client, operations, picture) ───────┐
+ │                                                           ▼
 app (three.js UI)  ──commands (JSON)──▶  engine  ◀──tools──  mcp (MCP server + bridge to the running app)
                                            │ ports
                          solver-planegcs ──┼── kernel-manifold      (WASM adapters)
@@ -59,10 +61,10 @@ app (three.js UI)  ──commands (JSON)──▶  engine  ◀──tools── 
 - **`packages/engine`**: the document, commands, the recompute, queries and export. It has no runtime dependencies. The document is an immutable JSON structure and the only source of truth: geometry is never stored, it is derived by replaying the feature list.
 - **`packages/solver-planegcs`**, **`packages/kernel-manifold`**, **`packages/deflate-pako`**: adapters that implement the engine's ports over [planegcs](https://github.com/Salusoft89/planegcs), [Manifold](https://github.com/elalish/manifold) and [pako](https://github.com/nodeca/pako).
 - **`packages/app`**: the three.js user interface. It only composes commands and shows state.
-- **`packages/mcp`**: the MCP server.
+- **`packages/mcp`**: the MCP server, and what the app shares with it: the client of the bridge, the operations of the app the AI can ask for, and the arithmetic of a picture.
 - **`packages/scenarios`**: multi-step validation scenarios against the real adapters.
 
-The design is documented in detail in [docs/architecture.md](docs/architecture.md) and [docs/architecture/](docs/architecture/), the requirements and validation scenarios in [docs/requirements.md](docs/requirements.md), and the UI in [docs/ui.md](docs/ui.md). The older parts of the documentation are in Czech and everything newer is in English, so the docs are mixed-language.
+The design is documented in detail in [docs/architecture.md](docs/architecture.md) and [docs/architecture/](docs/architecture/), the requirements and validation scenarios in [docs/requirements.md](docs/requirements.md), and the UI in [docs/ui.md](docs/ui.md). The documentation is in English; only the historical records keep Czech.
 
 ## Getting started
 

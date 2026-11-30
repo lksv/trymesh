@@ -1,10 +1,10 @@
 # Architecture
 
-State: approved on 2026-11-13 (D10–D28), the assumptions verified by spikes. The changes from the implementation (D29–D31) await confirmation; D32 to D34 were approved on 2026-11-14.
+State: approved on 2026-11-13 (D10–D28), the assumptions verified by spikes. The changes from the implementation (D29–D31) await confirmation; D32 to D34 were approved on 2026-11-14; the state of every later decision is in [decisions.md](decisions.md).
 
 It builds on [requirements.md](requirements.md) and [decisions.md](decisions.md). The design of the UI is in [ui.md](ui.md).
 
-Last change: 2026-11-15
+Last change: 2026-11-30
 
 ## Overview
 

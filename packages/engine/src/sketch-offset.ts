@@ -349,16 +349,14 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
     }
     // The region the copy lies in is read from the profile after the batch: the region that has the
     // loop of the copy as a hole. That is the nesting the features over the sketch are built from,
-    // so the region named here is the one that loses what the copy encloses, whatever its loops
-    // are made of. (The first version asked one place of the copy against the regions before the
-    // batch with a margin, and a region with a spline in a loop does not decide a place within the
-    // margin of that loop: a circle copied to 0.015 mm of the spline side of its plate found no
-    // region, the plate was not patched and lost the ring between the circles with no message; the
-    // reviews of 2026-11-30.) A feature reads regions here only over a profile that was valid
-    // (step 1), so the outline stands and the profile after the batch was computed above.
-    if (readers.length > 0 && regionsAfter) {
+    // so it is the region that would lose what the copy encloses, whatever its loops are made of
+    // (a place of the copy tested against the regions with a margin is not decided near a loop
+    // that passes a spline; docs/architecture/sketch.md). A feature reads regions here only over a
+    // profile that was valid (step 1), so the outline stands and that profile was computed above.
+    if (readers.length > 0) {
+      if (!regionsAfter) return failed(`the profile of the sketch "${id}" after the copy is not known, so the features over it (${quoted(readers.map((f) => f.id))}) cannot be kept as they are`);
       const mine = new Set(curves);
-      const holder = regionsAfter.find((region) => region.holes.some((hole) => hole.curves.every((curve) => mine.has(curve))));
+      const holder = regionsAfter.find((region) => region.holes.some((hole) => hole.curves.length > 0 && hole.curves.every((curve) => mine.has(curve))));
       if (holder) {
         const added: RegionRef = { outerLoop: [...curves].sort() };
         for (const feature of readers) {

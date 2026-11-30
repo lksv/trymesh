@@ -1926,6 +1926,13 @@ describe('the reviews of 2026-11-30: the offset of an outline in a region with a
     expect(drawn(plate(0.004, 0.0105), 0.004, 'at the straight side')).toEqual(['E']);
   });
 
+  it('a copy outside the plate, beside its spline: the hole of nothing, and nothing is given its region', () => {
+    // the circle stands outside the plate, 0.012 from the spline; its copy comes to 0.006 of it
+    const engine = plate(0.004, 61.016);
+    run(engine, addExtrude('F', S, [['ci']], 5));
+    expect(drawn(engine, 0.006)).toEqual([]);
+  });
+
   it('two regions that share a spline: only the features over the one the copy lies in are given its region', () => {
     // a plate divided at x = 30 by a spline, the circle just right of it; L reads the left half, R the right
     const engine = newEngine();

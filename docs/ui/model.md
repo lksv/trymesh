@@ -12,7 +12,7 @@ Part of [ui.md](../ui.md); how to read the tables is said there. Opening and sav
 | Export of a mesh | `exportMesh('stl')`: the printed bodies (D48) | `printedBodies(evaluation.bodyProperties)` enables the button |
 | Export of one body | `exportMesh('stl', [body])` | `bodyFileName(body)` for the file name |
 | Export in a format of the catalog (D54) | `export(format, options, { at })`, the menu *Export…* and its form ([bodies.md](bodies.md#the-export-form-d54)) | `EXPORT_FORMATS` |
-| Undo, redo | `undo()`, `redo()` | `canUndo`, `canRedo` |
+| Undo, redo (the engine keeps the last 200 steps, `MAX_UNDO_STEPS`; *Undo* is disabled past them) | `undo()`, `redo()` | `canUndo`, `canRedo` |
 | Stored meshes (D55): a line each, *Remove* of one nothing places | `removeMesh` | `evaluation.meshes`; see [mesh.md](mesh.md) |
 | Stored documents (D62): a line each with what inserts it, *Replace…* from a file, *Remove* of one nothing inserts | `replaceDocument`, `removeDocument` | `evaluation.documents`; see [insert.md](insert.md) |
 | Redraw after a change | `subscribe(listener)` | the whole `EngineState` |

@@ -1,7 +1,7 @@
 // Findings of the review of the engine: cases that used to give a wrong result or an exception.
 import { describe, expect, it } from 'vitest';
 import { CommandError, applyCommand, emptyDocument, emptySketch, validateDocument } from '../src/document';
-import { createEngine } from '../src/engine';
+import { MAX_UNDO_STEPS, createEngine } from '../src/engine';
 import { type Deps, type DragTarget, type EvaluateOptions, Evaluator, type Placement, type SketchState, type ToolRecipe, type Trace, type WriteBack } from '../src/evaluate';
 import { FEATURE_TYPE_INFO, MAX_PATTERN_COUNT, atPath, bodyOwner, constraintKey, constraintOperands, constraintPath, curvePoints, documentIds, duplicateOf, entityOf, featureInput, featureRefs, fieldsOf, isDimension, isDriving, withPath, SCHEMA_VERSION } from '../src/document';
 import type { Entity, EntityKind, FeatureRef, FeatureTypeInfo, FieldInfo, RefKind } from '../src/document';
@@ -2397,5 +2397,77 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
     ]);
     expect(bases.map((base) => base.name)).toEqual(['PLA #ff0000', 'PLA #0000ff', 'PLA #ff0000 (2)', 'PLA #ff0000 (2) (2)']);
     expect(indexOf).toEqual([0, 1, 2, 2, 3]);
+  });
+});
+
+// B11 (the owner, 2026-11-30): every step keeps the whole document before it, and nothing was
+// released until a load; a model of 31 bodies grew by about 0.65 MB per edit.
+describe('the undo stack holds a limited number of steps', () => {
+  const setP = (value: number): Command => ({ type: 'setParameter', name: 'p', expr: String(value) });
+  const valueOf = (engine: ReturnType<typeof createEngine>, name = 'p') => engine.getState().document.parameters.find((parameter) => parameter.name === name)?.expr;
+  const pOf = (engine: ReturnType<typeof createEngine>) => valueOf(engine);
+
+  it('250 commands are 200 undos back to the document after the 50th, and redo brings all 200 back', () => {
+    expect(MAX_UNDO_STEPS).toBe(200);
+    const { engine, run } = mockEngine();
+    for (let i = 1; i <= 250; i++) run(setP(i));
+    let undos = 0;
+    while (engine.getState().canUndo) {
+      engine.undo();
+      undos += 1;
+    }
+    expect(undos).toBe(200);
+    expect(pOf(engine)).toBe('50');
+    // an undo with nothing left changes nothing
+    engine.undo();
+    expect(pOf(engine)).toBe('50');
+    let redos = 0;
+    while (engine.getState().canRedo) {
+      engine.redo();
+      redos += 1;
+    }
+    expect(redos).toBe(200);
+    expect(pOf(engine)).toBe('250');
+    expect(engine.getState().canUndo).toBe(true);
+  });
+
+  it('a command after some undos clears redo; what was dropped stays dropped', () => {
+    const { engine, run } = mockEngine();
+    for (let i = 1; i <= 250; i++) run(setP(i));
+    for (let i = 0; i < 10; i++) engine.undo();
+    expect(pOf(engine)).toBe('240');
+    expect(engine.getState().canRedo).toBe(true);
+    run(setP(1000));
+    expect(engine.getState().canRedo).toBe(false);
+    // the stack holds the documents with 50 to 240 now (191); twenty more commands make 211, and
+    // the eleven oldest are dropped
+    for (let i = 1; i <= 20; i++) run(setP(2000 + i));
+    let undos = 0;
+    while (engine.getState().canUndo) {
+      engine.undo();
+      undos += 1;
+    }
+    expect(undos).toBe(200);
+    expect(pOf(engine)).toBe('61');
+  });
+
+  it('a batch is one step', () => {
+    const { engine, run } = mockEngine();
+    for (let i = 1; i <= 250; i++) run({ type: 'batch', commands: [setP(i), { type: 'setParameter', name: 'q', expr: String(i) }] });
+    let undos = 0;
+    while (engine.getState().canUndo) {
+      engine.undo();
+      undos += 1;
+    }
+    expect(undos).toBe(200);
+    expect(pOf(engine)).toBe('50');
+    expect(valueOf(engine, 'q')).toBe('50');
+  });
+
+  it('load still empties both stacks', () => {
+    const { engine, run } = mockEngine();
+    for (let i = 1; i <= 5; i++) run(setP(i));
+    engine.undo();
+    expect(engine.load(engine.save())).toMatchObject({ ok: true, state: { canUndo: false, canRedo: false } });
   });
 });

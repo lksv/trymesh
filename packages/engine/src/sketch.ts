@@ -280,7 +280,11 @@ export function measure(sketch: SketchFeature, curves: Record<Id, Curve>, geomet
       const [a, b] = [line(c.a), line(c.b)];
       if (a && b) {
         const [da, db] = [sub2(a[1], a[0]), sub2(b[1], b[0])];
-        value = Math.atan2(cross2(da, db), dot2(da, db)); // from direction a to direction b, counterclockwise
+        // from direction a to direction b, counterclockwise. Opposite lines give a cross product of −0
+        // (or one that small), and atan2 then −π, outside the interval (−π, π] of the constraint: a
+        // reference angle made driving with its own measured value would be refused.
+        const angle = Math.atan2(cross2(da, db), dot2(da, db));
+        value = angle <= -Math.PI ? Math.PI : angle;
       }
     } else if (c.type === 'radius' || c.type === 'diameter') {
       const curve = curves[c.curve];

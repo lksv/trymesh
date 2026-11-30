@@ -12,7 +12,7 @@ import type { ArgPath, Document, Evaluation, Id, ImportedCurve, OutlineReadWith,
 import { has } from '../util';
 import { dxf } from './dxf';
 import { fileStemOf, importFormatOf } from './index';
-import { type AnyImportFormat, type AnyOutlineFormat, ImportFailure, type OutlineCatalog, type OutlineFormat, type OutlineOptions, type ReadOutline, shown } from './spec';
+import { type AnyImportFormat, type AnyOutlineFormat, ImportFailure, OUTLINE_SHARED_OPTIONS, type OutlineCatalog, type OutlineFormat, type OutlineOptions, type ReadOutline, shown } from './spec';
 import { svg } from './svg';
 
 export const OUTLINE_FORMATS: OutlineCatalog = { dxf, svg };
@@ -676,9 +676,16 @@ export function importOutline<F extends OutlineFormat>(format: F, bytes: Uint8Ar
   const beyond = ends.gaps.filter((gap) => gap.distance > tolerance + SLACK);
   if (ends.gaps.length > 0) {
     const nearest = ends.gaps[0];
-    notes.push(
-      `${ends.open} open ${ends.open === 1 ? 'end' : 'ends'}; the nearest gap is ${figure(nearest.distance)} mm${nearest.atMost ? ' or less' : ''} at (${figure(nearest.at[0])}, ${figure(nearest.at[1])})${beyond.length > 0 ? `: import again with weld ${figure(Math.min(1, beyond[0].distance * 1.01))} to close the gaps up to it` : ''}, or end an own curve at an open end`,
-    );
+    // a weld closes a gap up to the largest the option takes: past it, an import again closes
+    // nothing, and the advice says what does
+    const largest = OUTLINE_SHARED_OPTIONS.weld.spec.max.value;
+    const advice =
+      beyond.length === 0
+        ? ', or end an own curve at an open end'
+        : beyond[0].distance <= largest
+          ? `: import again with weld ${figure(Math.min(largest, beyond[0].distance * 1.01))} to close the gaps up to it, or end an own curve at an open end`
+          : `: no weld closes a gap of ${figure(beyond[0].distance)} mm (the largest weld is ${figure(largest)} mm); join the ends by an own curve that ends at both, or mend the drawing`;
+    notes.push(`${ends.open} open ${ends.open === 1 ? 'end' : 'ends'}; the nearest gap is ${figure(nearest.distance)} mm${nearest.atMost ? ' or less' : ''} at (${figure(nearest.at[0])}, ${figure(nearest.at[1])})${advice}`);
   } else if (ends.open > 0) notes.push(`${ends.open} open ${ends.open === 1 ? 'end' : 'ends'} with no other end within ${figure(100 * Math.max(tolerance, JOIN))} mm`);
   if (made.blocked > 0) notes.push(`${made.blocked} open ${made.blocked === 1 ? 'end has' : 'ends have'} another end within the weld that could not be put on it (an end of an arc beside a line keeps its place, and no end goes further than the weld): more digits in the file, or own curves there`);
   if (made.crowded > 0) notes.push(`${made.crowded} open ${made.crowded === 1 ? 'end lies' : 'ends lie'} among too many other ends to be welded: a smaller weld, or other layers`);

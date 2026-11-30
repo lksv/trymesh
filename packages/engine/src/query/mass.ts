@@ -227,10 +227,6 @@ export const mass: QuerySpec<typeof MASS_ARGS, MassProperties> = {
         skipped.push({ body: id, reason: 'auxiliary' });
         continue;
       }
-      const solid = context.bodies[id].solid; // from the context: the same code answers for a pose
-      // one pass over the triangles, remembered by the mesh
-      const unit = context.memo([solid], 'integrals', () => massIntegrals(solid));
-      if (!(unit.volume > 0)) throw new QueryFailure('failed', `bodies: the body "${id}" has no volume`, args.bodies ? ['bodies', args.bodies.indexOf(id)] : ['bodies']); // the place in the argument, not in the set
       // Whose density: the call's by body, then the body's own, then the call's for all. An own
       // key of the record only: a body may have an ID that every object has by inheritance.
       // A density the call names wins over the properties, also over one in error.
@@ -243,6 +239,12 @@ export const mass: QuerySpec<typeof MASS_ARGS, MassProperties> = {
         skipped.push({ body: id, reason: 'noMassOfItsOwn' });
         continue;
       }
+      // The geometry is read only for a body that is weighed: reading it poses it, and the pose of a
+      // skipped reference part that is not known (a joint on its way in error) would fail the query.
+      const solid = context.bodies[id].solid; // from the context: the same code answers for a pose
+      // one pass over the triangles, remembered by the mesh
+      const unit = context.memo([solid], 'integrals', () => massIntegrals(solid));
+      if (!(unit.volume > 0)) throw new QueryFailure('failed', `bodies: the body "${id}" has no volume`, args.bodies ? ['bodies', args.bodies.indexOf(id)] : ['bodies']); // the place in the argument, not in the set
       const source = stated ?? (args.density === undefined ? undefined : { density: args.density });
       if (!source) throw new QueryFailure('invalidArguments', `density: the body "${id}" has no density of its own: give \`density\`, or its density in \`densities\`, or set its properties (setBodyMaterial, setBodyProperties)`, ['density']);
       const density = 'mass' in source ? source.mass / unit.volume / GRAMS_PER_MM3 : source.density; // g/cm3, of the material

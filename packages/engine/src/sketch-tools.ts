@@ -27,7 +27,8 @@ export interface Anchor {
 // The sketch a tool draws into, with its solved state: positions of points come from the result
 // (projected geometry has them only there), otherwise from the document.
 // `parameters` are the values of the parameters of the document (`evaluation.parameters`): with
-// them a size given as an expression is drawn at its value, without them as clicked.
+// them a size given as an expression is drawn at its value; without them a tool refuses a size
+// given as an expression (`sizeOf`).
 export interface SketchToolContext {
   sketch: SketchFeature;
   result?: SketchResult;
@@ -537,6 +538,9 @@ function polygon(context: SketchToolContext, input: SketchToolInputs['polygon'],
   const sides = Math.round(input.sides);
   const sizeKind = input.sizeKind ?? (input.size === undefined ? undefined : 'circumscribed');
   if (sizeKind === 'acrossFlats' && sides % 2 === 1) return failed('the size across flats needs an even number of sides; an odd polygon is sized by its circumscribed circle');
+  // an expression is evaluated and checked here, as by the other tools: the batch would fail on it
+  const given = sizeOf(context, 'size', input.size, SKETCH_TOOLS.polygon.inputs.size);
+  if (typeof given === 'object') return failed(given.problem);
   let pc = anchorPosition(context, input.center);
   const pv = anchorPosition(context, input.vertex);
   let centre = input.center;
@@ -563,9 +567,8 @@ function polygon(context: SketchToolContext, input: SketchToolInputs['polygon'],
     const drawn = across * radius;
     const rounded = Math.round(drawn * 100) / 100;
     value = input.size ?? (input.vertex.snap || !(rounded > 0) ? drawn : rounded);
-    const known = typeof value === 'number' ? value : context.parameters ? evaluateNumber(value, context.parameters) : undefined;
-    const size = typeof known === 'number' ? known : known?.ok ? known.value : undefined;
-    if (size !== undefined && size > 0) {
+    const size = given ?? (value as number);
+    if (size > 0) {
       const wanted = size / across;
       if (input.vertex.snap && !input.center.snap) {
         pc = [pv[0] + (wanted / radius) * (pc[0] - pv[0]), pv[1] + (wanted / radius) * (pc[1] - pv[1])];

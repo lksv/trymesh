@@ -4,7 +4,7 @@
 import type { NumberSpec } from '../catalog';
 import { type BodyBoolean, booleanOfBodies } from '../recompute/body-boolean';
 import { isMoveProblem, movedOutwards } from '../recompute/moved-body';
-import { FLUSH_RIM_ADVICE, bodiesOf, isImported, issue, lookup, loosePieces, notJoined } from '../recompute/services';
+import { EMPTY_UNION, FLUSH_RIM_ADVICE, bodiesOf, isImported, issue, lookup, loosePieces, notJoined } from '../recompute/services';
 import type { Step, StepContext } from '../recompute/state';
 import type { FaceInfo } from '../solid';
 import type { CombineFeature, FaceName, Id, Issue, Solid, SolidKernel } from '../types';
@@ -102,7 +102,7 @@ function step(feature: CombineFeature, { state, settings, deps, done, failed }: 
       // a refused union, by the kernel or by a check of the result, gets the advice of D77
       return failed('kernelFailure', [id], (error instanceof Error ? error.message : String(error)) + (feature.operation === 'union' ? FLUSH_RIM_ADVICE : ''));
     }
-    if (result.solid.triangles.length === 0) return failed('emptyResult', [feature.target, id]);
+    if (result.solid.triangles.length === 0) return failed('emptyResult', [feature.target, id], feature.operation === 'union' ? EMPTY_UNION : undefined);
     if (!result.changed) {
       idle.push(id);
       continue;

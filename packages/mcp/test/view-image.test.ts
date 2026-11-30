@@ -149,8 +149,7 @@ describe('the operation view_image', () => {
     const [low, high] = [Math.min(...(cut?.regions[1].loops[0].filter((_, index) => index % 2 === 1) ?? [])), Math.max(...(cut?.regions[1].loops[0].filter((_, index) => index % 2 === 1) ?? []))];
     expect([low, high]).toEqual([expect.closeTo(0, 6), expect.closeTo(20, 6)]); // the pin is 20 high
     expect(cut).toEqual(cutOf(asked.result));
-    // seen from the other side, and only of the bodies drawn: the section is asked of those bodies,
-    // so the far block does not move the plane it is taken at
+    // seen from the other side, and only of the bodies drawn: the section is asked of those bodies
     await pictureOf(host, { section: { plane: XZ, offset: -1, flip: true }, bodies: ['pin'] });
     expect(requests[1].cut?.frame.normal).toEqual([expect.closeTo(0, 12), 1, expect.closeTo(0, 12)]);
     expect(requests[1].cut?.regions.map((region) => region.body)).toEqual(['pin']);
@@ -158,8 +157,10 @@ describe('the operation view_image', () => {
     const ofAll = engine.query('section', { plane: { kind: 'base', plane: 'XZ' }, offset: -1, flip: true, outline: 'polylines', maxPoints: 1_000_000 });
     if (!ofThePin.ok || !ofAll.ok) throw new Error('the section failed');
     expect(requests[1].cut).toEqual(cutOf(ofThePin.result));
-    expect(ofAll.result.below).toBeGreaterThan(ofThePin.result.below);
-    expect(requests[1].cut?.frame.origin).not.toEqual(takenAt(ofAll.result).origin);
+    // the far block, whose box stays clear of the plane, does not move the plane it is taken at
+    // even when it is asked about (X49 of the reviews of 2026-11-30)
+    expect(ofAll.result.below).toBe(ofThePin.result.below);
+    expect(requests[1].cut?.frame.origin).toEqual(takenAt(ofAll.result).origin);
     // in an earlier state the plane cuts what was there then
     await pictureOf(host, { section: { plane: XZ, offset: -52 }, at: 'pin' });
     expect(requests[2].cut?.regions).toEqual([]);

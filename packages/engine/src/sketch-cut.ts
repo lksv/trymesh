@@ -146,7 +146,7 @@ export const CUT_IDS = {
   shortened:
     'features that read a face of a changed curve directly and are not in `moved`: walls along a curve that lost a piece and chamfers and fillets whose edge lost a piece (both also in `patched`), sketches that project an edge of such a face, sketches that project a changed curve that keeps its ID (only the piece that kept it is projected), chamfers and fillets of an edge of such a face with a face of another feature (which piece meets that face is not known from the sketch, so the edge is left as it is), features that name the face of a chamfer or a fillet whose edge was rewritten; in the order of the timeline',
   broken:
-    'features and sections that name what the batch removes or renames: a removed curve or a face of it, a sketch that projects a removed curve or point or a circle that became an arc (its projection keeps its last place, brokenProjection), an axis on it (also of a joint), a copy of a removed curve (a mirror or pattern of the sketch) or a face of it, a wall left with no curve, the straight end of a wall (wallEnd) whose chain no longer ends at that point, a chamfer or a fillet with an edge that no piece has any more and that is left in its list because something names a face of the blend at its place or a later one (a face is named by the place of its edge, so taking the edge out would hand those names to other faces), or because it is the only edge and a list may not be empty; features in the order of the timeline, then the IDs of section entries',
+    'features and sections that name what the batch removes or renames: a removed curve or a face of it, a sketch that projects a removed curve or point or a circle that became an arc (its projection keeps its last place, brokenProjection), a thread on the side face of a circle that became an arc (a thread needs the whole cylinder), an axis on it (also of a joint), a copy of a removed curve (a mirror or pattern of the sketch) or a face of it, a wall left with no curve, the straight end of a wall (wallEnd) whose chain no longer ends at that point, a chamfer or a fillet with an edge that no piece has any more and that is left in its list because something names a face of the blend at its place or a later one (a face is named by the place of its edge, so taking the edge out would hand those names to other faces), or because it is the only edge and a list may not be empty; features in the order of the timeline, then the IDs of section entries',
   entries: ENTRIES_LIST,
 } as const;
 export type CutIds = { [K in keyof typeof CUT_IDS]: Id[] };
@@ -2945,8 +2945,9 @@ export function renamePatches(document: Document, sketch: SketchFeature, renames
 //   became an arc included), or that project a changed curve itself from this sketch (D69, by the
 //   entity references of their entries), not in `moved`.
 // - `broken`: features and sections that name a removed curve or a face of it, an axis on it, a
-//   sketch that projects a removed curve or point or a circle that became an arc (D69), a
-//   point (a `sketchPoint`, a generator's operand) that is no longer an entity of the sketch (an
+//   sketch that projects a removed curve or point or a circle that became an arc (D69), a thread
+//   on the side face of a circle that became an arc (the face is a part of a cylinder now, which a
+//   thread cannot be cut on), a point (a `sketchPoint`, a generator's operand) that is no longer an entity of the sketch (an
 //   own point removed, a copy no entry makes now), or the straight end of a wall whose chain no
 //   longer ends there.
 // Features in the order of the timeline; `broken` then the IDs of section entries.
@@ -2995,7 +2996,8 @@ export function readersOf(document: Document, sketch: Id, changes: CurveChanges,
     // now, shortened when it is a curve that keeps its ID with another extent
     const projected = feature.type === 'sketch' ? Object.entries(feature.external).flatMap(([id, ref]) => kindOf(ref).refs(ref, `external/${id}`)).flatMap((ref) => (ref.kind === 'entity' && ref.sketch === sketch ? [ref.id] : [])) : [];
     const projectionBroken = projected.some((id) => removed.has(sourceOf(id)) || changes.rekinded.includes(sourceOf(id)) || lost(id));
-    if (projectionBroken || faces.some((face) => onSide(face, [...removed])) || sketchLinesIn(feature, sketch).some((line) => removed.has(sourceOf(line))) || points.some(lost) || (after?.type === 'sketch' && wallEndBroken(document, after, changes, faces))) {
+    const threadBroken = feature.type === 'thread' && faces.some((face) => onSide(face, changes.rekinded));
+    if (projectionBroken || threadBroken || faces.some((face) => onSide(face, [...removed])) || sketchLinesIn(feature, sketch).some((line) => removed.has(sourceOf(line))) || points.some(lost) || (after?.type === 'sketch' && wallEndBroken(document, after, changes, faces))) {
       broken.push(feature.id);
       continue;
     }

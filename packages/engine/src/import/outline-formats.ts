@@ -28,7 +28,9 @@ export function outlineEntryId(document: Document, sketch: SketchFeature, file: 
   const base = /^[A-Za-z_]/.test(stem) ? stem : `o_${stem}`;
   const used = new Set([...documentIds(document), ...Object.keys(sketch.external)]);
   let id = base;
-  for (let n = 2; used.has(id) || id === 'origin'; n++) id = `${base}_${n}`;
+  // the names the validator of IDs refuses besides those taken: `origin` and a property every
+  // object has (`constructor.svg`), as `idFromFile`
+  for (let n = 2; used.has(id) || id === 'origin' || id in Object.prototype; n++) id = `${base}_${n}`;
   return id;
 }
 
@@ -597,7 +599,8 @@ export function outlineRevision(before: Record<Id, ImportedCurve>, after: Record
 // implementation). Unchanged when no name is longer.
 function boundedAbout(about: ReadOutline['about']): ReadOutline['about'] {
   const long = (key: string): boolean => key.length > OUTLINE_LIMITS.text;
-  if (!Object.entries(about.layers).some(([layer, types]) => long(layer) || Object.keys(types).some(long)) && !Object.keys(about.skipped).some(long)) return about;
+  const parentsLong = Object.entries(about.parents ?? {}).some(([layer, parents]) => long(layer) || parents.some(long));
+  if (!Object.entries(about.layers).some(([layer, types]) => long(layer) || Object.keys(types).some(long)) && !Object.keys(about.skipped).some(long) && !parentsLong) return about;
   const cut = (key: string): string => (long(key) ? shown(key) : key);
   const into = (target: Record<string, number>, rows: Record<string, number>): Record<string, number> => {
     for (const [key, n] of Object.entries(rows)) target[cut(key)] = (target[cut(key)] ?? 0) + n;
@@ -605,7 +608,12 @@ function boundedAbout(about: ReadOutline['about']): ReadOutline['about'] {
   };
   const layers: Record<string, Record<string, number>> = Object.create(null);
   for (const [layer, types] of Object.entries(about.layers)) into((layers[cut(layer)] ??= Object.create(null) as Record<string, number>), types);
-  return { ...about, layers, skipped: into(Object.create(null) as Record<string, number>, about.skipped) };
+  let parents: Record<string, string[]> | undefined;
+  if (about.parents) {
+    parents = Object.create(null) as Record<string, string[]>;
+    for (const [layer, held] of Object.entries(about.parents)) parents[cut(layer)] = [...new Set([...(parents[cut(layer)] ?? []), ...held.map(cut)])];
+  }
+  return { ...about, layers, ...(parents ? { parents } : {}), skipped: into(Object.create(null) as Record<string, number>, about.skipped) };
 }
 
 // The options of an import name nothing of a model, so they are checked against an empty one.

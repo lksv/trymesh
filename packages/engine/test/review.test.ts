@@ -6,7 +6,9 @@ import { type Deps, type DragTarget, type EvaluateOptions, Evaluator, type Place
 import { FEATURE_TYPE_INFO, MAX_PATTERN_COUNT, atPath, bodyOwner, constraintKey, constraintOperands, constraintPath, curvePoints, documentIds, duplicateOf, entityOf, featureInput, featureRefs, fieldsOf, isDimension, isDriving, withPath, SCHEMA_VERSION } from '../src/document';
 import type { Entity, EntityKind, FeatureRef, FeatureTypeInfo, FieldInfo, RefKind } from '../src/document';
 import { generatorOf, producesTool } from '../src/index';
-import { type OutlineOutcome, importOutline } from '../src/import/outline-formats';
+import { type OutlineOutcome, importOutline, outlineEntryId } from '../src/import/outline-formats';
+import { stl } from '../src/import/stl';
+import { readSvg } from '../src/import/svg';
 import { OUTLINE_REFUSALS, curveProblem } from '../src/imported-curve';
 import { storedCurves } from '../src/references/outline';
 import { DATA_CATALOGS, catalogTable } from '../src/data-catalogs';
@@ -48,7 +50,7 @@ import { type ExactCurve, exactStart, planeLevel } from '../src/recompute/extent
 import type { Loop } from '../src/sketch';
 import { LENGTH_TOLERANCE } from '../src/util';
 import { splinePolyline } from '../src/spline';
-import type { Vec2 } from '../src/types';
+import type { ImportedCurve, Vec2 } from '../src/types';
 import type { EdgeProjection, FaceName } from '../src/types';
 import { midplaneFrame } from '../src/features/plane';
 
@@ -1964,5 +1966,216 @@ describe('the reviews of 2026-11-30: answers and messages of the engine', () => 
     // a gap a weld closes is still advised so
     const narrow = dxfOf(0, 'LINE', 8, '0', 10, 0, 20, 0, 11, 8, 21, 0, 0, 'LINE', 8, '0', 10, 8.5, 20, 0, 11, 20, 21, 0);
     expect(notes(narrow, 0.1)).toContain('import again with weld 0.505 to close the gaps up to it');
+  });
+});
+
+describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
+  const textBytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+  const svgText = (body: string, root = 'width="100mm" height="100mm" viewBox="0 0 100 100"'): string => `<svg xmlns="http://www.w3.org/2000/svg" ${root}>${body}</svg>`;
+  const svgRead = (text: string | Uint8Array, options: Record<string, unknown> = {}) => readSvg(typeof text === 'string' ? textBytes(text) : text, options as never);
+  const refusedWith = (run: () => unknown): string => {
+    try {
+      run();
+      return 'read';
+    } catch (error) {
+      return `${(error as { code?: string }).code}: ${(error as Error).message}`;
+    }
+  };
+  const extent = (curves: { curve: ImportedCurve }[]): [number, number] => {
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const { curve } of curves) for (const [x, y] of curve.type === 'line' ? [curve.a, curve.b] : []) xs.push(x), ys.push(y);
+    return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  };
+
+  // X22: a radius of 0 in one axis is a sharp corner (SVG draws round corners only when both are
+  // above 0); the reader compared 0 with 2 first and left the rect out as elliptical
+  it('svg: a rect with rx="0" and ry="2", or the other way, has sharp corners', () => {
+    for (const radii of ['rx="0" ry="2"', 'rx="2" ry="0"']) {
+      const outcome = importOutline('svg', textBytes(svgText(`<rect width="10" height="8" ${radii}/>`)));
+      expect(outcome.ok && Object.values(outcome.curves).map((c) => c.type), radii).toEqual(['line', 'line', 'line', 'line']);
+    }
+  });
+
+  // X19: the name on the line of `solid` and `endsolid` is no part of the facets; a name with the
+  // word `vertex` in it was read as a corner
+  it('stl: a solid named "vertex" or "my vertex model" is read', () => {
+    const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const tetrahedron = (name: string): string => `solid ${name}\n${faces.map((f) => `facet normal 0 0 0\nouter loop\n${f.map((i) => `vertex ${corners[i].join(' ')}`).join('\n')}\nendloop\nendfacet`).join('\n')}\nendsolid ${name}\n`;
+    for (const name of ['vertex', 'my vertex model', 'VERTEX 1 2 3']) expect((stl.read(textBytes(tetrahedron(name)), {}).corners.length), name).toBe(4 * 9);
+  });
+
+  // X11: an ID of a property every object has (`constructor`) is refused by the validator of IDs,
+  // and the default ID of an outline was taken from the name of the file as it was
+  it('outline: the default ID of a file named after a property of every object is one the validator takes', () => {
+    const doc = apply([{ type: 'addFeature', feature: emptySketch('S', 'S', { kind: 'base', plane: 'XY' }) }]);
+    const sketchFeature = doc.features[0] as SketchFeature;
+    for (const file of ['constructor.svg', 'toString.dxf', 'valueOf.svg', 'hasOwnProperty.svg', 'isPrototypeOf.svg']) {
+      const id = outlineEntryId(doc, sketchFeature, file);
+      expect(id in Object.prototype, `${file} → ${id}`).toBe(false);
+      const read = importOutline('svg', textBytes(svgText('<rect width="10" height="8"/>')));
+      if (!read.ok) throw new Error(read.error.message);
+      expect(() => applyCommand(doc, { type: 'addExternal', sketch: 'S', id, ref: { type: 'outline', curves: read.curves, readWith: read.report.readWith, anchor: 'origin', regions: true } } as Command)).not.toThrow();
+    }
+    expect(outlineEntryId(doc, sketchFeature, 'constructor.svg')).toBe('constructor_2');
+  });
+
+  // C18: the bytes were decoded as UTF-8 without a check: two layers whose names differ in a letter
+  // of windows-1250 became one, a file in UTF-16 was refused as text outside the root
+  it('svg: a file in the encoding of its XML declaration or with a UTF-16 byte order mark is read; one that is not UTF-8 and names none is refused', () => {
+    const head = '<?xml version="1.0" encoding="windows-1250"?>' + svgText('<g id="Vrstva_X"><rect width="1" height="1"/></g><g id="Vrstva_Y"><circle r="1"/></g>');
+    const raw = textBytes(head);
+    raw[head.indexOf('Vrstva_X') + 7] = 0xe8; // č in windows-1250
+    raw[head.indexOf('Vrstva_Y') + 7] = 0xf8; // ř in windows-1250
+    expect(Object.keys(svgRead(raw).about.layers)).toEqual(['Vrstva_č', 'Vrstva_ř']);
+    // the same bytes without the declaration: not read as something else
+    const bare = raw.slice(head.indexOf('<svg'));
+    expect(refusedWith(() => svgRead(bare))).toMatch(/^unreadable: the file is not UTF-8/);
+    // a declaration of an encoding the platform does not know
+    expect(refusedWith(() => svgRead(new Uint8Array([...textBytes('<?xml version="1.0" encoding="x-no-such"?>'), ...bare])))).toMatch(/^unreadable: .*x-no-such/);
+    // a declaration of UTF-8 over bytes that are not
+    expect(refusedWith(() => svgRead(new Uint8Array([...textBytes('<?xml version="1.0" encoding="UTF-8"?>'), ...bare])))).toMatch(/^unreadable: the file is not UTF-8/);
+    // UTF-16 with a byte order mark, little- and big-endian
+    const text = svgText('<g id="Vrstva_č"><circle r="1"/></g>');
+    const utf16 = (big: boolean): Uint8Array => {
+      const out = new Uint8Array(2 + 2 * text.length);
+      out.set(big ? [0xfe, 0xff] : [0xff, 0xfe]);
+      for (let k = 0; k < text.length; k++) {
+        const code = text.charCodeAt(k);
+        out[2 + 2 * k + (big ? 1 : 0)] = code & 0xff;
+        out[2 + 2 * k + (big ? 0 : 1)] = code >> 8;
+      }
+      return out;
+    };
+    for (const big of [false, true]) {
+      const read = svgRead(utf16(big));
+      expect([read.curves.length, Object.keys(read.about.layers)], big ? 'UTF-16BE' : 'UTF-16LE').toEqual([1, ['Vrstva_č']]);
+    }
+  });
+
+  // X05: a transform on the root (SVG 2) was dropped; it is the transform of the content
+  it('svg: a transform on the root applies to the drawing as on a group', () => {
+    const rect = '<rect width="10" height="5"/>';
+    const atRoot = svgRead(svgText(rect, 'width="100mm" height="100mm" viewBox="0 0 100 100" transform="scale(2)"'));
+    const onGroup = svgRead(svgText(`<g transform="scale(2)">${rect}</g>`));
+    expect(extent(atRoot.curves)).toEqual([20, 10]);
+    expect(atRoot.curves).toEqual(onGroup.curves);
+    expect(refusedWith(() => svgRead(svgText(rect, 'width="100mm" height="100mm" viewBox="0 0 100 100" transform="shear(2)"')))).toMatch(/^unreadable: the root: the transform shear/);
+  });
+
+  // X21: every child of a `switch` was read, where SVG renders only the first that applies
+  it('svg: a switch reads its first child that draws, not the others', () => {
+    const read = svgRead(svgText('<switch><desc>fallbacks</desc><rect width="10" height="5"/><circle r="3"/><g id="other"><line x2="1"/></g></switch><circle r="1"/>'));
+    expect(read.curves.map((c) => c.curve.type)).toEqual(['line', 'line', 'line', 'line', 'circle']);
+    expect(Object.keys(read.about.layers)).toEqual(['']);
+    // a group as the first child is read whole; a switch in a switch chooses again
+    const nested = svgRead(svgText('<switch><g id="first"><circle r="1"/><circle r="2"/></g><circle r="3"/></switch><switch><switch><line x2="1"/><circle r="4"/></switch><circle r="5"/></switch>'));
+    expect(nested.curves.map((c) => c.curve.type)).toEqual(['circle', 'circle', 'line']);
+  });
+
+  // X54: an arc of 5e-10° on a radius of 1e8 mm was read as a whole circle (2e8 mm across): the
+  // angles were taken as equal within 1e-9°, not within their rounding
+  it('dxf: a short arc with a positive extent stays an arc; a whole turn written with decimals is a circle', () => {
+    const dxfOf = (...entities: (string | number)[][]): Uint8Array => textBytes(['0', 'SECTION', '2', 'ENTITIES', ...entities.flat().map(String), '0', 'ENDSEC', '0', 'EOF', ''].join('\n'));
+    const ARC = (r: number, from: number | string, to: number | string): (string | number)[] => [0, 'ARC', 8, '0', 10, 0, 20, 0, 40, r, 50, from, 51, to];
+    const types = (outcome: OutlineOutcome): string[] => (outcome.ok ? Object.values(outcome.curves).map((c) => c.type) : [outcome.error.message]);
+    expect(types(importOutline('dxf', dxfOf(ARC(1e8, 0, 5e-10)), { weld: 0 }))).toEqual(['arc']);
+    expect(types(importOutline('dxf', dxfOf(ARC(1e8, 0, 1e-8)), { weld: 0 }))).toEqual(['arc']);
+    for (const [from, to] of [['0.1', '360.1'], ['12.345678', '372.345678'], ['-170.3', '189.7'], ['45', '45']]) expect(types(importOutline('dxf', dxfOf(ARC(1, from, to)), { weld: 0 })), `${from} to ${to}`).toEqual(['circle']);
+  });
+
+  // X42: a group asked for holds every group in it; the report says which group a layer lies in, so
+  // a form can show a nested layer as held by the group around it
+  it('svg: the report gives the group each nested layer lies in', () => {
+    const text = svgText('<g id="Parent"><line x2="10"/><g id="Child"><circle cx="50" cy="50" r="5"/><g id="Deep"><circle r="1"/></g></g></g><g id="Child"><circle r="2"/></g><g id="Lone"><g id="Under"><circle r="3"/></g></g>');
+    const about = svgRead(text).about;
+    expect(Object.keys(about.layers)).toEqual(['Parent', 'Child', 'Deep', 'Under']);
+    // `Child` lies in `Parent` and also outside any named group (''); `Lone` holds no shape of its own
+    expect(about.parents).toEqual({ Child: ['Parent', ''], Deep: ['Child'], Under: ['Lone'] });
+    expect(svgRead(svgText('<g id="a"><circle r="1"/></g>')).about.parents).toBeUndefined();
+    // the meaning of the choice stays: `Parent` brings `Child` and `Deep` that lie in it
+    expect(svgRead(text, { layers: ['Parent'] }).curves.map((c) => c.layer)).toEqual(['Parent', 'Child', 'Deep']);
+  });
+
+  // X21, the review of the fix: the first child was taken whatever its conditions, so the
+  // Illustrator pattern (a foreignObject that requires an extension, then the drawing) read nothing,
+  // and the branches passed over were counted nowhere
+  it('svg: a switch takes the first child whose conditions pass for a viewer with no extensions and English, and counts the others', () => {
+    const kinds = (text: string) => {
+      const read = svgRead(svgText(text));
+      return [read.curves.map((c) => c.curve.type).join(','), { ...read.about.skipped }];
+    };
+    const illustrator = '<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/" x="0" y="0" width="1" height="1"><i:pgfRef xmlns:i="x" xlink:href="#a"/></foreignObject><g><rect width="10" height="5"/><circle r="3"/></g></switch>';
+    expect(kinds(illustrator)).toEqual(['line,line,line,line,circle', { 'switch (branch not taken)': 1 }]);
+    // an empty requiredExtensions fails too; requiredFeatures is not tested
+    expect(kinds('<switch><circle r="1" requiredExtensions=""/><circle r="2" requiredFeatures="http://www.w3.org/TR/SVG11/feature#Shape"/></switch>')).toEqual(['circle', { 'switch (branch not taken)': 1 }]);
+    // languages: de fails, en-GB passes, the default after it is passed over
+    const language = '<switch><line x2="1" systemLanguage="de"/><circle r="2" systemLanguage="fr, en-GB"/><circle r="3"/></switch>';
+    expect(kinds(language)).toEqual(['circle', { 'switch (branch not taken)': 2 }]);
+    expect(svgRead(svgText(language)).curves.map((c) => (c.curve as { radius: number }).radius)).toEqual([2]);
+    expect(kinds('<switch><line x2="1" systemLanguage=""/><line x2="2" systemLanguage="de"/><circle r="3"/></switch>')).toEqual(['circle', { 'switch (branch not taken)': 2 }]);
+    // draw.io: a foreignObject with requiredFeatures first (taken: it is listed), then the text
+    expect(kinds('<switch><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" width="1" height="1"><div xmlns="http://www.w3.org/1999/xhtml">A</div></foreignObject><text>A</text></switch>')).toEqual(['', { foreignObject: 1, 'switch (branch not taken)': 1 }]);
+    // nested: the inner switch passes over its English-less child, the outer one its second child
+    expect(kinds('<switch><switch><circle r="1" systemLanguage="cs"/><line x2="1"/></switch><circle r="5"/></switch>')).toEqual(['line', { 'switch (branch not taken)': 2 }]);
+    // a branch on a layer that is not read is not counted; one that is a group asked for is
+    const layered = '<g id="cut"><switch><circle r="1"/><circle r="2"/></switch></g><switch><circle r="3"/><g id="cut2"><line x2="1"/></g></switch>';
+    expect({ ...svgRead(svgText(layered), { layers: ['cut'] }).about.skipped }).toEqual({ 'switch (branch not taken)': 1 });
+    expect({ ...svgRead(svgText(layered), { layers: ['cut2'] }).about.skipped }).toEqual({ 'switch (branch not taken)': 1 });
+    expect({ ...svgRead(svgText(layered), { layers: ['other'] }).about.skipped }).toEqual({});
+  });
+
+  // X19, the review of the fix: a file on one line lost its facets to the name of the solid
+  it('stl: a solid written on one line keeps its facets; a name with the word facet keeps its name', () => {
+    const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const facets = (end: string) => faces.map((f) => `facet normal 0 0 0${end}outer loop${end}${f.map((i) => `vertex ${corners[i].join(' ')}`).join(end)}${end}endloop${end}endfacet`).join(end);
+    expect(stl.read(textBytes(`solid x ${facets(' ')} endsolid x`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid my vertex model ${facets(' ')} endsolid my vertex model`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid my facet model\n${facets('\n')}\nendsolid my facet vertex model\n`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid facet facet vertex\n${facets('\n')}\nendsolid\n`), {}).corners.length).toBe(4 * 9);
+  });
+
+  // C18, the review of the fix: UTF-16 without a byte order mark was "a < that starts no tag" or
+  // garbage, and a UTF-8 byte order mark before bytes that are not UTF-8 said nothing of it
+  it('svg: UTF-16 without a byte order mark and a UTF-8 mark before other bytes are refused by name', () => {
+    const text = svgText('<circle r="1"/>');
+    const utf16 = (big: boolean, prefix = ''): Uint8Array => {
+      const all = prefix + text;
+      const out = new Uint8Array(2 * all.length);
+      for (let k = 0; k < all.length; k++) out[2 * k + (big ? 1 : 0)] = all.charCodeAt(k);
+      return out;
+    };
+    for (const big of [false, true]) expect(refusedWith(() => svgRead(utf16(big)))).toMatch(/^unreadable: the file is UTF-16 without a byte order mark/);
+    // a declaration of UTF-16 over bytes that are neither UTF-8 nor marked
+    const declared = new Uint8Array([...textBytes('<?xml version="1.0" encoding="UTF-16"?>'), ...textBytes(text)]);
+    declared[declared.length - 3] = 0xe8;
+    expect(refusedWith(() => svgRead(declared))).toMatch(/^unreadable: the file is UTF-16 without a byte order mark/);
+    const marked = new Uint8Array([0xef, 0xbb, 0xbf, ...textBytes('<svg id="Vrstva_X"/>')]);
+    marked[marked.length - 4] = 0xe8;
+    expect(refusedWith(() => svgRead(marked))).toMatch(/^unreadable: the file begins with the byte order mark of UTF-8 and is not UTF-8/);
+  });
+
+  // the second review of the fixes: a branch not taken was counted by the layer around the switch,
+  // not by its own (X21); UTF-16 without a mark after white space was "text outside the root" (C18);
+  // `facet normal` inside the name of a solid started a facet (X19)
+  it('the second review: the count of a branch by its own layer, UTF-16 after white space, facet normal in a name', () => {
+    const branches = (layers: string[]) => ({ ...svgRead(svgText('<switch><line x2="1"/><g id="X"><circle r="2"/></g></switch>'), { layers }).about.skipped });
+    expect(branches([''])).toEqual({});
+    expect(branches(['X'])).toEqual({ 'switch (branch not taken)': 1 });
+    expect({ ...svgRead(svgText('<switch><line x2="1"/><line x2="2"/></switch>'), { layers: [''] }).about.skipped }).toEqual({ 'switch (branch not taken)': 1 });
+    const text = `\n${svgText('<circle r="1"/>')}`;
+    for (const big of [false, true]) {
+      const out = new Uint8Array(2 * text.length);
+      for (let k = 0; k < text.length; k++) out[2 * k + (big ? 1 : 0)] = text.charCodeAt(k);
+      expect(refusedWith(() => svgRead(out)), big ? 'UTF-16BE' : 'UTF-16LE').toMatch(/^unreadable: the file is UTF-16 without a byte order mark/);
+    }
+    const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const facets = (end: string) => faces.map((f) => `facet normal 0 0 0${end}outer loop${end}${f.map((i) => `vertex ${corners[i].join(' ')}`).join(end)}${end}endloop${end}endfacet`).join(end);
+    expect(stl.read(textBytes(`solid my facet normal vertex model\n${facets('\n')}\nendsolid my facet normal vertex model\n`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid x ${facets(' ')} endsolid x`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid facet normal ${facets(' ')} endsolid`), {}).corners.length).toBe(4 * 9);
   });
 });

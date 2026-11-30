@@ -1127,3 +1127,88 @@ describe('the reviews of 2026-11-30: the forms and the display of the app', () =
     expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toMatch(/<html lang="en">/);
   });
 });
+
+describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
+  const panelText = (h: Harness): string => h.document.getElementById('panel')?.textContent ?? '';
+  const statusText = (h: Harness): string => h.document.getElementById('status')?.textContent ?? '';
+  // the file input of the draft given a file of these bytes, as a user picks one
+  async function pick(h: Harness, name: string, content: string | Uint8Array): Promise<void> {
+    const input = h.document.getElementById('outline-file') as HTMLInputElement;
+    const FileOf = (h.document.defaultView as unknown as { File: typeof File }).File;
+    Object.defineProperty(input, 'files', { value: [new FileOf([content as BlobPart], name)], configurable: true });
+    const before = panelText(h);
+    h.type(input, '', true);
+    for (let i = 0; i < 200 && panelText(h) === before && !statusText(h).includes(name); i++) await new Promise((done) => setTimeout(done, 5));
+  }
+  const layerBox = (h: Harness, starts: string): HTMLInputElement => {
+    const label = Array.from(h.document.querySelectorAll<HTMLLabelElement>('#panel label.check')).find((l) => l.textContent?.startsWith(starts));
+    if (!label) throw new Error(`no checkbox ${starts}`);
+    return label.querySelector('input') as HTMLInputElement;
+  };
+  const flip = (h: Harness, input: HTMLInputElement): void => {
+    input.checked = !input.checked;
+    input.dispatchEvent(new (h.document.defaultView as unknown as typeof globalThis).Event('change'));
+  };
+  async function inSketch(): Promise<Harness> {
+    const h = (harness = await startApp());
+    h.engine.execute({ type: 'addFeature', feature: emptySketch('s', 'Sketch 1', { kind: 'base', plane: 'XY' }) } as Command);
+    h.row('Sketch 1').dispatchEvent(new (h.document.defaultView as unknown as typeof globalThis).MouseEvent('dblclick'));
+    return h;
+  }
+  const svg = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">${body}</svg>`;
+
+  // X42: unchecking a group nested in a checked one changed nothing (the group asked for holds
+  // it), while its box said it was left out; it is shown checked and cannot be unchecked now
+  it('a layer nested in a checked group is shown checked and cannot be unchecked', async () => {
+    const h = await inSketch();
+    await pick(h, 'nested.svg', svg('<g id="Parent"><line x2="10"/><g id="Child"><circle cx="50" cy="50" r="5"/></g></g><g id="Other"><circle r="2"/></g>'));
+    const state = (): [string, boolean, boolean][] => ['Parent', 'Child', 'Other'].map((name) => [name, layerBox(h, name).checked, layerBox(h, name).disabled]);
+    expect(state()).toEqual([['Parent', true, false], ['Child', true, true], ['Other', true, false]]);
+    // without the group around it the layer is a choice of its own again, and keeps it
+    flip(h, layerBox(h, 'Parent'));
+    expect(state()).toEqual([['Parent', false, false], ['Child', true, false], ['Other', true, false]]);
+    flip(h, layerBox(h, 'Child'));
+    expect(state()).toEqual([['Parent', false, false], ['Child', false, false], ['Other', true, false]]);
+    expect(panelText(h)).toContain('1 circle');
+    // the group checked again brings it, and the box says so
+    flip(h, layerBox(h, 'Parent'));
+    expect(state()).toEqual([['Parent', true, false], ['Child', true, true], ['Other', true, false]]);
+    h.press('panel', 'Place');
+    const entry = (h.engine.getState().document.features[0] as SketchFeature).external.nested as SketchOutline;
+    expect(Object.values(entry.curves).map((c) => c.type).sort()).toEqual(['circle', 'circle', 'line']);
+  });
+
+  // C18: the bytes of a file picked in the app were decoded as UTF-8 without a check, so two layers
+  // of windows-1250 became one; the declaration of the file is honoured now, as by the server
+  it('a picked SVG in the encoding its XML declaration names shows its layers apart', async () => {
+    const h = await inSketch();
+    const text = `<?xml version="1.0" encoding="windows-1250"?>${svg('<g id="Vrstva_X"><rect width="1" height="1"/></g><g id="Vrstva_Y"><circle r="1"/></g>')}`;
+    const raw = new TextEncoder().encode(text);
+    raw[text.indexOf('Vrstva_X') + 7] = 0xe8; // č
+    raw[text.indexOf('Vrstva_Y') + 7] = 0xf8; // ř
+    await pick(h, 'layers.svg', raw);
+    expect(layerBox(h, 'Vrstva_č').checked).toBe(true);
+    expect(layerBox(h, 'Vrstva_ř').checked).toBe(true);
+    // the same bytes without the declaration are refused with what to do
+    h.press('panel', 'Cancel');
+    await pick(h, 'bare.svg', raw.slice(text.indexOf('<svg')));
+    expect(panelText(h)).toContain('unreadable: svg: the file is not UTF-8');
+  });
+
+  // X42, the review of the fix: a layer with one place inside a checked group and another outside
+  // any was shown free and unchecked while its part inside the group was read
+  it('a layer only partly inside a checked group keeps its box and says that its part inside is read with the group', async () => {
+    const h = await inSketch();
+    await pick(h, 'partly.svg', svg('<g id="Parent"><line x2="10"/><g id="Child"><circle r="1"/></g></g><g id="Child"><circle cx="50" r="2"/></g><g id="Other"><circle cx="80" r="3"/></g>'));
+    const label = (): string => Array.from(h.document.querySelectorAll<HTMLLabelElement>('#panel label.check')).find((l) => l.textContent?.startsWith('Child'))?.textContent ?? '';
+    // all checked: no note, and the box is free (its place outside Parent is its own choice)
+    expect([layerBox(h, 'Child').checked, layerBox(h, 'Child').disabled, label()]).toEqual([true, false, 'Child (2 circle)']);
+    flip(h, layerBox(h, 'Child'));
+    expect([layerBox(h, 'Child').checked, layerBox(h, 'Child').disabled]).toEqual([false, false]);
+    expect(label()).toBe('Child (2 circle) (its part inside Parent is read with it)');
+    expect(panelText(h)).toContain('1 line, 2 circles');
+    // without Parent the note goes
+    flip(h, layerBox(h, 'Parent'));
+    expect(label()).toBe('Child (2 circle)');
+  });
+});

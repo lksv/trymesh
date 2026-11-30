@@ -3,5 +3,5 @@
 // Node have. Only what the engine calls; the root type check reads the full ones of DOM.
 interface TextEncoder { encode(input?: string): Uint8Array }
 declare var TextEncoder: { new (): TextEncoder };
-interface TextDecoder { decode(input?: Uint8Array): string }
+interface TextDecoder { readonly encoding: string; decode(input?: Uint8Array): string }
 declare var TextDecoder: { new (label?: string, options?: { fatal?: boolean }): TextDecoder };

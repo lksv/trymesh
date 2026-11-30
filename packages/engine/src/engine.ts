@@ -70,6 +70,7 @@ export function createEngine(deps: EngineDeps): Engine {
       do {
         again = false;
         const current = state(document, evaluation);
+        // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: a listener may subscribe or unsubscribe
         for (const listener of [...listeners]) {
           try {
             listener(current);

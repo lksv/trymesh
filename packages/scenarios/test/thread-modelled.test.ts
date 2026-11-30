@@ -9,7 +9,7 @@ import { createManifoldKernel } from '@trymesh/kernel-manifold';
 import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
 import { describe, expect, it } from 'vitest';
 import { newEngine, run } from './kit';
-import { M10, blindHole, bodyPattern, bore, box, chamfer, combine, hole, messageOf, mirrorIn, preview, rod, rodSide, statusOf, thread, threadsOf, top } from './thread-kit';
+import { M10, blindHole, bodyPattern, bore, box, chamfer, hole, messageOf, mirrorIn, preview, rod, rodSide, statusOf, thread, threadsOf, top } from './thread-kit';
 
 const names = (state: EngineState, body: Id): string[] => [...new Set(state.evaluation.bodies[body].faces.map((f) => { const n = state.evaluation.faceNames[f.id]; return `${n.feature}/${n.role}${n.role === 'threadFlank' ? `/${n.side}` : ''}${'end' in n ? `/${n.end}` : ''}`; }))].sort();
 const surfaceOf = (state: EngineState, body: Id, name: Partial<FaceName>) => {

@@ -3,7 +3,7 @@
 // what the evaluation publishes of them. The step of the feature is features/thread.ts; the design
 // is docs/d36/7a-thread/design.md, the rules as implemented docs/architecture/thread.md.
 import { type FaceInfo, type RigidTransform, compose, mirrors, transformPoint, transformVector } from '../solid';
-import type { CopyTag, FaceName, Facts, Id, Solid, ThreadEnd, ThreadFeature, ThreadResult, Vec3 } from '../types';
+import type { CopyTag, FaceName, Facts, Id, Solid, ThreadFeature, ThreadResult, Vec3 } from '../types';
 import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, add3, cross3, dot3, faceKey, len3, mul3, sub3, unit3 } from '../util';
 import { bandOf } from './body-boolean';
 import type { State } from './state';
@@ -450,7 +450,7 @@ export function threadRecords(feature: ThreadFeature, state: State, solid: Solid
       listed.forEach((entry, i) => {
         const common = entry.name.copy?.length ?? 0;
         if (tags.length <= common) return;
-        const stripped: FaceName = common ? { ...name, copy: tags.slice(0, common) } : (({ copy: _, ...rest }) => rest as FaceName)(name);
+        const stripped: FaceName = common ? { ...name, copy: tags.slice(0, common) } : (({ copy: _copy, ...rest }) => rest as FaceName)(name);
         if (faceKey(stripped) !== keys[i]) return;
         if (!tags.slice(common).every((tag) => state.copyTransforms.has(copyKey(tag)))) return;
         if (!best || common > best.common) best = { of: i, common };

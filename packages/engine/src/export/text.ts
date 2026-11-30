@@ -100,6 +100,7 @@ export function xmlText(text: string): string {
 // a line break) as a space, so no field holds one; a field with a comma or a double quote in double
 // quotes, a double quote inside it doubled. No other field is quoted.
 export function csvField(value: string): string {
+  // oxlint-disable-next-line no-control-regex -- the control characters are what is replaced
   const text = value.replace(/[\u0000-\u001f\u007f]/g, ' ');
   return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }

@@ -257,7 +257,7 @@ export const mass: QuerySpec<typeof MASS_ARGS, MassProperties> = {
     if (pieces.length === 0) {
       const ids = skipped.map((entry) => entry.body).join(', ');
       if (skipped.every((entry) => entry.reason === 'auxiliary')) throw new QueryFailure('failed', `bodies: every ${args.bodies ? 'listed ' : ''}body is auxiliary and has no mass (${ids})`, ['bodies']);
-      throw new QueryFailure('failed', `bodies: no body has a mass: ${skipped.map((entry) => `${entry.body} (${entry.reason === 'auxiliary' ? 'auxiliary' : 'a reference part with no mass or density of its own: set its mass, or list the bodies in \`bodies\` to weigh it with \`density\`'})`).join(', ')}`, ['bodies']);
+      throw new QueryFailure('failed', `bodies: no body has a mass: ${skipped.map((entry) => `${entry.body} (${entry.reason === 'auxiliary' ? 'auxiliary' : 'a reference part with no mass or density of its own: set its mass, or list the bodies in `bodies` to weigh it with `density`'})`).join(', ')}`, ['bodies']);
     }
     // a fill factor that reached no body was meant for something: say so instead of ignoring it
     if (args.fill !== 1 && bodies.every((body) => body.fill === 1)) {

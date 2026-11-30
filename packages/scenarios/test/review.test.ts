@@ -195,7 +195,9 @@ describe('queries and exports: callers that are not typed', () => {
 
   it('a hole in a list is an item that is not there, not one to skip', () => {
     const engine = plate();
+    // oxlint-disable-next-line unicorn/no-new-array -- an array of holes is the case
     expect(failure(engine.query('interference', { bodies: new Array(2) }))).toEqual(['invalidArguments', ['bodies', 0], 'interference: bodies[0]: the ID of a body is expected']);
+    // oxlint-disable-next-line unicorn/no-new-array -- an array of holes is the case
     expect(failure(engine.export('stl', { bodies: new Array(1) }))).toEqual(['invalidArguments', ['bodies', 0], 'stl: bodies[0]: the ID of a body is expected']);
   });
 

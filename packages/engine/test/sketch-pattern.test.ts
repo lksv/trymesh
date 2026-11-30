@@ -8,7 +8,7 @@ import { applyCommand, emptyDocument, emptySketch, entityOf, entryInput, fieldsO
 import { entryOrder, positionJoins } from '../src/references/derive';
 import { entityIndex } from '../src/references/index';
 import { sketchWorld, toolBase } from '../src/references/world';
-import { type SketchCurve, type SketchGeometry, detectProfile, joinsOf, profileOf } from '../src/sketch';
+import { type SketchCurve, type SketchGeometry, joinsOf, profileOf } from '../src/sketch';
 import { type CurveChanges, contactFix, copyParts, curvePredicates, entryCommands, entryPatches, piecesOf, readersOf, reshapedProbes, sameTransform } from '../src/sketch-cut';
 import type { Command, Constraint, Curve, Document, ExternalRef, Id, Input, SketchFeature, SketchPattern, SketchResult } from '../src/types';
 import { LENGTH_TOLERANCE } from '../src/util';

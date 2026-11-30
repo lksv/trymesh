@@ -21,7 +21,6 @@ const built = (...commands: Parameters<typeof batch>): { engine: Engine; state: 
   const engine = newEngine();
   return { engine, state: run(engine, batch(...commands)) };
 };
-const TOP: FaceName = { feature: 'A', role: 'endCap' };
 
 describe('combine: a boolean of finished bodies', () => {
   it('a union of two boxes: one body under the target, faces under their names, the tool used up', () => {

@@ -43,7 +43,7 @@ export function previewJudge(engine: Engine, sketch: Id, commands: Command[], ex
 
 // A command of a unit as the converter makes it: the command, and what a dimension measures.
 // (the engine refuses a key a command does not have, D86: every note of the converter is taken off)
-export const strip = ({ measured, record, dupOf, conflictsWith, pair, spoke, ...c }: any): Command => c;
+export const strip = ({ measured: _measured, record: _record, dupOf: _dupOf, conflictsWith: _conflictsWith, pair: _pair, spoke: _spoke, ...c }: any): Command => c;
 
 // The ladder: all units with their expressions; else one by one in Onshape's order, a unit with its
 // expressions, else with its dimensions as their measured numbers, else refused. A unit is kept or
@@ -289,6 +289,7 @@ export function impliedConstraints(engine: Engine, sketch: Id, records: Constrai
   let kept = false;
   if (cur.size < first.breaks.size) {
     // the last pass: every removal put back in turn stays back when the probe is then no worse
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: the loop splices the list
     for (const g of [...gone]) {
       const r = engine.execute({ type: 'addConstraint', sketch, id: g.id, constraint: g.constraint } as Command);
       if (!r.ok) continue;

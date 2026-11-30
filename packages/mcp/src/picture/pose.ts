@@ -50,6 +50,7 @@ export function placedSegments(segments: ArrayLike<number>, t: RigidTransform | 
   if (!t) return segments;
   const known = SEGMENTS.get(segments as object);
   if (known && known.t === t) return known.out;
+  // oxlint-disable-next-line unicorn/no-new-array -- allocated at its length, filled below
   const out: number[] = new Array(segments.length);
   for (let i = 0; i < segments.length; i += 3) {
     const p = placePoint(t, segments[i], segments[i + 1], segments[i + 2]);

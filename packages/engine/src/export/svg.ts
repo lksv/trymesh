@@ -40,7 +40,7 @@ export function svgText(outline: Outline, nameOf: (body: Id) => string): string 
     `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${SVG.namespace}" version="1.1" width="${plain(width)}mm" height="${plain(height)}mm" viewBox="${plain(min[0] - margin)} ${plain(-max[1] - margin)} ${plain(width)} ${plain(height)}">\n`,
     `<g fill="none" stroke="${SVG.stroke.color}" stroke-width="${SVG.stroke.width}">\n`,
   ];
-  for (const body of [...new Set(outline.loops.map((loop) => loop.body))]) {
+  for (const body of new Set(outline.loops.map((loop) => loop.body))) {
     parts.push(`<g><title>${xmlText(nameOf(body))}</title>\n`);
     for (const loop of outline.loops.filter((one) => one.body === body)) {
       const kind = loop.hole ? 'hole' : 'outer';

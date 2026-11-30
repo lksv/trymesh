@@ -9,7 +9,7 @@ trymesh is an experiment in **how far one can get with Claude Fable 5.2**. The o
 - **Claude Fable 5.2** did the architecture, the designs of the work packages and the design reviews.
 - **Claude Opus 5.5** implemented much of the code, ran the code reviews and made the fixes. Some designs were also reviewed by other vendors' models.
 
-Of the 660 commits, 297 are co-authored by Fable 5.2 and 310 by Opus 5.5. The whole history covers 13 to 30 November 2026.
+Of the 667 commits, 304 are co-authored by Fable 5.2 and 310 by Opus 5.5. The whole history covers 13 to 30 November 2026.
 
 The work followed a fixed procedure for each point of work (see [CLAUDE.md](CLAUDE.md)):
 
@@ -75,6 +75,7 @@ pnpm install
 pnpm dev            # the app on http://localhost:5173
 pnpm test           # all tests (Vitest)
 pnpm typecheck
+pnpm lint           # Oxlint, its rules of correctness
 pnpm mcp:build      # bundle the MCP server to packages/mcp/dist/server.js
 ```
 

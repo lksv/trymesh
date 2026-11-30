@@ -36,7 +36,7 @@ export async function openOutline(host: SketchHost, m: SketchMode, file: File, r
   const entry = replace !== undefined ? (feature?.external[replace] as SketchOutline | undefined) : undefined;
   const storedWith = entry?.readWith;
   const stored = storedWith?.format === format;
-  const options = stored ? (({ format: _, ...rest }) => rest)(storedWith) : {};
+  const options = stored ? (({ format: _format, ...rest }) => rest)(storedWith) : {};
   const bytes = await host.readFile(file, 'bytes');
   if (bytes === undefined) return;
   // the sketch was left while the file was read: the draft would go to a form nobody sees
@@ -114,7 +114,8 @@ export function outlineDraftPanel(host: SketchHost, m: SketchMode, feature: Sket
       ...layers.map(([name, types]) => {
         const holds = held(name);
         const box = h('input', { type: 'checkbox', checked: chosen.has(name) || holds, disabled: holds, title: holds ? `Read with ${parents[name].join(', ')}: a group holds every group in it.` : '', onchange: () => {
-          box.checked ? chosen.add(name) : chosen.delete(name);
+          if (box.checked) chosen.add(name);
+          else chosen.delete(name);
           const all = layers.every(([layer]) => chosen.has(layer) || held(layer));
           draft.options = { ...draft.options, layers: all ? undefined : layers.map(([layer]) => layer).filter((layer) => chosen.has(layer)) };
           if (!all && chosen.size === 0) draft.options.layers = [name];

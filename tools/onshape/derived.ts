@@ -155,12 +155,12 @@ export function planEntries(feature: any, geom: any, forbidden: Set<number>, ec:
     for (const o of list) {
       if (o === plan.constraint) continue;
       const q = params(o);
-      const ops = o.parameters.filter((x: any) => /^local/.test(x.parameterId) && typeof x.value === 'string' && !/^localInstance/.test(x.parameterId)).map((x: any) => x.value as string);
-      const instanceOps = o.parameters.filter((x: any) => /^localInstance/.test(x.parameterId)).map((x: any) => x.value as string);
+      const ops = o.parameters.filter((x: any) => String(x.parameterId).startsWith('local') && typeof x.value === 'string' && !String(x.parameterId).startsWith('localInstance')).map((x: any) => x.value as string);
+      const instanceOps = o.parameters.filter((x: any) => String(x.parameterId).startsWith('localInstance')).map((x: any) => x.value as string);
       const hit = [...ops, ...instanceOps].filter((v) => plan.images.has(v));
       if (!hit.length) continue;
       if (/PATTERN|MIRROR/.test(o.constraintType) && instanceOps.length + ops.length && (/PATTERN/.test(o.constraintType) || E.get(q.localFirst?.value)?.sketchEntityType !== 'skPoint')) return `an image is a seed or an instance of another ${/PATTERN/.test(o.constraintType) ? 'pattern' : 'mirror'}`;
-      const external = o.parameters.some((x: any) => /^external/.test(x.parameterId));
+      const external = o.parameters.some((x: any) => String(x.parameterId).startsWith('external'));
       // the copies of one point are one point: a coincidence of two images of one instance whose seed points are one point
       if (o.constraintType === 'COINCIDENT' && hit.length === 2 && ops.length === 2 && !external) {
         const [ia, ib] = hit.map((v) => plan.info.get(v));

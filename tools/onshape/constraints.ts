@@ -61,12 +61,12 @@ export function whatOf(c: any, entityType: Map<string, string>): string {
 export function operandsOf(c: any, ctx: MapContext): OperandRecord[] {
   const out: OperandRecord[] = [];
   for (const q of c.parameters) {
-    if (/^localInstance/.test(q.parameterId)) continue;
-    if (/^local/.test(q.parameterId) && typeof q.value === 'string') {
+    if (String(q.parameterId).startsWith('localInstance')) continue;
+    if (String(q.parameterId).startsWith('local') && typeof q.value === 'string') {
       const k = ctx.entityType.get(q.value);
       const category: Category | undefined = ctx.split.has(q.value) ? 'split' : k === 'arc' && !ctx.kind.has(q.value) ? 'arc' : k === 'other' ? 'spline' : undefined;
       out.push({ param: q.parameterId, id: q.value, external: false, ...(category ? { category } : {}) });
-    } else if (/^external/.test(q.parameterId))
+    } else if (String(q.parameterId).startsWith('external'))
       for (const id of externalIds(q)) {
         const cls = ctx.ops.classify(id);
         out.push({ param: q.parameterId, id, external: true, category: categoryOf(cls), decoded: classText(cls) });
@@ -155,7 +155,7 @@ export function mapConstraints(ctx: MapContext, list: any[]): { records: Constra
     const plan = ctx.plans.find((x) => x.constraint === c);
     if (plan && !plan.why) return void Object.assign(rec, { fate: 'entry', detail: plan.type });
     if (ctx.plans.some((x) => !x.why && x.exempt.has(c))) return void Object.assign(rec, { fate: 'shared', detail: 'by copies' });
-    if (plan?.why) rec.extra = { ...(rec.extra ?? {}), entry: plan.why };
+    if (plan?.why) rec.extra = { ...rec.extra, entry: plan.why };
     // a pattern that is no entry: by spokes
     if (/PATTERN/.test(t)) {
       if (!plan || c.constraintType !== 'CIRCULAR_PATTERN' || p.openPattern?.value) return lose(plan?.why);
@@ -195,7 +195,6 @@ export function mapConstraints(ctx: MapContext, list: any[]): { records: Constra
     for (const x of [A0, B0, M0]) if (x && 'lost' in x) return lose(x.detail, x.lost);
     const [A, B, M] = [A0, B0, M0] as (Operand | undefined)[];
     const before = out.length;
-    const ownPoint = (o: Operand) => !o.ext;
     const direction = p.direction?.value ?? 'MINIMUM';
     const isRound = (o?: Operand) => o?.k === 'circle' || o?.k === 'arc';
     const isCurve = (o?: Operand) => o?.k === 'line' || isRound(o);
@@ -330,7 +329,6 @@ export function mapConstraints(ctx: MapContext, list: any[]): { records: Constra
   // read off the written positions; the count is a number.
   function spokes(plan: EntryPlan) {
     const E = ctx.entities;
-    const p = params(plan.constraint);
     const isPoint = (v: string) => E.get(v)?.sketchEntityType === 'skPoint';
     let pivot: Id | undefined = plan.pivot ? ctx.rep.get(plan.pivot) : undefined;
     if (!pivot && plan.pivotExternal) { const k = knownOperand(plan.pivotExternal, ctx.frame); if (k && !('lost' in k) && k.k === 'point') pivot = k.id; }
@@ -381,7 +379,7 @@ export function mapConstraints(ctx: MapContext, list: any[]): { records: Constra
       for (let j = 1; j < r.length; j++) { const im = local(r[j]); if (im && (im.k === 'circle' || im.k === 'arc')) add({ type: 'equalRadius', a: s0.id, b: im.id }); }
     }
     rec.detail = 'by spokes';
-    rec.extra = { ...(rec.extra ?? {}), count: n, sense };
+    rec.extra = { ...rec.extra, count: n, sense };
   }
 
   // an angle of two lines: trymesh measures from the direction of `a` to that of `b`,

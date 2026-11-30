@@ -117,7 +117,7 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
           // that the derived sketch's constraints name and this studio does not derive is copied
           // first, as a sketch of construction use, so the operands are found in it.
           const srcOps = opsOf(src);
-          for (const c of sf.constraints ?? []) for (const q of c.parameters) if (/^external/.test(q.parameterId)) for (const x of q.queries ?? []) for (const did of x.deterministicIds ?? []) {
+          for (const c of sf.constraints ?? []) for (const q of c.parameters) if (String(q.parameterId).startsWith('external')) for (const x of q.queries ?? []) for (const did of x.deterministicIds ?? []) {
             const cls = srcOps.classify(did);
             if (!settings.helpers || cls.what !== 'sketch' || madeFrom.has(`${src}:${cls.feature}`) || derived.some((g) => g.featureId === cls.feature)) continue;
             const g = srcFeatures.find((y) => y.featureId === cls.feature);

@@ -1,6 +1,6 @@
 // The sketch diagnosis (Engine.diagnoseSketch, explainConstraint) against the real solver.
 import { describe, expect, it } from 'vitest';
-import type { Command, Constraint, Engine, Id } from '@trymesh/engine';
+import type { Command, Engine, Id } from '@trymesh/engine';
 import { XY, addExtrude, addSketch, batch, cap, constrain, dimension, newEngine, onFace, rectLoop, rectangle, run, side } from './kit';
 
 // An L-shaped outline drawn in the app: the shape is constrained, the position is not, and six

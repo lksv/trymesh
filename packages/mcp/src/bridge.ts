@@ -184,6 +184,7 @@ export function startBridge(port: number = DEFAULT_BRIDGE_PORT): Promise<Bridge>
           });
         },
         close() {
+          // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: settling deletes from the map
           for (const id of [...pending.keys()]) settle(id, { ok: false, error: 'the bridge is closing' });
           client?.response.end();
           client = undefined;

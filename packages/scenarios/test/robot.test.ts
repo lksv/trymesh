@@ -2,7 +2,7 @@
 // (`export/robot.ts`) and the writers `urdf` and `mjcf` against the real adapters. The arm of
 // scenario 13 is in scenario13.test.ts; here the arm extended to every kind of joint, the whole text
 // of a small mechanism, the names, the numbers and every refusal.
-import { type Command, type Engine, type EngineState, type ExportFile, type Exported, type Id, ROBOT_REFUSALS, type RobotAbout, createEngine, meshName, significant } from '@trymesh/engine';
+import { type Command, type Engine, type EngineState, type ExportFile, type Exported, ROBOT_REFUSALS, type RobotAbout, createEngine, meshName, significant } from '@trymesh/engine';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
 import { beforeAll, describe, expect, it } from 'vitest';

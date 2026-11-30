@@ -347,7 +347,7 @@ export function convertSketch(engine: Engine, report: Report, id: Id, name: stri
   for (const line of impliedLines(`${place.studio}, ${name}`, implied)) report.later('Redundant constraints', line);
   const entrySummary = plans.map((x) => ({ constraint: `${place.studio}/${id}#${x.index}`, type: x.type, entry: entryOf.has(x), ...(x.why ? { why: x.why } : {}) }));
   for (const e of entrySummary) report.later('Entries', `${place.studio}, ${name}: ${e.type} #${e.constraint.split('#')[1]}: ${e.entry ? 'an entry' : `no entry: ${e.why}`}`);
-  finishSketch(engine, report, conv, name, place, geom, feature, records, cut.step ?? lad.step, pos.size, curves.length, { drift: { before: lad.drift, after: cut.drift }, cut: cut.info, probe: { ...implied, removed: implied.removed.map(({ constraint, ...r }) => r) } as any, entries: entrySummary });
+  finishSketch(engine, report, conv, name, place, geom, feature, records, cut.step ?? lad.step, pos.size, curves.length, { drift: { before: lad.drift, after: cut.drift }, cut: cut.info, probe: { ...implied, removed: implied.removed.map(({ constraint: _constraint, ...r }) => r) } as any, entries: entrySummary });
   return conv;
 }
 
@@ -592,7 +592,7 @@ export function settleRemoved(engine: Engine, sketch: Id, written: ConstraintRec
     r.ids = r.ids.filter((x) => !removed.has(x));
     if (r.ids.length) {
       const lost = reasons.filter((x) => x.fate === 'lost');
-      r.extra = { ...(r.extra ?? {}), cut: reasons.map((x) => `${x.id}: ${x.fate}${x.detail ? ` (${x.detail})` : ''}`) };
+      r.extra = { ...r.extra, cut: reasons.map((x) => `${x.id}: ${x.fate}${x.detail ? ` (${x.detail})` : ''}`) };
       if (lost.length) r.detail = `${r.detail ? `${r.detail}; ` : ''}the cut removed ${lost.map((x) => `${x.id} (${x.detail})`).join(', ')}`;
       continue;
     }

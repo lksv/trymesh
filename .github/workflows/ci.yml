@@ -1,0 +1,45 @@
+# The checks of CLAUDE.md ("Commands"), run on every push to master and on every pull request:
+# the linter, every type check, the tests, the spikes and the build of the MCP server.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# a newer push to a pull request replaces the run of the older one; every push to master runs to the end
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # the version of pnpm is the `packageManager` of package.json
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Type check (all packages and tests, and the engine alone)
+        run: pnpm typecheck
+      - name: Type check the contracts of the designs
+        run: |
+          pnpm exec tsc -p docs/d35-contract/tsconfig.json
+          pnpm exec tsc -p docs/d36/tsconfig.json
+          pnpm exec tsc -p docs/decisions/D85-picture-detail/tsconfig.json
+      - name: Tests
+        run: pnpm test
+      - name: Spikes (slow, real adapters)
+        run: pnpm exec vitest run --config spikes/vitest.config.ts
+      - name: Build the MCP server
+        run: pnpm mcp:build

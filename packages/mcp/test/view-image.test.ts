@@ -111,7 +111,7 @@ describe('the operation view_image', () => {
     const picture = await pictureOf(host, { at: 'pin' });
     expect(requests[0].state).toEqual(engine.getState('pin'));
     expect(Object.keys(requests[0].state.evaluation.bodies)).toEqual(['disc', 'pin']);
-    expect((picture.about?.bodies as { body: string }[]).map((entry) => entry.body)).toEqual(['disc', 'pin']);
+    expect((picture.about!.bodies as { body: string }[]).map((entry) => entry.body)).toEqual(['disc', 'pin']);
     // a body of the document that the earlier state does not have yet
     // the arguments are checked in the state asked about (5b): before, they were checked in the state now
     expect(await ask(host, { at: 'pin', bodies: ['disc', 'late'] })).toEqual({ ok: false, error: 'notAvailable: view_image: bodies[1]: the body "late" is not in the state asked about' });
@@ -179,7 +179,7 @@ describe('the operation view_image', () => {
     const partly = hostOf(engine, 'UE5H', ['late']);
     const cut = await pictureOf(partly.host, { section: { plane: XZ, offset: -1, flip: true } });
     expect(cut.about?.section).toEqual({ cut: ['disc', 'pin'], cutAway: ['late'] });
-    expect((cut.about?.bodies as { body: string }[]).map((entry) => entry.body)).toEqual(['disc', 'pin']);
+    expect((cut.about!.bodies as { body: string }[]).map((entry) => entry.body)).toEqual(['disc', 'pin']);
     // without a section the answer has no such part
     expect((await pictureOf(host, {})).about).not.toHaveProperty('section');
   });
@@ -535,8 +535,8 @@ describe('a picture on its way to a client', () => {
     const tool = (await session.client.listTools()).tools.find((entry) => entry.name === 'view_image');
     expect(tool?.description).toMatch(/^A picture of the model, to check its shape by eye/);
     expect(tool?.description).toMatch(/It runs in the app: without a connected app it answers notAvailable\.$/);
-    expect(Object.keys((tool?.inputSchema as { properties: object }).properties)).toEqual(['view', 'bodies', 'section', 'width', 'height', 'colors', 'detail', 'at', 'after']);
-    expect((tool?.inputSchema as { required: string[] }).required).toEqual([]);
+    expect(Object.keys((tool!.inputSchema as { properties: object }).properties)).toEqual(['view', 'bodies', 'section', 'width', 'height', 'colors', 'detail', 'at', 'after']);
+    expect((tool!.inputSchema as { required: string[] }).required).toEqual([]);
     // no app: nothing to draw with, whatever the document of the server holds
     session.engine.execute(MODEL);
     expect(await session.call('view_image')).toEqual({ error: expect.stringMatching(/^notAvailable: view_image: the operation runs in the app and no app is connected/) });
@@ -570,7 +570,7 @@ describe('a picture on its way to a client', () => {
     expect(requests[1].state.document.parameters.map((parameter) => parameter.name)).toEqual(['q']);
     expect(await session.call('view_image', { at: 'nope' })).toEqual({ error: 'notAvailable: view_image: at: the feature "nope" is not in the document' });
     expect(app.save()).toBe(before);
-    expect((tool?.inputSchema as { properties: Record<string, { type?: string }> }).properties.after.type).toBe('object');
+    expect((tool!.inputSchema as { properties: Record<string, { type?: string }> }).properties.after.type).toBe('object');
     expect(app.getState().canUndo).toBe(true);
     connection.stop();
     await until(() => !bridge.connected(), 'the app to disconnect');

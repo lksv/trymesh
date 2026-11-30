@@ -197,7 +197,7 @@ describe('scenario 12, the part of 2b: a draft, a lead-in and a countersink by h
     const cone = (body.result as { faces: { name: FaceName; surface: Surface; convex?: boolean }[] }).faces.find((face) => same(face.name, CONE));
     expect(cone?.surface).toMatchObject({ kind: 'cone', halfAngle: expect.closeTo(Math.PI / 4, 9), axis: [0, 0, 1] });
     expect(cone?.convex).toBe(false);
-    near((cone?.surface as Extract<Surface, { kind: 'cone' }>).apex[2], 33 - 4, 1e-9);
+    near((cone!.surface as Extract<Surface, { kind: 'cone' }>).apex[2], 33 - 4, 1e-9);
     // the volume taken: the frustum of 1.5 from radius 4 to 2.5, then the bore of 2.5 through the
     // rest of the plate (1.5), each a regular polygon of the count for its larger radius
     const sides = (radius: number): number => Math.ceil((2 * Math.PI) / (2 * Math.acos(1 - 0.01 / radius)) - 1e-9);
@@ -657,7 +657,7 @@ describe('scenario 12, the grid (2e, D53, an addition): the vents of both walls,
     near(was[2], 22, 1e-6);
     const six = previewAll({ type: 'setParameter', name: 'vents', expr: '6' });
     expect(six.evaluation.features.onFarVent.status).toBe('ok');
-    (six.evaluation.features.onFarVent.plane?.origin as number[]).forEach((value, axis) => near(value, was[axis], 1e-9));
+    (six.evaluation.features.onFarVent.plane!.origin as number[]).forEach((value, axis) => near(value, was[axis], 1e-9));
     expect(hasFace(six, 'box', vent(5, 0))).toBe(true);
     expect(hasFace(six, 'box', vent(5, 1))).toBe(true);
     near(walls - volumeOf(six, 'box'), 7 * 2 * 12 * 2);

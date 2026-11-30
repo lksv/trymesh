@@ -2,7 +2,7 @@
 // (docs/d36/6e-trim-extend-split/design.md, "To verify"), against the real solver and kernel.
 import { describe, expect, it } from 'vitest';
 import { type Command, type Engine, type EngineState, type Id, type SketchFeature, type SketchToolInputs, freshIds, sketchTool } from '@trymesh/engine';
-import { XY, addExtrude, addSketch, cap, circle, constrain, dimension, newEngine, onFace, rectLoop, rectangle, run, side, volume } from './kit';
+import { XY, addExtrude, addSketch, cap, circle, constrain, newEngine, onFace, rectLoop, rectangle, run, side, volume } from './kit';
 
 type CutTool = 'trim' | 'extend' | 'split';
 const sketchOf = (state: EngineState, id: Id): SketchFeature => state.document.features.find((f) => f.id === id) as SketchFeature;

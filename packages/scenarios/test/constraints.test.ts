@@ -2,7 +2,7 @@
 // holes whose centres are given by coordinates and whose size comes from one dimension.
 import { describe, expect, it } from 'vitest';
 import { type Command, type Constraint, type Engine, type FixedInput, type Id, type Input, type SketchFeature, type SketchResult, featureInput, fieldsOf } from '@trymesh/engine';
-import { XY, addExtrude, addSketch, batch, cap, constrain, dimension, newEngine, rectLoop, rectangle, run, side, status, volume } from './kit';
+import { XY, addExtrude, addSketch, batch, cap, dimension, newEngine, rectLoop, rectangle, run, side, status, volume } from './kit';
 
 const HOLES = ['q1', 'q2', 'q3', 'q4'];
 const add = (sketch: Id, id: Id, constraint: Input<Constraint> | FixedInput): Command => ({ type: 'addConstraint', sketch, id, constraint });

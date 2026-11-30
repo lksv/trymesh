@@ -265,7 +265,7 @@ describe('scenario 11: the queries asked about the robot joint', () => {
     const listed = report.pairs.map((pair) => `${pair.a} ${pair.b} ${'between' in pair ? pair.distance.toFixed(4) : pair.contact}`);
     // the three copies of a planet are the same gap to the last digits or so: their order among
     // themselves is that of the numbers, so the list is compared group by group
-    expect(report.pairs.map((pair) => pair.distance)).toEqual([...report.pairs.map((pair) => pair.distance)].sort((a, b) => a - b));
+    expect(report.pairs.map((pair) => pair.distance)).toEqual(report.pairs.map((pair) => pair.distance).sort((a, b) => a - b));
     expect(listed.slice(0, 3)).toEqual(['motor plate touching', 'motor sun touching', 'housing plate touching']); // in the order of the bodies
     expect(listed.slice(3, 6).sort()).toEqual(['housing planet 0.0497', 'housing planets/1 0.0497', 'housing planets/2 0.0497']);
     expect(listed.slice(6, 9).sort()).toEqual(['planet sun 0.0499', 'planets/1 sun 0.0499', 'planets/2 sun 0.0499']);

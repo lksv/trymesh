@@ -20,7 +20,7 @@ export interface Decoded {
 // undefined: not an ID of this shape (a character outside base 64, shorter than two).
 export function decode(id: string): Decoded | undefined {
   if (id.length < 2) return undefined;
-  const digits = [...id.slice(1)].map((c) => B64.indexOf(c));
+  const digits = Array.from(id.slice(1), (c) => B64.indexOf(c));
   if (digits.some((d) => d < 0)) return undefined;
   let n = 0;
   for (let i = digits.length - 1; i >= 1; i--) n = n * 64 + digits[i];

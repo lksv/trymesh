@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch } from '@trymesh/engine';
-import { apiLookup, engineTypes } from '../src/api';
+import { apiLookup, commandTypes, engineTypes } from '../src/api';
 import { startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
 import { writeExport, writeWhole } from '../src/export-writer';
-import { DOCUMENT_REPLACED, callTool, openEndAdvice } from '../src/tools';
+import { getSelection } from '../src/get-selection';
+import { DOCUMENT_REPLACED, callTool, changesDocument, openEndAdvice, round } from '../src/tools';
 import { connect, newEngine } from './kit';
 
 // The disk of the tests of the files of the server (the last block): a write or a read of a path
@@ -574,6 +575,114 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
       expect(names(s.engine.save())).toEqual(['a=1', 'b=3']);
     } finally {
       await s.close();
+    }
+  });
+});
+
+describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
+  // codex 39: a number was rounded by multiplying it by a million first; from about 1.8e302 the
+  // product was Infinity, which JSON writes as null
+  it('a number too large to round is given as it is, not as null', async () => {
+    const engine = newEngine();
+    expect(callTool(engine, 'execute', { command: { type: 'setParameter', name: 'big', expr: '1e305' } }).ok).toBe(true);
+    const answer = (name: string): any => JSON.parse(JSON.stringify((callTool(engine, name) as { result: unknown }).result));
+    expect(answer('get_model').parameters).toEqual({ big: 1e305 });
+    expect(answer('get_parameters').parameters).toMatchObject([{ name: 'big', expr: '1e305', value: 1e305 }]);
+    // the one function of the tools, which the report of import_mesh is rounded by as well
+    expect([round(1e305), round(-1e305), round(1.23456789), round(-1e-9)]).toEqual([1e305, -1e305, 1.234568, 0]);
+    expect(Object.is(round(-1e-9), 0)).toBe(true);
+    // get_selection rounds the answer of the app the same way
+    const selection = { mode: { kind: 'model' }, click: { point: [1e305, 0.1234567, 0] } };
+    const outcome = await getSelection.run({ selection: { selection: () => selection } } as never, {} as never, engine.getState(), [] as never);
+    expect(outcome).toEqual({ ok: true, result: { kind: 'data', data: { mode: { kind: 'model' }, click: { point: [1e305, 0.123457, 0] } } } });
+  });
+
+  // carbon 15: the line of insert said its bodies were `<id>/<number>` after its summary said `<feature>/<its ID there>`
+  it('describe_api says what a body made by a feature is called without contradicting the summary', () => {
+    const text = apiLookup({ section: 'features' });
+    if (!text.ok) throw new Error(text.error);
+    const line = (type: string): string => text.text.split('\n').find((row) => row.startsWith(`- ${type} (`)) ?? '';
+    expect(line('insert')).toContain('A body is `<feature>/<its ID there>`');
+    expect(line('insert')).not.toContain('<number>');
+    expect(line('insert')).toContain('May create bodies with the IDs `<id>/<local name>`, the local name as its summary says.');
+    expect(line('pattern')).toContain('the copies are new bodies `<pattern>/<number>`');
+    expect(line('pattern')).toContain('May create bodies with the IDs `<id>/<local name>`');
+  });
+
+  // review P3.2: the union Command was read up to `batch`, so a command added after it was missing
+  // from describe_api { command }; the table is typed, so a command without its row does not compile
+  it('describe_api finds every command of the union, also one after batch', async () => {
+    const ALL: { [K in Command['type']]: true } = {
+      addFeature: true, removeFeature: true, moveFeature: true, renameFeature: true, setSuppressed: true, updateFeature: true, setField: true,
+      setParameter: true, renameParameter: true, removeParameter: true, setCheck: true, renameCheck: true, removeCheck: true, setSketchPlane: true,
+      addPoint: true, addCurve: true, removeEntity: true, setConstruction: true, setCurvePoint: true, addConstraint: true, removeConstraint: true,
+      setConstraintValue: true, dragPoint: true, addExternal: true, updateExternal: true, removeExternal: true, setBodyProperties: true,
+      setBodyMaterial: true, removeBodyProperties: true, setLink: true, removeLink: true, setJoint: true, removeJoint: true, setPose: true,
+      addMesh: true, removeMesh: true, addDocument: true, replaceDocument: true, removeDocument: true, batch: true,
+    };
+    expect([...commandTypes()].sort()).toEqual(Object.keys(ALL).sort());
+    // the same types with batch no longer the last member: the union is read up to its end
+    const end = "  | { type: 'removeDocument'; id: Id }\n  // composite\n  | { type: 'batch'; commands: Command[] };";
+    expect(engineTypes()).toContain(end);
+    const moved = engineTypes().replace(end, "  // composite\n  | { type: 'batch'; commands: Command[] }\n  | { type: 'removeDocument'; id: Id };");
+    vi.resetModules();
+    vi.doMock('../../engine/src/types.ts?raw', () => ({ default: moved }));
+    try {
+      const api = await import('../src/api');
+      expect(api.commandTypes().sort()).toEqual(Object.keys(ALL).sort());
+      expect(api.apiLookup({ command: 'removeDocument' })).toMatchObject({ ok: true, text: expect.stringContaining("{ type: 'removeDocument'; id: Id };") });
+    } finally {
+      vi.doUnmock('../../engine/src/types.ts?raw');
+      vi.resetModules();
+    }
+  });
+
+  // codex 37: an addMesh with an empty mesh was counted as a change, and the app ended its form for
+  // a command the engine then refused
+  it('changesDocument judges a bare addMesh by its shape', async () => {
+    const engine = newEngine();
+    const stored = { positions: 'AAAA', triangles: 'AAAA' };
+    const changes = (command: Record<string, unknown>): boolean => changesDocument(engine, 'execute', { command: { type: 'addMesh', id: 'm', ...command } });
+    expect(changes({ mesh: {} })).toBe(false);
+    expect(changes({ mesh: { positions: 'AAAA' } })).toBe(false);
+    expect(changes({ mesh: { ...stored, name: 3 } })).toBe(false);
+    expect(changes({ mesh: { ...stored, colour: 'red' } })).toBe(false);
+    expect(changes({ mesh: stored, extra: 1 })).toBe(false);
+    expect(changes({ id: 'a/b', mesh: stored })).toBe(false);
+    expect(changes({ id: 'origin', mesh: stored })).toBe(false);
+    expect(changes({ id: '', mesh: stored })).toBe(false);
+    expect(callTool(engine, 'execute', { command: { type: 'addMesh', id: 'm', mesh: {} } }).ok).toBe(false);
+    // the shape of a stored mesh counts; its data are not decoded here
+    expect(changes({ mesh: stored })).toBe(true);
+    expect(changes({ mesh: { ...stored, name: 'motor' } })).toBe(true);
+  });
+
+  // carbon 27: import_mesh stored the mesh under the name given, but the feature of `next` was named by the file
+  it('import_mesh names the feature of next by the name given, else by the stem of the file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'trymesh-review-mesh-'));
+    const s = await connect();
+    try {
+      const maker = newEngine();
+      const box = maker.execute({
+        type: 'batch',
+        commands: [
+          { type: 'addFeature', feature: { ...emptySketch('s', 's', { kind: 'base', plane: 'XY' }) } },
+          { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 5 },
+          { type: 'addFeature', feature: { id: 'd', name: 'd', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start: 0, distance: 10 }, operation: 'new' } },
+        ],
+      });
+      expect(box.ok).toBe(true);
+      const file = join(dir, 'raw_vendor_export_rev9.stl');
+      await writeFile(file, maker.exportMesh('stl', ['d']));
+      const named = await s.call('import_mesh', { path: file, name: 'NEMA 17 Stepper' });
+      expect(named.error).toBeUndefined();
+      expect(s.engine.getState().document.meshes[named.mesh].name).toBe('NEMA 17 Stepper');
+      expect(named.next.command.commands[0].feature).toMatchObject({ id: 'raw_vendor_export_rev9', name: 'NEMA 17 Stepper' });
+      const plain = await s.call('import_mesh', { path: file });
+      expect(plain.next.command.commands[0].feature).toMatchObject({ id: 'raw_vendor_export_rev9_2', name: 'raw_vendor_export_rev9' });
+    } finally {
+      await s.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 });

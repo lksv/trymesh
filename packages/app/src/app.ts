@@ -942,10 +942,15 @@ export class App implements SketchHost, SceneHost {
   // The click as it was: in a form of a new feature whose view shows its preview, a hit on the
   // previewed feature says so (the document does not have it yet; a feature being edited is in it).
   private recordClick(event: { clientX: number; clientY: number }, want: Want): void {
+    this.markClick(this.previewed(spotAt(this, this.viewport, event, want)));
+  }
+
+  // A spot with `preview` when it names the feature whose preview the view shows (the click as it
+  // was, the pointer as it is; the reviews of 2026-11-30: the pointer never said so).
+  private previewed(spot: SelectionSpot | undefined): SelectionSpot | undefined {
     const m = this.mode;
-    const spot = spotAt(this, this.viewport, event, want);
     const previewed = spot && isDraft(m) && !m.editing && m.preview !== undefined && this.view() === m.preview && namesFeature(spot, m.draft.id);
-    this.markClick(spot && previewed ? { ...spot, preview: true } : spot);
+    return spot && previewed ? { ...spot, preview: true } : spot;
   }
 
   // The click the AI is given, and its mark in the view; undefined removes both.
@@ -968,7 +973,7 @@ export class App implements SketchHost, SceneHost {
     const feature = this.feature(this.selectedFeature);
     const view = m.kind === 'sketch' ? this.sketchContext()?.view : undefined;
     const selected = m.kind === 'sketch' && view ? m.selection.flatMap((id) => entityOf(view, id) ?? []) : [];
-    const pointer = this.pointerAt && spotAt(this, this.viewport, this.pointerAt);
+    const pointer = this.pointerAt && this.previewed(spotAt(this, this.viewport, this.pointerAt));
     // A click whose body, face, edge, plane or sketch is gone (undo, removal) keeps only its point,
     // and its mark leaves the view. It is looked up in the state shown (a model rolled back, the
     // model before a form's feature) and in the whole document; a hit on a preview in the state

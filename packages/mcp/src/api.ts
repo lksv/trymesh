@@ -576,7 +576,7 @@ const generatorText = (entry: GeneratorDescription): string =>
     `  example: ${JSON.stringify(entry.example)}`,
   ].join('\n');
 const featureText = (entry: FeatureDescription): string => {
-  const body = entry.bodies === 'self' ? ' May create a body with its own ID.' : entry.bodies === 'derived' ? ' May create bodies with the IDs `<id>/<number>`.' : '';
+  const body = entry.bodies === 'self' ? ' May create a body with its own ID.' : entry.bodies === 'derived' ? ' May create bodies with the IDs `<id>/<local name>`, the local name as its summary says.' : '';
   const update = entry.updatable.length > 0 ? ` updateFeature changes the fields: ${entry.updatable.join(', ')}.` : ' Its content is changed by its own commands, not by updateFeature.';
   return `- ${entry.type} (${entry.title}): ${entry.summary}${body}${update}`;
 };
@@ -738,11 +738,13 @@ const typesNamed = (text: string, known: Map<string, unknown>, exclude: string):
   return [...new Set([code, ...quoted].flatMap((part) => part.match(/\b[A-Z]\w+\b/g) ?? []))].filter((name) => name !== exclude && known.has(name));
 };
 
-// The lines of the union Command in the types.
+// The lines of the union Command in the types: up to the member that ends the union with `;`
+// (its code without the comment after it), whichever command that is. Ending at `batch` hid a
+// command added after it (review of 2026-11-30).
 function commandLines(): string[] {
   const lines = engineTypes().split('\n');
   const start = lines.findIndex((line) => line.startsWith('export type Command ='));
-  const end = lines.findIndex((line, i) => i > start && line.includes("{ type: 'batch';"));
+  const end = lines.findIndex((line, i) => i > start && /^\s*\|/.test(line) && line.replace(/\s*\/\/.*$/, '').trimEnd().endsWith(';'));
   return start < 0 || end < 0 ? [] : lines.slice(start + 1, end + 1);
 }
 

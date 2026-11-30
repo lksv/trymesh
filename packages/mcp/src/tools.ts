@@ -123,7 +123,10 @@ export type ToolAnswer = { kind: 'data'; data: Json } | { kind: 'files'; layout:
 // An error of a call: a wrong argument, an unknown sketch. It goes back to the caller as text.
 export class ToolError extends Error {}
 
-const round = (value: number): number => Math.round(value * 1e6) / 1e6 + 0;
+// A number to six decimal places, as the tools give numbers to the AI. A number so large that the
+// product overflows (from about 1.8e302) has no decimals to cut and stays as it is: the product
+// would be Infinity, which JSON writes as null (codex 39).
+export const round = (value: number): number => (Number.isFinite(value * 1e6) ? Math.round(value * 1e6) / 1e6 + 0 : value);
 // The result of a query as a tool prints it: numbers to six decimal places, as the tools round
 // geometry. A key the query lists in `significant` gets that many significant digits instead, for
 // values that are small on purpose (a volume above a small threshold must not round to zero).
@@ -1010,6 +1013,21 @@ const holdsText = (holds: Record<string, number>): string =>
     .map(([kind, count]) => `${count} ${HELD[kind][count === 1 ? 0 : 1]}`)
     .join(', ');
 
+// Whether an addMesh has the shape the engine takes, checked without decoding its data and without
+// the rules of a name (codex 37: an addMesh with an empty mesh was counted as a change and ended a
+// form in the app): an ID a new entry may have (a text, not empty, without `/`, not `origin`) that
+// the section does not have yet, a mesh with the texts `positions` and `triangles` and a text
+// `name` or none, and no field the command or the mesh does not have (D86).
+function addMeshShape(command: Extract<Command, { type: 'addMesh' }>, meshes: Document['meshes']): boolean {
+  const only = (o: object, fields: string[]): boolean => Object.entries(o).every(([key, value]) => fields.includes(key) || value === undefined);
+  const { id, mesh } = command as { id: unknown; mesh: unknown };
+  if (!only(command, ['type', 'id', 'mesh'])) return false;
+  if (typeof id !== 'string' || id === '' || id.includes('/') || id === 'origin' || id in Object.prototype || Object.prototype.hasOwnProperty.call(meshes, id)) return false;
+  if (typeof mesh !== 'object' || mesh === null || Array.isArray(mesh)) return false;
+  const o = mesh as Record<string, unknown>;
+  return typeof o.positions === 'string' && typeof o.triangles === 'string' && (o.name === undefined || typeof o.name === 'string') && only(o, ['name', 'positions', 'triangles']);
+}
+
 // Whether the call of a tool from MUTATING would change the document now. The app asks before the
 // call, to cancel an operation in progress only when the document really changes.
 export function changesDocument(engine: Engine, name: string, args: Record<string, unknown>): boolean {
@@ -1025,10 +1043,11 @@ export function changesDocument(engine: Engine, name: string, args: Record<strin
   const content = (feature: Feature): string => JSON.stringify(feature.type === 'sketch' ? { ...feature, solved: undefined } : feature);
   const changes = (command: Command): boolean => {
     // a stored mesh is decided without a preview, which would check megabytes once more before the
-    // command does: added under a free ID, removed when the section has it and nothing places it
-    // (a command the engine then refuses is counted as a change)
+    // command does: added under a free ID with the fields of a stored mesh (its data are not
+    // decoded and its name is not checked, so a mesh the engine then refuses for them is counted as
+    // a change), removed when the section has it and nothing places it
     const { meshes, features } = state.document;
-    if (command.type === 'addMesh') return typeof command.id === 'string' && !Object.prototype.hasOwnProperty.call(meshes, command.id);
+    if (command.type === 'addMesh') return addMeshShape(command, meshes);
     if (command.type === 'removeMesh') return typeof command.id === 'string' && Object.prototype.hasOwnProperty.call(meshes, command.id) && !features.some((f) => f.type === 'mesh' && f.mesh === command.id);
     const result = engine.preview(command);
     if (!result.ok) return false;

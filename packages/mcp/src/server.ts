@@ -10,7 +10,7 @@ import { type Bridge, type BridgeFailure, DEFAULT_BRIDGE_PORT } from './bridge';
 import { Failure, type OutFile, type Wording, writeExport, writeWhole } from './export-writer';
 import { hostOperations } from './api';
 import { HOST_OPERATIONS, type Host, type HostOperationSet, callHostOperation, hostOperationProblems, isHostOperation, noAppText } from './host';
-import { type Json, type JsonSchema, OUTLINE_BRIDGE_TOOL, type ToolAnswer, type ToolOutcome, ToolError, argumentProblem, callTool, storedDocument, tools } from './tools';
+import { type Json, type JsonSchema, OUTLINE_BRIDGE_TOOL, type ToolAnswer, type ToolOutcome, ToolError, argumentProblem, callTool, round, storedDocument, tools } from './tools';
 import type { ViewCapability } from './view-image';
 
 export interface TrymeshServerOptions {
@@ -57,7 +57,7 @@ const COMPACT_FROM = 20_000; // characters
 const unknownTool = (error: string, tool: string): boolean => error === `unknown tool "${tool}"` || error === `neznámý nástroj "${tool}"`;
 
 const rounded = (value: unknown): unknown =>
-  typeof value === 'number' ? Math.round(value * 1e6) / 1e6 + 0 : Array.isArray(value) ? value.map(rounded) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, rounded(item)])) : value;
+  typeof value === 'number' ? round(value) : Array.isArray(value) ? value.map(rounded) : typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, rounded(item)])) : value;
 
 export function createTrymeshServer(options: TrymeshServerOptions): Server {
   const { engine } = options;
@@ -346,7 +346,7 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
           format: { type: 'string', enum: Object.keys(IMPORT_FORMATS), description: 'the format; by default the extension of the path decides' },
           options: { type: 'object', description: 'the options of the format, by name (STL: `unit`, one of mm, cm, m, in)' },
           id: { type: 'string', description: 'the ID of the stored mesh; by default the name of the file' },
-          name: { type: 'string', description: 'the name of the stored mesh, for people; by default the name of the file' },
+          name: { type: 'string', description: 'the name of the stored mesh and of the feature in `next`, for people; by default the name of the file (the feature: without its extension)' },
         },
         required: ['path'],
         additionalProperties: false,
@@ -378,10 +378,13 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
         const used = new Set([...documentIds(document), ...namedBySections(document)]);
         let feature = String(id);
         for (let n = 2; used.has(feature); n++) feature = `${id}_${n}`;
+        // the feature is named by the name given, as insert_document names its insertion; else by
+        // the stem of the file
+        const featureName = (args.name === undefined || args.name === null ? fileStemOf(target) : String(name)).trim() || feature;
         const command: Command = {
           type: 'batch',
           commands: [
-            { type: 'addFeature', feature: { id: feature, name: fileStemOf(target).trim() || feature, suppressed: false, type: 'mesh', mesh: String(id), placement: { frame: { kind: 'base', plane: 'XY' } } } },
+            { type: 'addFeature', feature: { id: feature, name: featureName, suppressed: false, type: 'mesh', mesh: String(id), placement: { frame: { kind: 'base', plane: 'XY' } } } },
             { type: 'setBodyProperties', body: feature, patch: { use: 'reference' } },
           ],
         };

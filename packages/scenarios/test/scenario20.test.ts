@@ -2,22 +2,21 @@
 // thread-bowl.test.ts, the lid seated, seen through the operation `view_image` on a host with the
 // server's view (`serverView`, D82), as an AI without the app sees it: a cut through the axis,
 // the two threads where they meet 16 mm across the picture, the threaded wall of the bowl in a
-// detail, and what a detail answers when it shows nothing. Written out from
-// docs/decisions/D85-picture-detail/calls.ts (a).
+// detail, what a detail answers when it shows nothing, and the bowl alone, whose pocket reads as
+// a hollow under the shade of D85. Written out from docs/decisions/D85-picture-detail/calls.ts (a).
 // The scenario is of one size and one mesh: every picture 800 by 600 (the default of the
 // operation), the document at its default chord tolerance (0.01 mm). The pixels of its assertions
 // are of that size; the margins were set by measurements at four sizes and three chord tolerances
-// (design of D85, "Tests the implementation owes"). It builds two modelled threads and draws nine
+// (design of D85, "Tests the implementation owes"). It builds two modelled threads and draws ten
 // pictures: it has the 120 s the tests of thread-bowl.test.ts have, and starts with a turn of the
-// event loop as they do. (The fifth assertion of the design, that the pocket of the bowl reads as
-// a hollow, belongs to the shade of part 2 of D85.)
+// event loop as they do.
 import { inflateSync } from 'node:zlib';
 import { createPakoDeflater } from '@trymesh/deflate-pako';
-import type { Command, Engine, Id } from '@trymesh/engine';
+import type { Command, Engine, Id, Vec3 } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
 import { callHostOperation } from '../../mcp/src/host';
-import { serverView } from '../../mcp/src/picture';
-import { SMALLEST_SPAN } from '../../mcp/src/view-image';
+import { SHADE_FLOOR, fittedCamera, serverView } from '../../mcp/src/picture';
+import { SMALLEST_SPAN, VIEWS } from '../../mcp/src/view-image';
 import { newEngine, run } from './kit';
 import { aTurn, chamfer, rod, rodSide, thread, top } from './thread-kit';
 
@@ -38,6 +37,8 @@ function theModel(engine: Engine): void {
 type Call = Record<string, unknown> & { after?: Command };
 const XZ = { kind: 'base', plane: 'XZ' } as const;
 const XY = { kind: 'base', plane: 'XY' } as const;
+// the bowl alone: is it hollow, is the thread on its wall?
+const bowlAlone: Call = { bodies: ['bowl'] };
 // cut through the axis, seen from the front: the walls, the pocket, the two threads
 const cut: Call = { view: 'front', section: { plane: XZ } };
 // the threads of the two where they meet, 16 mm across the picture: do they seat?
@@ -100,9 +101,20 @@ const count = (seen: Seen, color: number): number => {
   return pixels;
 };
 const BACKGROUND = 0xf2f4f7;
+const bytes = (color: number): [number, number, number] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+const times = (color: number, factor: number): number => (Math.round(bytes(color)[0] * factor) << 16) | (Math.round(bytes(color)[1] * factor) << 8) | Math.round(bytes(color)[2] * factor);
+// The factor a pixel is a shade of a colour by: its three bytes are those of the colour times one
+// factor, as the rasteriser rounds them. Undefined for a pixel that is none: the background, a
+// line, a blend at a rim.
+const shadeOf = (pixel: number, color: number): number | undefined => {
+  // each byte of the pixel allows a stretch of factors; a shade is where the three stretches meet
+  const low = Math.max(...bytes(pixel).map((value, k) => (value - 0.5) / bytes(color)[k]));
+  const high = Math.min(...bytes(pixel).map((value, k) => (value + 0.5) / bytes(color)[k]));
+  return low < high && times(color, (low + high) / 2) === pixel ? (low + high) / 2 : undefined;
+};
 
 describe('scenario 20: pictures of a bowl and its lid, with no app (D85)', () => {
-  it('the cut against the query section, the threads seated and colliding in a detail, the silhouette of the thread, and what a detail answers when it shows nothing', { timeout: 120_000 }, async () => {
+  it('the cut against the query section, the threads seated and colliding in a detail, the silhouette of the thread, what a detail answers when it shows nothing, and the hollow of the bowl', { timeout: 120_000 }, async () => {
     await aTurn();
     const engine = newEngine();
     theModel(engine);
@@ -248,5 +260,59 @@ describe('scenario 20: pictures of a bowl and its lid, with no app (D85)', () =>
       expect(refused.ok).toBe(false);
       expect(refused.ok ? '' : refused.error).toMatch(new RegExp(`^${start.replace(/\./g, '\\.')}`));
     }
+
+    // ---- 5. the bowl is hollow (part 2 of D85: the lowest shade 0.75, question 60 answered (a))
+    // The bowl alone, from `iso`. Five points on the inner wall of its pocket (radius 37, z = 30),
+    // on the side away from the camera, and five on its outer wall under the thread (radius 40,
+    // z = 14), on the side of the camera, 25° apart: where they land is asked of the camera of the
+    // picture, which the test builds as the server does. A point of the pocket and the point of the
+    // wall at the same angle have the same normal, so the same shade; they land on opposite sides
+    // of the picture. So where the pocket is darkest the wall under it (17 columns from it at 800
+    // pixels) is lightest: the shading of the pocket runs against that of the wall, which is what
+    // reads as a hollow.
+    // - Every one of the ten pixels is a shade of the colour of the bowl (not the background, not
+    //   a line, not a blend): otherwise the test fails rather than measure something else.
+    // - A point of the pocket and the point of the wall at the same angle share a normal: their two
+    //   shades agree within 0.01 (measured: 0.008 at most, over eight sizes and five chord
+    //   tolerances). That holds all ten pixels on the two round walls: a point that lands on
+    //   another face is still a shade of the bowl, and fails here (0.2 apart with the points 40°
+    //   from each other, where the outermost leave the wall).
+    // - The pocket on its dark side is more than 12 % darker than the wall under it. On this bowl
+    //   D82 gives 6.0 %; under D82 two faces of a body differ by 12 % at most (1 − 0.88; 12.1 with
+    //   the rounding of a byte). Measured, by the factors, the same at 400 × 300, 800 × 600 and
+    //   1600 × 1200: 6.0 % at 0.88, 10.8 % at 0.80 (under answer (b) the assertion would be
+    //   dropped, not loosened), 13.8 % at 0.75, 20.5 % at 0.64; on the other side 6.0, 10.3, 13.0
+    //   and 20.2 % the other way.
+    // - The margin is 1.0 to 1.8 points: the mesh moves the pair by one step of a byte (13.8 % at
+    //   a chord tolerance of 0.01, 13.0 % at 0.05; the true cylinder gives 13.5 %). It passes from
+    //   a lowest shade of 0.77 down and fails at 0.78, and for points 22.5° to 35° from each other
+    //   (12.6 % and 12.9 %; 11.5 % at 20°). The 25° of the points are in the middle of that window.
+    // (The median of points spread evenly over the pocket is the median of the wall: 1 to 4 %
+    // apart at any floor. The pair in one column is the measure.)
+    const alone = await picture(bowlAlone);
+    expect(alone.about.bodies.map((entry) => entry.body)).toEqual(['bowl']);
+    const bowl = parse(alone.about.bodies[0].color);
+    const camera = fittedCamera(VIEWS.iso.from as Vec3, VIEWS.iso.up as Vec3, [{ solid: engine.getState().evaluation.bodies.bowl.solid }], alone.width, alone.height);
+    expect(alone.about.scale, 'the camera of the test is the camera of the picture').toBe(Number(camera.scale.toPrecision(6)));
+    const pixelOf = (point: Vec3): [number, number] => {
+      const across = (axis: Vec3): number => (point[0] - camera.center[0]) * axis[0] + (point[1] - camera.center[1]) * axis[1] + (point[2] - camera.center[2]) * axis[2];
+      return [Math.floor(alone.width / 2 + across(camera.right) / camera.scale), Math.floor(alone.height / 2 - across(camera.up) / camera.scale)];
+    };
+    const towards = Math.atan2(camera.back[1], camera.back[0]); // the side of the camera, about the axis of the bowl
+    const angles = [-50, -25, 0, 25, 50].map((degrees) => (degrees * Math.PI) / 180);
+    const shades = (radius: number, z: number, turned: number): number[] =>
+      angles.map((angle) => {
+        const [x, y] = pixelOf([radius * Math.cos(towards + turned + angle), radius * Math.sin(towards + turned + angle), z]);
+        const shade = shadeOf(colorAt(alone, x, y), bowl);
+        if (shade === undefined) throw new Error(`the pixel (${x}, ${y}) is not a shade of the bowl`);
+        return shade;
+      });
+    const [pocket, outer] = [shades(37, 30, Math.PI), shades(40, 14, 0)];
+    // pocket[i] and outer[i] share a normal: the same shade, which only the two round walls give
+    for (let i = 0; i < 5; i++) expect(Math.abs(pocket[i] - outer[i]), 'the ten points are on the inner and the outer wall').toBeLessThan(0.01);
+    // pocket[i] and outer[4 − i] are on the same side of the picture, one above the other
+    const darkSide = pocket.indexOf(Math.min(...pocket));
+    expect(1 - pocket[darkSide] / outer[4 - darkSide], 'the pocket of the bowl reads as a hollow').toBeGreaterThan(1 - SHADE_FLOOR);
+    expect(pocket[4 - darkSide], 'and on its other side the pocket is the lighter of the two').toBeGreaterThan(outer[darkSide]);
   });
 });

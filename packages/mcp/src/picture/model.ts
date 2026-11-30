@@ -161,8 +161,11 @@ export const PALETTE: readonly { color: number; name: string }[] = [
   { color: 0x9c755f, name: 'brown' },
   { color: 0xbab0ac, name: 'grey' },
 ];
-const SHADE = 0.7; // the cut of a body is its colour this much darker
-const shaded = (color: number): number => (Math.round(((color >> 16) & 255) * SHADE) << 16) | (Math.round(((color >> 8) & 255) * SHADE) << 8) | Math.round((color & 255) * SHADE);
+// The cut of a body is its colour this much darker (D85; 0.7 in D82): under the darkest a face
+// is drawn (`LOWEST_SHADE`) by 0.15, as D82's 0.7 was under its one floor of 0.88 by 0.18, so
+// that no face of a body has the colour of its cut. The app's picture fills a cut with it too.
+const SHADE = 0.6;
+const shaded =(color: number): number => (Math.round(((color >> 16) & 255) * SHADE) << 16) | (Math.round(((color >> 8) & 255) * SHADE) << 8) | Math.round((color & 255) * SHADE);
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 // The name of a colour of the model (D73): by its hue, saturation and lightness, so that colours
 // a reader tells apart get names that differ. The nearest colour of the palette by RGB, as before,
@@ -188,6 +191,71 @@ export function colorName(color: number): string {
   if (name === 'orange' && (saturation < 0.45 || lightness < 0.35)) return 'brown';
   if (name === 'red' && lightness > 0.7) return 'pink';
   return lightness < 0.3 ? `dark ${name}` : lightness > 0.75 ? `light ${name}` : name;
+}
+
+// ---------------------------------------------------------------- the shade of a face (D85)
+
+// A face of a body in the server's picture is its colour times
+// `floor + (1 − floor) · max(0, n · light)`, each byte rounded, with the floor of the colour of
+// its body (`shadeFloor`). The view of the app shades by its own material and does not read it.
+// The darkest a face is drawn at all, as a factor of its colour: low enough that the pocket of a
+// bowl reads darker than the wall under it (D82's one floor of 0.88 drew a bowl as a disc).
+export const LOWEST_SHADE = 0.75;
+// The floor no colour goes above: D82's one floor, so that no picture is flatter than D82 drew it.
+// `raster.ts` exports it on as `SHADE_FLOOR`.
+export const HIGHEST_FLOOR = 0.88;
+// How near the colour of a line (an edge, the outline of a cut, the helix of a cosmetic thread)
+// a face may come: the largest difference of a byte, of 255. Nearer, the lines on a dark body sink
+// into its faces turned from the light.
+export const LINE_APART = 16;
+
+const channels = (color: number): [number, number, number] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+const timesOf = (color: number, factor: number): number => {
+  const [r, g, b] = channels(color);
+  return (Math.round(r * factor) << 16) | (Math.round(g * factor) << 8) | Math.round(b * factor);
+};
+const apart = (a: number, b: number): number => {
+  const [x, y] = [channels(a), channels(b)];
+  return Math.max(Math.abs(x[0] - y[0]), Math.abs(x[1] - y[1]), Math.abs(x[2] - y[2]));
+};
+
+// The floor of the shade of a colour: the lowest hundredth, not under `LOWEST_SHADE` and not above
+// `HIGHEST_FLOOR`, from which, at every factor up to 1, the colour keeps its own name
+// (`colorName`) and stays `LINE_APART` or more from `EDGE_COLOR` and from `THREAD_COLOR`.
+// - It reads the colour alone, so a body has one shade in every picture, whatever else is drawn.
+// - "Every factor" is every colour the factors give: a byte c changes at the factors (k + 0.5) / c,
+//   and between two such factors the colour is one. So the stretches between them are walked
+//   from 1 down, not a scan by steps, which passes colours named otherwise in a stretch a few
+//   ten-thousandths wide (#00b6d9, teal, is blue about 0.7168).
+// - The hundredth found is then asked as the rasteriser computes it (`Math.round(c · floor)`): it
+//   is the factor of every face turned from the light, and a hundredth on a change of a byte is
+//   rounded in a double (75 · 0.82 is 61.49999999999999). Where it fails, the next one is taken
+//   (#4b24bd, purple, is drawn from 0.83: at 0.82 it is blue).
+// - A colour that loses its name or comes near a line above 0.88 (a light grey, a pink, a navy)
+//   is drawn from 0.88, as D82 draws it.
+export function shadeFloor(color: number): number {
+  const own = colorName(color);
+  const fits = (shade: number): boolean => colorName(shade) === own && apart(shade, EDGE_COLOR) >= LINE_APART && apart(shade, THREAD_COLOR) >= LINE_APART;
+  const changes = new Set<number>();
+  for (const byte of channels(color)) {
+    for (let k = 0; k < byte; k++) {
+      const at = (k + 0.5) / byte;
+      if (at > LOWEST_SHADE && at < 1) changes.add(at);
+    }
+  }
+  const ends = [1, ...[...changes].sort((a, b) => b - a), LOWEST_SHADE];
+  // from 1 down, the first stretch whose colour does not fit; the floor is at its upper end
+  let lowest = LOWEST_SHADE;
+  for (let i = 0; i + 1 < ends.length; i++) {
+    if (!fits(timesOf(color, (ends[i] + ends[i + 1]) / 2))) {
+      lowest = ends[i];
+      break;
+    }
+  }
+  const highest = Math.round(HIGHEST_FLOOR * 100);
+  let hundredths = Math.max(Math.round(LOWEST_SHADE * 100), Math.ceil(lowest * 100 - 1e-9));
+  while (hundredths < highest && !fits(timesOf(color, hundredths / 100))) hundredths++;
+  return Math.min(hundredths, highest) / 100;
 }
 
 // What a request draws: the bodies asked for (all without `bodies`) in the order of the state,

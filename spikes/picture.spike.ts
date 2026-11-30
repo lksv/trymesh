@@ -20,6 +20,8 @@
 // time by replacements of its text. Part 1 of the implementation of D85 edited the lines they
 // replaced, and retired them: they measured packages/mcp/src/picture/raster.ts as it stood at
 // 1ed7b8d, and their record is in spike.md ("Round 2"). Git has them.
+// Since part 2 of D85 the rasteriser draws a colour from its own floor (`shadeFloor`); test 9
+// still draws D82's one floor, which `SHADE_FLOOR` keeps as the highest floor (0.88).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -1092,7 +1094,7 @@ test('9 the shade: one floor for every colour (D82) against a floor per colour b
     expect(PALETTE.some((other) => other.name !== entry.name && other.name === colorName(times(floor)))).toBe(false);
     return [entry.name, `#${entry.color.toString(16)}`, floor.toFixed(2), colorName(times(floor)), colorName(times(Math.max(0.5, floor - 0.01)))];
   });
-  table(`9 the lowest floor of every entry of the palette (the one floor of D82 is ${SHADE_FLOOR})`, ['entry', 'colour', 'floor', 'its name at the floor', 'its name a step lower'], rows);
+  table(`9 the lowest floor of every entry of the palette (the one floor of D82, the highest floor since D85, is ${SHADE_FLOOR})`, ['entry', 'colour', 'floor', 'its name at the floor', 'its name a step lower'], rows);
   const shots: [string, Engine, Args][] = [
     ['bowl-alone', bowlAndLid(14), { bodies: ['bowl'] }],
     ['bowl-iso', bowlAndLid(14), {}],
@@ -1100,7 +1102,8 @@ test('9 the shade: one floor for every colour (D82) against a floor per colour b
     ['plain-top', plainPart(), { view: 'top' }],
   ];
   for (const [name, engine, args] of shots) {
-    // the prototype with the shade of D82 at its one floor, and with the floor of each colour; no outline, as D82 has none
+    // the prototype with the shade of D82 at its one floor (`SHADE_FLOOR`, the highest floor since
+    // D85), and with the floor of each colour by D82's criterion; no outline, as D82 has none
     const one = shot(engine, args, { ...DEFAULTS, outline: false, floor: () => SHADE_FLOOR });
     const each = shot(engine, args, { ...DEFAULTS, outline: false, floor: (color) => floorOf(color) });
     write(`floor-${name}-one`, png(one.drawn.rgb, one.drawn.width, one.drawn.height, deflater.deflate));

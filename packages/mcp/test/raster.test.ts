@@ -1,15 +1,18 @@
-// The rasteriser of the server's picture (D82): the floor of the shade against the names of the
-// palette, the faces, the edges, the cut and its fill, a transform; and a detail (D85). Pixels are
-// compared, and the bytes of two pictures with each other, never with bytes pinned in a test.
+// The rasteriser of the server's picture (D82): the floor of the shade of a colour (D85) against
+// its name and the colours of the lines, the faces, the edges, the cut and its fill, a hollow, a
+// transform; and a detail (D85). Pixels are compared, and the bytes of two pictures with each
+// other, never with bytes pinned in a test.
 import type { Command, Engine, Solid, Vec3 } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND, EDGE_COLOR, type Fill, type LineSet, PALETTE, type PictureModel, cameraOf, colorName, fittedCamera, pictureModel } from '../src/picture';
+import { BACKGROUND, EDGE_COLOR, type Fill, LINE_APART, LOWEST_SHADE, type LineSet, PALETTE, type PictureModel, THREAD_COLOR, cameraOf, colorName, fittedCamera, pictureModel, shadeFloor } from '../src/picture';
 import { SHADE_FLOOR, detailAllowance, rasterPicture } from '../src/picture/raster';
 import { VIEWS, imageRequest } from '../src/view-image';
 import { newEngine } from './kit';
 
 const rgbOf = (color: number): number[] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 const times = (color: number, factor: number): number[] => rgbOf(color).map((value) => Math.round(value * factor));
+const colorOf = ([r, g, b]: number[]): number => (r << 16) | (g << 8) | b;
+const apart = (a: number, b: number): number => Math.max(...rgbOf(a).map((value, k) => Math.abs(value - rgbOf(b)[k])));
 const pixel = (rgb: Uint8Array, width: number, x: number, y: number): number[] => [...rgb.subarray(3 * (y * width + x), 3 * (y * width + x) + 3)];
 const unit = (a: Vec3): Vec3 => {
   const length = Math.hypot(...a);
@@ -55,24 +58,113 @@ const RIGHT = { from: [1, 0, 0] as Vec3, up: [0, 0, 1] as Vec3 };
 const LEFT = { from: [-1, 0, 0] as Vec3, up: [0, 0, 1] as Vec3 };
 // The light of a camera from the top: 0.4 right, 0.7 up, 1 back, with right X, up Y and back Z.
 const LIGHT_TOP = unit([0.4, 0.7, 1]);
-const shadeOf = (normal: Vec3): number => SHADE_FLOOR + (1 - SHADE_FLOOR) * Math.max(0, dot(unit(normal), LIGHT_TOP));
+// The factor of a face of the colour `color` with the normal `normal`, from the top.
+const shadeOf = (normal: Vec3, color: number): number => shadeFloor(color) + (1 - shadeFloor(color)) * Math.max(0, dot(unit(normal), LIGHT_TOP));
+// The factor a pixel is a shade of a colour by: its three bytes are those of the colour times one
+// factor, as the rasteriser rounds them. Undefined for a pixel that is none (a line, a blend).
+const factorOf = (value: number[], color: number): number | undefined => {
+  const base = rgbOf(color);
+  const low = Math.max(...value.map((v, k) => (v - 0.5) / base[k]));
+  const high = Math.min(...value.map((v, k) => (v + 0.5) / base[k]));
+  return low < high && times(color, (low + high) / 2).join() === value.join() ? (low + high) / 2 : undefined;
+};
+// Every colour the factors from `floor` to 1 give, by the bytes, written apart from the rule: the
+// colour at the floor as the rasteriser computes it, the colour itself, and one colour between
+// each two factors at which a byte changes ((k + 0.5) / c).
+function shadesFrom(color: number, floor: number): number[] {
+  const changes = rgbOf(color).flatMap((c) => Array.from({ length: c }, (_, k) => (k + 0.5) / c)).filter((f) => f > floor && f < 1);
+  const ends = [...new Set([1, ...changes, floor])].sort((a, b) => b - a);
+  const out = [colorOf(times(color, floor)), color];
+  for (let i = 0; i + 1 < ends.length; i++) out.push(colorOf(times(color, (ends[i] + ends[i + 1]) / 2)));
+  return out;
+}
+// What the floor of a colour promises of every shade of it: its own name, and the colours of the lines kept apart.
+const fits = (shade: number, color: number): boolean => colorName(shade) === colorName(color) && apart(shade, EDGE_COLOR) >= LINE_APART && apart(shade, THREAD_COLOR) >= LINE_APART;
+// The cut of a body is 0.6 of its colour (`picture.test.ts` holds `pictureModel` to it).
+const CUT = 0.6;
 const model = (bodies: PictureModel['bodies'], extra: Partial<PictureModel> = {}): PictureModel => ({ bodies, lines: [], fills: [], ...extra });
 
-describe('the shade of a face and the names of the palette', () => {
-  it('no colour of the palette takes the name of another entry at any shade a face is drawn in', () => {
-    expect(SHADE_FLOOR).toBe(0.88);
-    const names = PALETTE.map((entry) => entry.name);
+describe('the floor of the shade of a colour (D85)', () => {
+  it('the palette: pink from 0.87, every other entry from the lowest shade; each keeps its own name at every colour its faces take, so none takes the name of another', () => {
+    expect([LOWEST_SHADE, SHADE_FLOOR, LINE_APART]).toEqual([0.75, 0.88, 16]);
     for (const entry of PALETTE) {
-      for (let step = 0; SHADE_FLOOR + step / 100 <= 1 + 1e-9; step++) {
-        const [r, g, b] = times(entry.color, Math.min(1, SHADE_FLOOR + step / 100));
-        const name = colorName((r << 16) | (g << 8) | b);
-        expect(names.filter((other) => other !== entry.name), `${entry.name} at ${SHADE_FLOOR + step / 100}`).not.toContain(name);
-      }
+      const floor = shadeFloor(entry.color);
+      expect(floor, entry.name).toBe(entry.name === 'pink' ? 0.87 : LOWEST_SHADE);
+      for (const shade of shadesFrom(entry.color, floor)) expect(colorName(shade), `${entry.name}: #${shade.toString(16)}`).toBe(entry.name);
     }
   });
 
-  it('a face turned from the light has exactly the colour times SHADE_FLOOR; one turned to it is lighter, as the formula says', () => {
-    // two steep quads side by side seen from the top: one faces away from the light (normal −1, −1, 0.3), one to it
+  it('the colour at the floor itself, as the rasteriser computes it, has the name of its body: #4b24bd, and every byte whose product with a hundredth is a whole number and a half', () => {
+    // 75 · 0.82 is 61.49999999999999 in a double: a face of this purple at 0.82 would be blue
+    expect(Math.round(75 * 0.82)).toBe(61);
+    expect(colorName(colorOf(times(0x4b24bd, 0.82)))).toBe('blue');
+    expect(shadeFloor(0x4b24bd)).toBe(0.83);
+    expect(colorName(colorOf(times(0x4b24bd, 0.83)))).toBe('purple');
+    // the bytes and hundredths a double can round the other way, taken from the arithmetic
+    const ties: [number, number][] = [];
+    for (let hundredths = Math.round(LOWEST_SHADE * 100); hundredths <= Math.round(SHADE_FLOOR * 100); hundredths++) for (let byte = 1; byte < 256; byte++) if ((byte * hundredths) % 100 === 50) ties.push([byte, hundredths]);
+    expect(ties).toContainEqual([75, 82]);
+    let checked = 0;
+    for (const [byte] of ties) {
+      for (const [a, b] of [[0, 30], [30, 200], [75, 128], [128, 255], [200, 0], [255, 255]]) {
+        for (const color of [colorOf([byte, a, b]), colorOf([a, byte, b]), colorOf([a, b, byte])]) {
+          const floor = shadeFloor(color);
+          if (floor >= SHADE_FLOOR) continue;
+          checked++;
+          expect(fits(colorOf(times(color, floor)), color), `#${color.toString(16)} at ${floor}`).toBe(true);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  it('colours of a model: one that loses its name sooner is drawn from 0.88 and no higher; #00b6d9 from 0.78; a dark slate from 0.81, a navy from 0.88, a mid grey and black from the lowest shade', () => {
+    // silver is grey just under its own colour, a light blue blue under 0.95: as D82 draws them
+    expect(colorName(0xc0c0c0)).toBe('light grey');
+    expect(shadeFloor(0xc0c0c0)).toBe(SHADE_FLOOR);
+    expect(colorName(0xadd8e6)).toBe('light blue');
+    expect(shadeFloor(0xadd8e6)).toBe(SHADE_FLOOR);
+    // teal, and blue in a stretch a few ten-thousandths wide about 0.7168, which a scan by steps of 0.01 passes
+    expect(colorName(colorOf(times(0x00b6d9, 0.7168)))).toBe('blue');
+    expect(shadeFloor(0x00b6d9)).toBe(0.78);
+    // a slate the name alone would bring 11 from the colour of an edge stops 16 from it
+    expect(apart(colorOf(times(0x34495e, LOWEST_SHADE)), EDGE_COLOR)).toBe(11);
+    expect(shadeFloor(0x34495e)).toBe(0.81);
+    expect(apart(colorOf(times(0x34495e, 0.81)), EDGE_COLOR)).toBeGreaterThanOrEqual(LINE_APART);
+    // a navy D82 draws 10 from the colour of an edge is drawn as by D82
+    expect(shadeFloor(0x2c3e50)).toBe(SHADE_FLOOR);
+    expect(shadeFloor(0x555555)).toBe(LOWEST_SHADE);
+    expect(apart(colorOf(times(0x555555, LOWEST_SHADE)), EDGE_COLOR)).toBeGreaterThanOrEqual(LINE_APART);
+    expect(shadeFloor(0x000000)).toBe(LOWEST_SHADE);
+    // the colours of the lines themselves can come no nearer than themselves
+    expect(shadeFloor(EDGE_COLOR)).toBe(SHADE_FLOOR);
+    expect(shadeFloor(THREAD_COLOR)).toBe(SHADE_FLOOR);
+  });
+
+  it('over a grid of colours: the floor is between the lowest shade and 0.88, it is the lowest that holds, and below 0.88 every shade keeps the name and stays apart from both colours of the lines', () => {
+    const values = [0, 9, 26, 43, 60, 77, 94, 111, 128, 145, 162, 179, 196, 213, 230, 247, 255];
+    let under = 0;
+    for (const r of values) {
+      for (const g of values) {
+        for (const b of values) {
+          const color = colorOf([r, g, b]);
+          const floor = shadeFloor(color);
+          expect(floor).toBeGreaterThanOrEqual(LOWEST_SHADE);
+          expect(floor).toBeLessThanOrEqual(SHADE_FLOOR);
+          expect(Math.round(floor * 100) / 100).toBe(floor);
+          if (floor >= SHADE_FLOOR) continue;
+          under++;
+          for (const shade of shadesFrom(color, floor)) if (!fits(shade, color)) expect.fail(`#${color.toString(16)} from ${floor}: #${shade.toString(16)}`);
+          // a hundredth lower some shade would not hold
+          if (floor > LOWEST_SHADE) expect(shadesFrom(color, Math.round(floor * 100 - 1) / 100).every((shade) => fits(shade, color)), `#${color.toString(16)} below ${floor}`).toBe(false);
+        }
+      }
+    }
+    expect(under).toBeGreaterThan(values.length ** 3 / 2);
+  });
+
+  it('a face turned from the light is drawn at exactly the floor of its body, and two bodies of two floors in one picture each at its own', () => {
+    // steep quads side by side seen from the top: two face away from the light (normal −1, −1, 0.3), one to it
     const away: Vec3 = [-1, -1, 0.3];
     const toward: Vec3 = [1, 1, 0.3];
     const quad = (x0: number, normal: Vec3): Solid => {
@@ -80,13 +172,78 @@ describe('the shade of a face and the names of the palette', () => {
       return mesh([{ corners: [[x0, 0, z(x0, 0)], [x0 + 10, 0, z(x0 + 10, 0)], [x0 + 10, 10, z(x0 + 10, 10)], [x0, 10, z(x0, 10)]], out: normal }]);
     };
     expect(dot(unit(away), LIGHT_TOP)).toBeLessThan(0);
-    const color = PALETTE[7].color; // pink, the entry nearest to the floor
-    const { rgb } = rasterPicture(model([{ solid: quad(0, away), color }, { solid: quad(20, toward), color }]), TOP, 300, 100);
-    const cam = fittedCamera(TOP.from, TOP.up, [{ solid: quad(0, away) }, { solid: quad(20, toward) }], 300, 100);
+    const [blue, pink] = [PALETTE[0].color, PALETTE[7].color]; // 0.75 and 0.87
+    const solids = [quad(0, away), quad(20, away), quad(40, toward)];
+    const { rgb } = rasterPicture(model([{ solid: solids[0], color: blue }, { solid: solids[1], color: pink }, { solid: solids[2], color: pink }]), TOP, 300, 100);
+    const cam = fittedCamera(TOP.from, TOP.up, solids.map((solid) => ({ solid })), 300, 100);
     const at = (x: number, y: number): number[] => pixel(rgb, 300, Math.floor(150 + (x - cam.center[0]) / cam.scale), Math.floor(50 - (y - cam.center[1]) / cam.scale));
-    expect(at(5, 5)).toEqual(times(color, SHADE_FLOOR));
-    expect(at(25, 5)).toEqual(times(color, shadeOf(toward)));
-    expect(at(25, 5)[0]).toBeGreaterThan(at(5, 5)[0]);
+    expect(at(5, 5)).toEqual(times(blue, LOWEST_SHADE));
+    expect(at(25, 5)).toEqual(times(pink, 0.87));
+    expect(at(45, 5)).toEqual(times(pink, shadeOf(toward, pink)));
+    expect(at(45, 5)[0]).toBeGreaterThan(at(25, 5)[0]);
+  });
+
+  it('no face of a body is drawn in the colour of its cut; a cut beside a wall turned from the light, seen askew, differs from it by more than 20 of 255', () => {
+    for (const entry of PALETTE) {
+      const cut = colorOf(times(entry.color, CUT));
+      expect(shadesFrom(entry.color, shadeFloor(entry.color)), entry.name).not.toContain(cut);
+    }
+    // a box with x > 0 cut away, seen from below at the front right: the fill in the plane x = 0
+    // and, beside it along the edge at z = −5, the bottom face, turned from the light
+    const solid = box([-5, -5, -5], [5, 5, 5]);
+    const view = { from: [1, -0.6, -0.5] as Vec3, up: [0, 0, 1] as Vec3 };
+    const cam = fittedCamera(view.from, view.up, [{ solid }], 400, 300);
+    const light = unit([0, 1, 2].map((k) => 0.4 * cam.right[k] + 0.7 * cam.up[k] + cam.back[k]) as Vec3);
+    expect(dot([0, 0, -1], light)).toBeLessThan(0);
+    const project = (p: Vec3): number[] => [0, 1].map((axis) => {
+      const along = axis === 0 ? cam.right : cam.up;
+      const d = (p[0] - cam.center[0]) * along[0] + (p[1] - cam.center[1]) * along[1] + (p[2] - cam.center[2]) * along[2];
+      return Math.floor(axis === 0 ? 200 + d / cam.scale : 150 - d / cam.scale);
+    });
+    const frame = { origin: [0, 0, 0], x: [0, 1, 0], y: [0, 0, 1], normal: [1, 0, 0] } as never;
+    for (const entry of PALETTE) {
+      const cut = colorOf(times(entry.color, CUT));
+      const { rgb } = rasterPicture(model([{ solid, color: entry.color }], { clip: { origin: [0, 0, 0], normal: [1, 0, 0] }, fills: [{ frame, loops: [[-5, -5, 5, -5, 5, 5, -5, 5]], color: cut, opacity: 1 }] }), view, 400, 300);
+      const [fill, wall] = [pixel(rgb, 400, ...(project([0, 0, -3]) as [number, number])), pixel(rgb, 400, ...(project([-2.5, 0, -5]) as [number, number]))];
+      expect(colorOf(fill), entry.name).toBe(cut);
+      expect(wall, entry.name).toEqual(times(entry.color, shadeFloor(entry.color)));
+      expect(apart(colorOf(fill), colorOf(wall)), entry.name).toBeGreaterThan(20);
+    }
+  });
+
+  it('a hollow shows: a tube from iso, its inner wall on the dark side more than a tenth darker than its outer wall under it', () => {
+    // a tube of radius 10 outside and 8 inside, 10 high, of 64 sides
+    const quads: { corners: Vec3[]; out: Vec3 }[] = [];
+    const sides = 64;
+    for (let i = 0; i < sides; i++) {
+      const [a, b, m] = [(2 * Math.PI * i) / sides, (2 * Math.PI * (i + 1)) / sides, (2 * Math.PI * (i + 0.5)) / sides];
+      const at = (radius: number, angle: number, z: number): Vec3 => [radius * Math.cos(angle), radius * Math.sin(angle), z];
+      quads.push({ corners: [at(10, a, 0), at(10, b, 0), at(10, b, 10), at(10, a, 10)], out: [Math.cos(m), Math.sin(m), 0] });
+      quads.push({ corners: [at(8, a, 0), at(8, b, 0), at(8, b, 10), at(8, a, 10)], out: [-Math.cos(m), -Math.sin(m), 0] });
+      quads.push({ corners: [at(8, a, 10), at(10, a, 10), at(10, b, 10), at(8, b, 10)], out: [0, 0, 1] });
+      quads.push({ corners: [at(8, a, 0), at(10, a, 0), at(10, b, 0), at(8, b, 0)], out: [0, 0, -1] });
+    }
+    const solid = mesh(quads);
+    const color = PALETTE[0].color;
+    const ISO = { from: VIEWS.iso.from as Vec3, up: VIEWS.iso.up as Vec3 };
+    const { rgb } = rasterPicture(model([{ solid, color }]), ISO, 800, 600);
+    const cam = fittedCamera(ISO.from, ISO.up, [{ solid }], 800, 600);
+    const factorAt = (p: Vec3): number => {
+      const across = (axis: Vec3): number => (p[0] - cam.center[0]) * axis[0] + (p[1] - cam.center[1]) * axis[1] + (p[2] - cam.center[2]) * axis[2];
+      const value = pixel(rgb, 800, Math.floor(400 + across(cam.right) / cam.scale), Math.floor(300 - across(cam.up) / cam.scale));
+      const factor = factorOf(value, color);
+      if (factor === undefined) return expect.fail(`a sampled pixel is not a shade of the tube: ${value}`);
+      return factor;
+    };
+    // as in scenario 20: points of the inner wall on the far side and of the outer wall on the
+    // near side, 25° apart; the inner point at θ and the outer at −θ lie on one side of the picture
+    const towards = Math.atan2(cam.back[1], cam.back[0]);
+    const angles = [-50, -25, 0, 25, 50].map((degrees) => (degrees * Math.PI) / 180);
+    const inner = angles.map((angle) => factorAt([8 * Math.cos(towards + Math.PI + angle), 8 * Math.sin(towards + Math.PI + angle), 7]));
+    const outer = angles.map((angle) => factorAt([10 * Math.cos(towards + angle), 10 * Math.sin(towards + angle), 3]));
+    const dark = inner.indexOf(Math.min(...inner));
+    expect(1 - inner[dark] / outer[4 - dark]).toBeGreaterThan(0.1);
+    expect(inner[4 - dark]).toBeGreaterThan(outer[dark]);
   });
 });
 
@@ -97,7 +254,7 @@ describe('faces', () => {
     const { rgb, scale } = rasterPicture(model([{ solid, color }]), TOP, 200, 200);
     expect(scale).toBe(fittedCamera(TOP.from, TOP.up, [{ solid }], 200, 200).scale);
     expect(scale).toBeCloseTo(20 / 180, 12);
-    const face = times(color, shadeOf([0, 0, 1]));
+    const face = times(color, shadeOf([0, 0, 1], color));
     expect(pixel(rgb, 200, 100, 100)).toEqual(face);
     // 5 mm is 45 pixels across, 10 mm 90 up
     expect(pixel(rgb, 200, 100 + 43, 100)).toEqual(face);
@@ -110,8 +267,8 @@ describe('faces', () => {
   it('of two boxes the nearer covers the farther', () => {
     const [low, high] = [box([-5, -5, 0], [5, 5, 5]), box([-2, -2, 0], [2, 2, 10])];
     const { rgb } = rasterPicture(model([{ solid: high, color: PALETTE[1].color }, { solid: low, color: PALETTE[0].color }]), TOP, 100, 100);
-    expect(pixel(rgb, 100, 50, 50)).toEqual(times(PALETTE[1].color, shadeOf([0, 0, 1])));
-    expect(pixel(rgb, 100, 50 + 30, 50)).toEqual(times(PALETTE[0].color, shadeOf([0, 0, 1])));
+    expect(pixel(rgb, 100, 50, 50)).toEqual(times(PALETTE[1].color, shadeOf([0, 0, 1], PALETTE[1].color)));
+    expect(pixel(rgb, 100, 50 + 30, 50)).toEqual(times(PALETTE[0].color, shadeOf([0, 0, 1], PALETTE[0].color)));
   });
 
   it('faces of two bodies in one plane: the body drawn first wins the overlap, in one colour (review of D82)', () => {
@@ -119,7 +276,7 @@ describe('faces', () => {
     for (const [a, b] of [[0, 1], [1, 0]]) {
       const { rgb } = rasterPicture(model([{ solid: a === 0 ? first : second, color: PALETTE[a].color }, { solid: a === 0 ? second : first, color: PALETTE[b].color }]), TOP, 200, 100);
       const cam = fittedCamera(TOP.from, TOP.up, [{ solid: first }, { solid: second }], 200, 100);
-      const face = times(PALETTE[a].color, shadeOf([0, 0, 1]));
+      const face = times(PALETTE[a].color, shadeOf([0, 0, 1], PALETTE[a].color));
       // every pixel of the overlap, x from −4 to 4 and y from −5 to 5, short of its border
       let wrong = 0;
       for (let y = Math.ceil(50 - 5 / cam.scale) + 1; y <= Math.floor(50 + 5 / cam.scale) - 2; y++) {
@@ -137,8 +294,8 @@ describe('faces', () => {
     const { rgb } = rasterPicture(model([{ solid, color: PALETTE[0].color }, { solid, color: PALETTE[1].color, transform: moved }]), TOP, 400, 100);
     const cam = fittedCamera(TOP.from, TOP.up, [{ solid }, { solid, transform: moved }], 400, 100);
     const at = (x: number): number[] => pixel(rgb, 400, Math.floor(200 + (x - cam.center[0]) / cam.scale), 50);
-    expect(at(0)).toEqual(times(PALETTE[0].color, shadeOf([0, 0, 1])));
-    expect(at(30)).toEqual(times(PALETTE[1].color, shadeOf([0, 0, 1])));
+    expect(at(0)).toEqual(times(PALETTE[0].color, shadeOf([0, 0, 1], PALETTE[0].color)));
+    expect(at(30)).toEqual(times(PALETTE[1].color, shadeOf([0, 0, 1], PALETTE[1].color)));
     expect(at(15)).toEqual(rgbOf(BACKGROUND));
     const empty = rasterPicture(model([]), TOP, 64, 64);
     expect(empty.rgb).toHaveLength(64 * 64 * 3);
@@ -209,7 +366,7 @@ describe('edges', () => {
     const { rgb } = rasterPicture(model([{ solid, color: PALETTE[3].color }], { lines: [boxEdges(min, max), behind] }), TOP, 200, 200);
     // the rim at x = 5 is 45 pixels right of the middle: the pixel it falls in is all edge
     expect([144, 145, 146].map((x) => pixel(rgb, 200, x, 100))).toContainEqual(edge);
-    expect(pixel(rgb, 200, 100, 100)).toEqual(times(PALETTE[3].color, shadeOf([0, 0, 1])));
+    expect(pixel(rgb, 200, 100, 100)).toEqual(times(PALETTE[3].color, shadeOf([0, 0, 1], PALETTE[3].color)));
     // seen from below the line is in front of the bottom face: drawn
     const below = rasterPicture(model([{ solid, color: PALETTE[3].color }], { lines: [behind] }), { from: [0, 0, -1], up: [0, 1, 0] }, 200, 200);
     expect(pixel(below.rgb, 200, 100, 100)).toEqual(edge);
@@ -246,7 +403,7 @@ describe('the cut', () => {
 
   it('removes the half that is cut away, through the triangles', () => {
     const { rgb } = rasterPicture(cut, TOP, 100, 100);
-    expect(pixel(rgb, 100, 30, 50)).toEqual(times(PALETTE[2].color, shadeOf([0, 0, 1])));
+    expect(pixel(rgb, 100, 30, 50)).toEqual(times(PALETTE[2].color, shadeOf([0, 0, 1], PALETTE[2].color)));
     expect(pixel(rgb, 100, 70, 50)).toEqual(rgbOf(BACKGROUND));
     // the plane is seen edge on from the top: not filled
     for (let x = 0; x < 100; x++) expect(pixel(rgb, 100, x, 50)).not.toEqual(rgbOf(0x123456));
@@ -257,7 +414,7 @@ describe('the cut', () => {
     expect(pixel(removed.rgb, 100, 50, 50)).toEqual(rgbOf(0x123456));
     const kept = rasterPicture(cut, LEFT, 100, 100);
     expect(pixel(kept.rgb, 100, 50, 50)).not.toEqual(rgbOf(0x123456));
-    expect(pixel(kept.rgb, 100, 50, 50)[0]).toBeGreaterThanOrEqual(Math.round(rgbOf(PALETTE[2].color)[0] * SHADE_FLOOR));
+    expect(pixel(kept.rgb, 100, 50, 50)[0]).toBeGreaterThanOrEqual(Math.round(rgbOf(PALETTE[2].color)[0] * shadeFloor(PALETTE[2].color)));
     // without the fill the inside of the body shows through the cut, lit from its other side
     const open = rasterPicture(model([{ solid, color: PALETTE[2].color }], { clip }), RIGHT, 100, 100);
     expect(pixel(open.rgb, 100, 50, 50)).not.toEqual(rgbOf(BACKGROUND));
@@ -284,7 +441,7 @@ describe('a detail (D85)', () => {
     const color = PALETTE[0].color;
     const { rgb, scale } = rasterPicture(model([{ solid, color }]), detail(TOP, [10, 10, 10], 4), 400, 300);
     expect(scale).toBe(4 / 400);
-    const face = times(color, shadeOf([0, 0, 1]));
+    const face = times(color, shadeOf([0, 0, 1], color));
     // the corner is the corner of the pixels 199 and 200 across, 149 and 150 down: the bar lies left of it and below it
     expect(pixel(rgb, 400, 199, 150)).toEqual(face);
     expect(pixel(rgb, 400, 200, 150)).toEqual(background);
@@ -336,7 +493,7 @@ describe('a detail (D85)', () => {
       // pixel, a shade of the body drawn first
       const top = pixel(near, 800, 400, 300);
       expect(count(near, top), `a span of ${span}: one colour over the face`).toBe(800 * 600);
-      expect(rgbOf(PALETTE[0].color).every((value, k) => top[k] <= value && top[k] >= Math.floor(value * SHADE_FLOOR))).toBe(true);
+      expect(rgbOf(PALETTE[0].color).every((value, k) => top[k] <= value && top[k] >= Math.floor(value * shadeFloor(PALETTE[0].color)))).toBe(true);
       expect(same(near, rasterPicture(drawn, detail(ISO, behind, span), 800, 600).rgb), `a span of ${span}: the point behind`).toBe(true);
     }
   });
@@ -529,6 +686,6 @@ describe('a detail (D85)', () => {
     // away, and nothing else of the model could show in its place
     const flush = mesh([{ corners: [[0, -5, -5], [0, 5, -5], [0, 5, 5], [0, -5, 5]], out: [1, 0, 0] }]);
     const { rgb } = rasterPicture(model([{ solid: flush, color: PALETTE[2].color }], { clip }), RIGHT, 200, 150);
-    expect(pixel(rgb, 200, 100, 75)).toEqual(times(PALETTE[2].color, SHADE_FLOOR + (1 - SHADE_FLOOR) / Math.hypot(1, 0.4, 0.7)));
+    expect(pixel(rgb, 200, 100, 75)).toEqual(times(PALETTE[2].color, shadeFloor(PALETTE[2].color) + (1 - shadeFloor(PALETTE[2].color)) / Math.hypot(1, 0.4, 0.7)));
   });
 });

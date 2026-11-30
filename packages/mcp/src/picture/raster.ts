@@ -8,15 +8,14 @@
 import type { Vec3 } from '@trymesh/engine';
 import type { ViewCamera } from '../view-image';
 import { cameraOf, keptSide } from './camera';
-import { BACKGROUND, type Fill, type LineSet, type PictureModel } from './model';
+import { BACKGROUND, type Fill, HIGHEST_FLOOR, type LineSet, type PictureModel, shadeFloor } from './model';
 import { placePoint } from './pose';
 
-// The darkest a face of a body is drawn, as a factor of its colour: a face turned from the light.
-// The floor is set by the legend: no colour of the palette may take the name of another entry
-// (`colorName`) at any shade a face is drawn in; orange is "brown" below 0.63 and pink "red" below
-// 0.87, so the faces differ by at most 12 % in brightness and the edges carry the shape. A test
-// holds every entry of the palette to it.
-export const SHADE_FLOOR = 0.88;
+// The highest floor of the shade (`HIGHEST_FLOOR` of `model.ts`): D82 drew every colour from it,
+// and no colour is drawn from higher. The floor of a body is that of its colour (`shadeFloor`,
+// D85): the lowest at which it keeps its own name and its faces stay apart from the colours of the
+// lines, not under `LOWEST_SHADE`.
+export const SHADE_FLOOR = HIGHEST_FLOOR;
 // The light in the coordinates of the camera, as the app hangs it on its camera (`viewport.ts`):
 // a little from the right, more from above, from the observer.
 const LIGHT = { right: 0.4, up: 0.7, back: 1 };
@@ -49,9 +48,11 @@ const rgbOf = (color: number): [number, number, number] => [(color >> 16) & 255,
 //   scale, with the depth (p − center)·back: larger is nearer.
 // - A face is drawn where it is nearer than what a sample holds, by more than a millionth of the
 //   size of the model: of two faces at the same depth the one drawn first stays.
-// - A face is its colour times SHADE_FLOOR + (1 − SHADE_FLOOR) · max(0, n · light). Without a cut
-//   a face turned from the camera is not drawn (a body is closed); with one it is, lit from its
-//   other side: the inside of a cut body shows through the cut.
+// - A face is its colour times floor + (1 − floor) · max(0, n · light), with the floor of the
+//   colour of its body (`shadeFloor`, D85: 0.75 for every colour of the palette but pink, never
+//   above D82's 0.88), asked once a body. Without a cut a face turned from the camera is not
+//   drawn (a body is closed); with one it is, lit from its other side: the inside of a cut body
+//   shows through the cut.
 // - The cut (`clip`): a sample on the side that is cut away is skipped, so the cut goes through
 //   the triangles. The fills of its regions lie in the plane, win over a face at the same depth and
 //   are drawn in their colour as given, not lit; a plane seen edge on is not filled.
@@ -133,6 +134,7 @@ export function rasterPicture(model: PictureModel, camera: ViewCamera, width: nu
     const { triangles } = body.solid;
     const { world, screen, side } = placed[k];
     const base = rgbOf(body.color);
+    const floor = shadeFloor(body.color);
     for (let t = 0; t < triangles.length; t += 3) {
       const [a, b, c] = [triangles[t], triangles[t + 1], triangles[t + 2]];
       // the normal from the sides, in the model
@@ -147,7 +149,7 @@ export function rasterPicture(model: PictureModel, camera: ViewCamera, width: nu
         if (!kept) continue;
         n = [-n[0], -n[1], -n[2]];
       }
-      const factor = SHADE_FLOOR + (1 - SHADE_FLOOR) * Math.max(0, dot(n, light));
+      const factor = floor + (1 - floor) * Math.max(0, dot(n, light));
       const r = Math.round(base[0] * factor);
       const g = Math.round(base[1] * factor);
       const bl = Math.round(base[2] * factor);

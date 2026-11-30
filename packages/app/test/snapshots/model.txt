@@ -3229,7 +3229,7 @@
 
 === 68. a picture saved while the section is shown: the bodies that are not hidden keep their colours, cut as the view is, each cut filled in the shade of its body
   view: 0 scene(s) set
-  view: image 1600 × 1200, camera current, 2 bodies #4e79a7 #e15759, 24 segments, cut at [0, 0, 6] normal [0, 0, 1], 2 fill(s) #375575 #9e3d3e
+  view: image 1600 × 1200, camera current, 2 bodies #4e79a7 #e15759, 24 segments, cut at [0, 0, 6] normal [0, 0, 1], 2 fill(s) #2f4964 #873435
   download: model.png
 
 === 69. seen from the other side: the other half is cut away

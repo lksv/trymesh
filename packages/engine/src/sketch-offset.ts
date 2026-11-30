@@ -22,11 +22,11 @@
 //   the centre held to `origin/x`, a `horizontalDistance` apart.
 import { MAX_NUMBER } from './catalog';
 import { applyCommand } from './document';
-import { type Move, chainOfCurves, midpoint, movedChain, shown, tangent } from './recompute/outline';
+import { type Move, chainOfCurves, movedChain, shown, tangent } from './recompute/outline';
 import type { ProfileProblem } from './recompute/state';
 import { sketchWorld, toolBase } from './references/world';
-import { type OutlineCurve, type SketchCurve, curveEnds, curvesTouch, profileOf, profileProblem, sameRegion, touchingCurves } from './sketch';
-import { profileSourceOf, regionHas } from './sketch-cut';
+import { type OutlineCurve, type Region, type SketchCurve, curveEnds, curvesTouch, profileOf, profileProblem, sameRegion, standingRegions, touchingCurves } from './sketch';
+import { profileSourceOf } from './sketch-cut';
 import type { NewId, SketchToolCall, SketchToolResult } from './sketch-tools';
 import type { Command, Constraint, Curve, Expr, FeaturePatch, Id, RegionRef, SketchFeature, Vec2 } from './types';
 import { ANGLE_TOLERANCE, cross2, dot2, isOriginAxis, sub2 } from './util';
@@ -326,6 +326,7 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
   }
   const patched: Id[] = [];
   if (!construction) {
+    let regionsAfter: Region[] | undefined;
     // D80: the faults of the part that holds the outline. Where the outline stands (the profile is
     // valid, or the outline is no curve of a faulty part), a copy that would make a curve of the
     // outline or of the copy faulty is refused; where the outline is in a faulty part already, the
@@ -335,6 +336,7 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
       const after = sketchWorld(toolBase(afterSketch, result));
       const all = [...after.curves.values()];
       const profile = profileOf(all, after.joins, after.geometry, chord, undefined, { partial: true });
+      regionsAfter = standingRegions(profile);
       const faulty = new Set(profile.valid ? [] : (profile.partial?.curves ?? all.filter((curve) => curve.regions).map((curve) => curve.id)));
       if ([...curves, ...sources].some((curve) => faulty.has(curve))) {
         const others = all.filter((curve) => curve.regions && !curves.includes(curve.id));
@@ -345,12 +347,16 @@ export function offsetTool(context: SketchToolCall, input: OffsetInput, d: numbe
         return failed(`${move.subject} brings the copy too close to the other curves of the sketch${where}: the profile of the sketch would be invalid. ${move.cure}`);
       }
     }
-    // the region the copy lies in, by the profile before the batch, which is valid when a feature
-    // reads regions (step 1)
+    // The region the copy lies in is read from the profile after the batch: the region that has the
+    // loop of the copy as a hole. That is the nesting the features over the sketch are built from,
+    // so it is the region that would lose what the copy encloses, whatever its loops are made of
+    // (a place of the copy tested against the regions with a margin is not decided near a loop
+    // that passes a spline; docs/architecture/sketch.md). A feature reads regions here only over a
+    // profile that was valid (step 1), so the outline stands and that profile was computed above.
     if (readers.length > 0) {
-      const before = profileOf([...world.curves.values()], world.joins, world.geometry, chord);
-      const p = midpoint(copy[0]);
-      const holder = before.regions.find((region) => regionHas(p, region, 2 * chord) === true);
+      if (!regionsAfter) return failed(`the profile of the sketch "${id}" after the copy is not known, so the features over it (${quoted(readers.map((f) => f.id))}) cannot be kept as they are`);
+      const mine = new Set(curves);
+      const holder = regionsAfter.find((region) => region.holes.some((hole) => hole.curves.length > 0 && hole.curves.every((curve) => mine.has(curve))));
       if (holder) {
         const added: RegionRef = { outerLoop: [...curves].sort() };
         for (const feature of readers) {

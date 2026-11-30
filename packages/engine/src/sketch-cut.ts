@@ -2247,9 +2247,8 @@ function loopHas(p: Vec2, loop: Region['outer'], margin: number): boolean | unde
   if (polygonDistance(p, loop.xy) <= margin) return undefined;
   return polygonHas(p, loop.xy);
 }
-// true, false, or undefined when a loop without exact curves cannot tell. Exported for the region a
-// copy of the sketch tool `offset` lies in (D81).
-export function regionHas(p: Vec2, region: Region, margin: number): boolean | undefined {
+// true, false, or undefined when a loop without exact curves cannot tell.
+function regionHas(p: Vec2, region: Region, margin: number): boolean | undefined {
   const outer = loopHas(p, region.outer, margin);
   if (outer !== true) return outer;
   let unknown = false;

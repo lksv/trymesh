@@ -57,9 +57,8 @@ function reversed(curve: OutlineCurve): OutlineCurve {
 }
 // A loop with its vertices numbered by position: one per corner.
 const numbered = (loop: OutlineCurve[]): OutlineCurve[] => loop.map((curve, i) => (curve.type === 'circle' ? curve : { ...curve, ends: [String(i), String((i + 1) % loop.length)] as [string, string] }));
-// The middle of a curve of an outline (a circle: its point at the angle 0). Exported for the region
-// a copy of the sketch tool `offset` lies in (D81).
-export const midpoint = (curve: OutlineCurve): Vec2 =>
+// The middle of a curve of an outline (a circle: its point at the angle 0).
+const midpoint = (curve: OutlineCurve): Vec2 =>
   curve.type === 'circle' ? onCircle(curve.center, curve.radius, 0) : curve.type === 'line' ? [(curve.from[0] + curve.to[0]) / 2, (curve.from[1] + curve.to[1]) / 2] : onCircle(curve.center, curve.radius, curve.start + curve.sweep / 2);
 
 // The signed area of a loop: the polygon of its corners plus the circular segments of its arcs.

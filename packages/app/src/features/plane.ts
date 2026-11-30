@@ -5,7 +5,6 @@ import { type FacePick, axisLabel, axisRows, roundFaceOf } from '../axis-picker'
 import { h } from '../dom';
 import { COLOR, loopSegments, planeSquare } from '../draw';
 import type { PanelHost } from '../host';
-import { faceLabel } from '../issue-text';
 import { shownDegrees, shownValue } from '../labels';
 import { type AxisChange, changeAxis, draftCommand, lineIds } from '../sketch-commands';
 import { type DraftMode, type FeatureForm, type FeatureUi, draftButtons, draftChanged, draftField, editDraft, startDraft } from './draft';
@@ -27,7 +26,7 @@ function newTilt(normal: Vec3 | undefined): TiltDraft {
 
 // A plane reference as the forms show it: a base plane, a plane feature, or a face of a body.
 export const planeText = (host: PanelHost, ref: PlaneRef | Input<PlaneRef>): string =>
-  ref.kind === 'base' ? `plane ${ref.plane}` : ref.kind === 'plane' ? `plane "${host.nameOf(ref.feature)}"` : `face ${faceLabel(ref.face as FaceName, host.featureNames)} (${host.bodyName(ref.body)})`;
+  ref.kind === 'base' ? `plane ${ref.plane}` : ref.kind === 'plane' ? `plane "${host.nameOf(ref.feature)}"` : `face ${host.faceLabel(ref.face as FaceName)} (${host.bodyName(ref.body)})`;
 
 // The sketches the axis of a tilt may go through: those before the plane.
 const sketchesBefore = (host: PanelHost, index: number) => host.doc.features.slice(0, index).filter((f) => f.type === 'sketch').map((f) => f.id);

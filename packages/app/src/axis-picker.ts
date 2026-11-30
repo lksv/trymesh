@@ -12,7 +12,6 @@ import type { AxisRef, FaceName, Id, SketchFeature } from '@trymesh/engine';
 import { h } from './dom';
 import { entryEntities, entryHas, entryTag, omittedNotes, unlistedLabel } from './references';
 import type { PanelHost, ViewPick } from './host';
-import { faceLabel } from './issue-text';
 import { type AxisChange, type AxisKind, axisKind, axisText, lineIds, lineLabel } from './sketch-commands';
 
 const AXES: Record<AxisKind, string> = { X: 'Axis X', Y: 'Axis Y', Z: 'Axis Z', sketchPoint: 'Through a point of a sketch', sketchLine: 'Along a line of a sketch', face: 'The axis of a round face' };
@@ -32,7 +31,7 @@ export function roundFaceOf(host: PanelHost, pick: ViewPick | undefined): { body
   return kind === 'cylinder' || kind === 'cone' || kind === 'torus' ? { body: pick.body, face: pick.name } : undefined;
 }
 // A face of an axis in a sentence: its label and its body.
-export const axisFaceText = (host: PanelHost, body: Id, face: FaceName): string => `the face ${faceLabel(face, host.featureNames)} of ${host.bodyName(body)}`;
+export const axisFaceText = (host: PanelHost, body: Id, face: FaceName): string => `the face ${host.faceLabel(face)} of ${host.bodyName(body)}`;
 // An axis in a sentence (`axisText`), with the names of the app.
 export const axisLabel = (host: PanelHost, axis: AxisRef): string => axisText(axis, (id) => host.nameOf(id), (body, face) => axisFaceText(host, body, face));
 // The labels of the picker of a direction: its select, the select of its sketch, the button that
@@ -73,7 +72,7 @@ export function axisRows(host: PanelHost, axis: AxisRef, sketches: Id[], set: (c
   const choose = (value: string) => (value === 'face' ? face && !face.armed && face.arm() : set({ axis: value as AxisKind }));
   const out: HTMLElement[] = [select(direction ? direction.direction : 'Axis', choose, ...kinds.map((kind) => option(kind, labels[kind], kind === shown)))];
   if (face?.armed || axis.kind === 'face') {
-    if (axis.kind === 'face') out.push(h('p', {}, `Face: ${faceLabel(axis.face, host.featureNames)} (${host.bodyName(axis.body)})`));
+    if (axis.kind === 'face') out.push(h('p', {}, `Face: ${host.faceLabel(axis.face)} (${host.bodyName(axis.body)})`));
     if (face) out.push(h('div', { className: 'buttons' }, h('button', { textContent: face.armed ? 'Picking… (click to stop)' : 'Pick another face', onclick: () => face.arm() })));
     out.push(
       h(

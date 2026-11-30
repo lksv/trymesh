@@ -6,7 +6,6 @@ import { type Command, DATA_CATALOGS, type Expr, FEATURE_TYPE_INFO, type FaceNam
 import { fmt, h, markProblem } from '../dom';
 import { expressionProblem, fieldText, parseField } from '../fields';
 import type { PanelHost } from '../host';
-import { faceLabel } from '../issue-text';
 import { shownValue } from '../labels';
 import { type DraftMode, type FeatureForm, type FeatureUi, draftButtons, draftChanged, draftField, editDraft, startDraft } from './draft';
 
@@ -102,7 +101,7 @@ function wallsText(m: ThreadMode, host: PanelHost): string {
   const minor = threads[0].diameter - 2 * threads[0].depth;
   const lines = threads.map((t) => {
     const wanted = t.internal ? `${fmt((row ? row.tapDrill : minor) + 2 * t.clearance)}${row ? ' (the tap drill' : ' (the minor diameter'}${t.clearance ? ' and twice the clearance)' : ')'}` : `${fmt(t.diameter - 2 * t.clearance)}${t.clearance ? ' (the nominal diameter less twice the clearance)' : ' (the nominal diameter)'}`;
-    return `${faceLabel(t.face, host.featureNames)}: a ${t.internal ? 'bore' : 'pin'} of ${fmt(2 * t.radius)}, for this thread ${wanted}`;
+    return `${host.faceLabel(t.face)}: a ${t.internal ? 'bore' : 'pin'} of ${fmt(2 * t.radius)}, for this thread ${wanted}`;
   });
   return lines.join('; ');
 }
@@ -133,7 +132,7 @@ function threadPanel(m: ThreadMode, host: PanelHost): HTMLElement[] {
     h(
       'ol',
       { className: 'edges' },
-      ...facesOf(m.draft).map((face, i) => h('li', {}, `${faceLabel(face, host.featureNames)} `, h('small', {}, `${faceKey(face)} `), h('button', { textContent: 'Remove', title: 'Take the face out of the list', onclick: () => remove(i) }))),
+      ...facesOf(m.draft).map((face, i) => h('li', {}, `${host.faceLabel(face)} `, h('small', {}, `${faceKey(face)} `), h('button', { textContent: 'Remove', title: 'Take the face out of the list', onclick: () => remove(i) }))),
     ),
     m.draft.faces.length === 0 ? h('p', { className: 'hint' }, 'No face picked yet.') : null,
     h('div', { className: 'buttons' }, h('button', { textContent: m.extra.picking ? 'Picking… (click to stop)' : 'Pick faces', onclick: arm })),

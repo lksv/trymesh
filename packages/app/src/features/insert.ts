@@ -13,8 +13,9 @@ interface Extra {
   picking?: boolean; // the button "Pick" is armed
   cleared: string[]; // parameters whose value the form emptied: the patch removes them
   // the bodies of the stored document with the values of the draft, from a preview without a list,
-  // kept while the entry of the stored document and the values are what they were
-  listed?: { entry: StoredDocument | undefined; values: string; bodies: Id[] };
+  // kept while the entry of the stored document and the values are what they were; undefined when
+  // the engine refused that preview (a field being typed), which tells nothing about the bodies
+  listed?: { entry: StoredDocument | undefined; values: string; bodies: Id[] | undefined };
 }
 type InsertMode = DraftMode<InsertFeature, Extra>;
 const XY: PlaneRef = { kind: 'base', plane: 'XY' };
@@ -96,7 +97,10 @@ function parameterRows(m: InsertMode, host: PanelHost): HTMLElement[] {
 }
 
 // The bodies of the stored document as boxes: all ticked is no list. The bodies are read from
-// a preview of the draft without a list.
+// a preview of the draft without a list. The boxes are shown when there is a choice: two bodies or
+// more, or a list that is not every body. A body the list names that the stored document no longer
+// makes (a revision dropped it) has a box too, marked as missing, so that it can be unticked: with
+// it alone in the list the insertion makes no body, and the form offered nothing to change that.
 function bodyRows(m: InsertMode, host: PanelHost): HTMLElement[] {
   if (m.draft.document === '') return [];
   const entry = Object.prototype.hasOwnProperty.call(host.doc.documents, m.draft.document) ? host.doc.documents[m.draft.document] : undefined;
@@ -105,22 +109,26 @@ function bodyRows(m: InsertMode, host: PanelHost): HTMLElement[] {
   if (!listed || listed.entry !== entry || listed.values !== values) {
     const { bodies: _list, ...all } = m.draft;
     const previewed = host.engine.preview(insertForm.command(all as Input<InsertFeature>, m.editing, m.index, m.extra), m.draft.id);
-    listed = m.extra.listed = { entry, values, bodies: previewed.ok ? (previewed.state.evaluation.features[m.draft.id]?.bodies ?? []).map((body) => body.slice(m.draft.id.length + 1)) : [] };
+    listed = m.extra.listed = { entry, values, bodies: previewed.ok ? (previewed.state.evaluation.features[m.draft.id]?.bodies ?? []).map((body) => body.slice(m.draft.id.length + 1)) : undefined };
   }
+  if (listed.bodies === undefined) return [];
   const there = listed.bodies;
-  if (there.length < 2) return [];
+  const missing = (m.draft.bodies ?? []).filter((body) => !there.includes(body));
+  const rows = [...there, ...missing];
+  if (rows.length === 0 || (there.length < 2 && m.draft.bodies === undefined)) return [];
   const chosen = new Set(m.draft.bodies ?? there);
   const toggle = (body: Id) => {
     if (chosen.has(body)) chosen.delete(body);
     else chosen.add(body);
-    const list = there.filter((id) => chosen.has(id));
+    const list = rows.filter((id) => chosen.has(id));
     const { bodies: _old, ...rest } = m.draft;
-    m.draft = list.length === there.length ? rest : { ...rest, bodies: list };
+    // every body there ticked and no missing one: no list
+    m.draft = list.length === there.length && there.every((id) => chosen.has(id)) ? rest : { ...rest, bodies: list };
     draftChanged(host);
   };
   return [
     h('h3', {}, 'Bodies that come in'),
-    ...there.map((body) => h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: chosen.has(body), onchange: () => toggle(body) }), body)),
+    ...rows.map((body) => h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: chosen.has(body), onchange: () => toggle(body) }), there.includes(body) ? body : `${body} (missing)`)),
   ];
 }
 

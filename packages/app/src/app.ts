@@ -155,15 +155,16 @@ export class App implements SketchHost, SceneHost {
     return this.cache;
   }
   // Before the first feature there is no state of the engine: it is the whole one without what the
-  // timeline makes. The mechanism keeps its joints and the transforms of its links (nothing at that
-  // place reads them: a form shows the model as modelled), and its links have no body.
+  // timeline makes (bodies, faces, threads). The mechanism keeps its joints and the transforms of
+  // its links (nothing at that place reads them: a form shows the model as modelled), and its links
+  // have no body.
   stateBefore(index: number): EngineState {
     const previous = this.doc.features[index - 1];
     if (previous) return this.engine.getState(previous.id);
     const state = this.engine.getState();
     const { mechanism } = state.evaluation;
     const links = Object.fromEntries(Object.entries(mechanism.links).map(([id, link]) => [id, { ...link, bodies: [], missing: [...link.bodies, ...link.missing] }]));
-    return { ...state, evaluation: { ...state.evaluation, features: {}, bodies: {}, faceNames: [], faceSurfaces: [], bodyProperties: {}, mechanism: { ...mechanism, links, unassigned: [] } } };
+    return { ...state, evaluation: { ...state.evaluation, features: {}, bodies: {}, faceNames: [], faceSurfaces: [], bodyProperties: {}, threads: [], mechanism: { ...mechanism, links, unassigned: [] } } };
   }
   // The mechanism whose pose the view shows (D49): that of the shown state in the model mode. A
   // sketch and a form show the model as modelled, where sketches, planes and the references of
@@ -705,10 +706,13 @@ export class App implements SketchHost, SceneHost {
 
   describe(pick: Pick): string {
     if (pick.kind === 'plane') return pick.ref.kind === 'base' ? `Plane ${pick.ref.plane}` : pick.ref.kind === 'plane' ? `Plane "${this.nameOf(pick.ref.feature)}"` : 'Plane';
-    const face = (name: FaceName) => faceLabel(name, this.featureNames, (id) => insertedFeature(this.doc, id)?.feature.type);
-    if (pick.kind === 'face') return `Face: ${face(pick.name)}${pick.planar ? '' : ' (not planar)'}`;
+    if (pick.kind === 'face') return `Face: ${this.faceLabel(pick.name)}${pick.planar ? '' : ' (not planar)'}`;
     const kinds: Record<EdgeKind, string> = { line: 'line', circle: 'circle', coplanar: 'between coplanar faces', other: 'general curve' };
-    return `Edge (${kinds[pick.edgeKind]}): ${face(pick.name.a)} × ${face(pick.name.b)}`;
+    return `Edge (${kinds[pick.edgeKind]}): ${this.faceLabel(pick.name.a)} × ${this.faceLabel(pick.name.b)}`;
+  }
+
+  faceLabel(name: FaceName): string {
+    return faceLabel(name, this.featureNames, (id) => insertedFeature(this.doc, id)?.feature.type);
   }
 
   planeRefOf(pick: Pick | undefined): PlaneRef | undefined {

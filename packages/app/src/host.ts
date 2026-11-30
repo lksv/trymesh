@@ -35,6 +35,9 @@ export interface PanelHost {
   issueText(issue: Issue): string;
   issues(result: FeatureResult | undefined): HTMLElement[];
   describe(pick: ViewPick): string;
+  // A face for a human: the feature and its role, the copies and the pockets of a combine it is in
+  // (a tag of a combine and of a pattern are told apart by the type of the feature, D56).
+  faceLabel(name: FaceName): string;
 
   // ----- the selection
   readonly selectedFeature?: Id; // on the timeline

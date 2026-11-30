@@ -2,9 +2,9 @@
 // before the tool (and `origin`) are the sources; a click on a line (the axis, the direction) or on
 // a point (the centre) adds the entry with a fresh ID and opens its form in the panel. With an entry
 // to repair (its row's button), the click replaces its axis, direction or centre instead.
-import { type Expr, type Id, type Input, type SketchPattern, type SketchTransform, analyzeExpression, entryInput, entityOf, expressionValue } from '@trymesh/engine';
+import { type Expr, type Id, type Input, type NumberSpec, PATTERN_ANGLE, PATTERN_COUNT, PATTERN_SPACING, type SketchPattern, type SketchTransform, type Unit, analyzeExpression, entryInput, entityOf, expressionValue } from '@trymesh/engine';
 import { h, markProblem } from '../dom';
-import { expressionProblem, fieldText, parseField } from '../fields';
+import { fieldProblem, fieldText, parseField } from '../fields';
 import type { SketchHost, SketchMode, SketchContext } from '../sketch-mode';
 import { type SketchPlaceTool, anchor } from './spec';
 
@@ -65,24 +65,24 @@ function place(host: SketchHost, m: SketchMode, context: SketchContext, type: Sk
   }
 }
 
-// The text field of a number of the options, a number or an expression.
-function optionField(host: SketchHost, title: string, value: number | Expr, unit: 'count' | 'mm' | 'rad', set: (value: number | Expr) => void): HTMLElement {
+// The text field of a number of the options, a number or an expression. A number is checked
+// against the spec of the field in the engine (a count is a whole number from 1); what is wrong
+// leaves the option as it was.
+function optionField(host: SketchHost, value: number | Expr, spec: NumberSpec, set: (value: number | Expr) => void): HTMLElement {
   const names = host.doc.parameters.map((p) => p.name);
+  const unit = spec.unit as Unit;
   const input = h('input', {
     className: 'value',
     value: fieldText(value, unit),
     title: 'a number, or an expression',
-    oninput: () => {
-      const parsed = parseField(input.value, unit);
-      markProblem(input, typeof parsed === 'string' ? expressionProblem(parsed, 'number', names) : undefined);
-    },
+    oninput: () => markProblem(input, fieldProblem(input.value, unit, names, spec)),
     onchange: () => {
       const parsed = parseField(input.value, unit);
-      if (parsed !== undefined && (typeof parsed === 'number' || expressionProblem(parsed, 'number', names) === undefined)) set(parsed);
+      if (parsed !== undefined && fieldProblem(input.value, unit, names, spec) === undefined) set(parsed);
       host.renderPanel();
     },
   });
-  return h('label', {}, title, input);
+  return h('label', {}, spec.title, input);
 }
 
 export const mirror: SketchPlaceTool<undefined> = {
@@ -131,8 +131,8 @@ export const linearPattern: SketchPlaceTool<PatternToolOptions> = {
     initial: DEFAULT_PATTERN_TOOL,
     panel: (host, value, set) => [
       h('h2', {}, 'Linear pattern'),
-      optionField(host, 'Count', value.count, 'count', (count) => set({ ...value, count })),
-      optionField(host, 'Spacing', value.spacing, 'mm', (spacing) => set({ ...value, spacing })),
+      optionField(host, value.count, PATTERN_COUNT, (count) => set({ ...value, count })),
+      optionField(host, value.spacing, PATTERN_SPACING, (spacing) => set({ ...value, spacing })),
       h('p', { className: 'hint' }, 'Select the curves and points to copy, then click the line to repeat them along. The count includes the source; the copies follow the source and are changed in the row of the pattern.'),
     ],
   },
@@ -162,8 +162,8 @@ export const circularPattern: SketchPlaceTool<PatternToolOptions> = {
     initial: DEFAULT_PATTERN_TOOL,
     panel: (host, value, set) => [
       h('h2', {}, 'Circular pattern'),
-      optionField(host, 'Count', value.count, 'count', (count) => set({ ...value, count })),
-      optionField(host, 'Angle', value.angle, 'rad', (angle) => set({ ...value, angle })),
+      optionField(host, value.count, PATTERN_COUNT, (count) => set({ ...value, count })),
+      optionField(host, value.angle, PATTERN_ANGLE, (angle) => set({ ...value, angle })),
       h('p', { className: 'hint' }, 'Select the curves and points to copy, then click the point to turn them about. 360° spreads the copies over the full turn; another angle, or one that names a parameter, is the angle from the source to the last copy.'),
     ],
   },

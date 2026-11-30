@@ -2,13 +2,14 @@
 // state, the bodies, the camera, the cut taken from the query `section`), its refusals, and the
 // way of a picture from the app through the bridge and the server to a client. The view here
 // draws nothing: it writes down what it was asked for.
+import { deflateRawSync, inflateSync } from 'node:zlib';
 import { type Command, type Engine, SECTION_ARGS, type SectionResult, completeRegions, takenAt } from '@trymesh/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Bridge, startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
 import { HOST_OPERATIONS, type Host, callHostOperation } from '../src/host';
 import type { ToolAnswer } from '../src/tools';
-import { pictureModel, serverView } from '../src/picture';
+import { THREAD_COLOR, pictureModel, serverView } from '../src/picture';
 import { type ImageRequest, MAX_IMAGE_BASE64, type RenderedImage, VIEWS, type ViewCapability, cutOf, imageRequest } from '../src/view-image';
 import { connect, newEngine } from './kit';
 
@@ -245,6 +246,211 @@ describe('the operation view_image', () => {
   });
 });
 
+// A view of a detail (D85): what the operation asks of the view and what the answer lists, drawn
+// by the server's view so that the legend is the one both drawers take from `pictureModel`.
+describe('view_image with a detail (D85)', () => {
+  const engine = model();
+  const server: Host = { engine, view: serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes) } }) };
+  type About = { width: number; scale: number; bodies: { body: string; sharedWith?: string[] }[]; detail?: { at: number[]; span: number; underPrecision?: true }; section?: { cut: string[]; cutAway: string[] } };
+  const about = async (host: Host, args: unknown): Promise<About> => (await pictureOf(host, args)).about as unknown as About;
+  const listed = (seen: About): string[] => seen.bodies.map((entry) => entry.body);
+  // the pixels of a PNG of the server: one IDAT, every row with the filter 0
+  const pixels = (base64: string): Uint8Array => {
+    const png = Buffer.from(base64, 'base64');
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    let at = 8;
+    let data = Buffer.alloc(0);
+    while (at < png.length) {
+      const length = png.readUInt32BE(at);
+      if (png.toString('latin1', at + 4, at + 8) === 'IDAT') data = Buffer.concat([data, png.subarray(at + 8, at + 8 + length)]);
+      at += 12 + length;
+    }
+    const rows = inflateSync(data);
+    const rgb = new Uint8Array(3 * width * height);
+    for (let y = 0; y < height; y++) rgb.set(rows.subarray((3 * width + 1) * y + 1, (3 * width + 1) * (y + 1)), 3 * width * y);
+    return rgb;
+  };
+
+  it('the request carries the detail in its camera; the bodies, the lines, the cut and its fills are those of the whole request', async () => {
+    const { host, requests } = hostOf(engine);
+    const section = { plane: XZ, offset: -1 };
+    await pictureOf(host, { view: 'front', section, detail: { at: [0, 1, 5], span: 4 } });
+    await pictureOf(host, { view: 'front', section });
+    expect(requests[0].camera).toEqual({ ...VIEWS.front, detail: { at: [0, 1, 5], span: 4 } });
+    expect(requests[1].camera).toBe(VIEWS.front);
+    expect(requests[0].cut).toEqual(requests[1].cut);
+    // the model drawn is the whole request's: nothing is left out for the frame
+    expect(pictureModel(requests[0]).model).toEqual(pictureModel(requests[1]).model);
+    expect(pictureModel(requests[0]).model.bodies).toHaveLength(3);
+  });
+
+  it('the point and the span as given, the scale the span over the width to six digits', async () => {
+    const seen = await about(server, { view: 'front', detail: { at: [0, 0, 5], span: 16 }, width: 600, height: 450 });
+    expect(seen.detail).toEqual({ at: [0, 0, 5], span: 16 });
+    expect(seen.scale).toBe(0.0266667);
+    expect(seen.scale).toBe(Number((16 / 600).toPrecision(6)));
+    // without a detail the answer has no such part
+    expect(await about(server, { view: 'front', width: 64, height: 64 })).not.toHaveProperty('detail');
+  });
+
+  it('what is listed goes by the frame: one body of two, none, and one cut away whole there', async () => {
+    const section = { plane: XZ, offset: -1 }; // y < 1 cut away: the disc and the pin cut, the block beyond y = 50 kept
+    const whole = await about(server, { view: 'front', section, width: 400, height: 300 });
+    expect(whole.section).toEqual({ cut: ['disc', 'pin'], cutAway: [] });
+    // from the front the block lies behind the disc, x and z from 0 to 4: a frame off it
+    const disc = await about(server, { view: 'front', section, detail: { at: [-3, 1, 8], span: 2 }, width: 400, height: 300 });
+    expect(listed(disc)).toEqual(['disc']);
+    expect(disc.section).toEqual({ cut: ['disc'], cutAway: [] });
+    const none = await about(server, { view: 'front', section, detail: { at: [-50, 1, 5], span: 4 }, width: 400, height: 300 });
+    expect(listed(none)).toEqual([]);
+    expect(none.section).toEqual({ cut: [], cutAway: [] });
+    // flipped at z = 12: what lies under it is cut away, the disc and the block whole, the pin cut
+    const low = { plane: { kind: 'base', plane: 'XY' }, offset: 12, flip: true };
+    expect((await about(server, { view: 'front', section: low, width: 400, height: 300 })).section).toEqual({ cut: ['pin'], cutAway: ['disc', 'late'] });
+    const gone = await pictureOf(server, { view: 'front', section: low, detail: { at: [0, 0, 5], span: 2 }, width: 400, height: 300 });
+    const goneAbout = gone.about as unknown as About;
+    expect(listed(goneAbout)).toEqual([]);
+    expect(goneAbout.section).toEqual({ cut: [], cutAway: ['disc'] });
+    // and the picture is background: what was there is cut away
+    const rgb = pixels(gone.base64);
+    for (let i = 0; i < rgb.length; i += 3) expect([rgb[i], rgb[i + 1], rgb[i + 2]]).toEqual([0xf2, 0xf4, 0xf7]);
+  });
+
+  it('a pin with a cosmetic thread: a frame just off its box and on its helix lists it', async () => {
+    const thread: Command = { type: 'addFeature', feature: { id: 'm6', name: 'm6', suppressed: false, type: 'thread', body: 'pin', faces: [{ feature: 'pin', role: 'side', curve: 'm' }], modelled: false, diameter: 6, pitch: 1, hand: 'right', direction: 'backward' } };
+    // from the front the pin reaches x = 23 and its helix 23.03 (a hundredth of the radius off the
+    // wall); a frame from x = 23.01 on, 0.8 mm across 800 pixels, grown by its pixel of 0.001 mm
+    const close = { view: 'front', detail: { at: [23.41, 0, 10], span: 0.8 }, width: 800, height: 600, after: thread };
+    const seen = await pictureOf(server, close);
+    expect(listed(seen.about as unknown as About)).toEqual(['pin']);
+    const rgb = pixels(seen.base64);
+    const helix = [(THREAD_COLOR >> 16) & 255, (THREAD_COLOR >> 8) & 255, THREAD_COLOR & 255];
+    let drawn = 0;
+    for (let i = 0; i < rgb.length; i += 3) if (rgb[i] === helix[0] && rgb[i + 1] === helix[1] && rgb[i + 2] === helix[2]) drawn++;
+    expect(drawn).toBeGreaterThan(0);
+    // without the thread the same frame is off the pin
+    expect(listed(await about(server, { ...close, after: undefined }))).toEqual([]);
+  });
+
+  it('a pin with a cosmetic thread at a coarse chord tolerance, from the front and from the left: a frame that shows its helix lists it (review of D85)', async () => {
+    // The mesh of a pin of radius 3 falls short of the radius where its polygon has no vertex, by
+    // up to the chord tolerance, and the helix is drawn at 3.03: a frame just off the box of the
+    // mesh, grown by a hundredth of the radius, still shows the helix.
+    const helix = [(THREAD_COLOR >> 16) & 255, (THREAD_COLOR >> 8) & 255, THREAD_COLOR & 255];
+    let shown = 0;
+    for (const chord of [0.01, 0.05]) {
+      const pin = newEngine();
+      const loaded = pin.load(JSON.stringify({ ...JSON.parse(pin.save()), settings: { chordTolerance: chord } }));
+      if (!loaded.ok) throw new Error(loaded.error.message);
+      const done = pin.execute({
+        type: 'batch',
+        commands: [
+          sketch('s'),
+          { type: 'addCurve', sketch: 's', id: 'm', curve: { type: 'circle', center: 'origin' }, radius: 3 },
+          extrude('pin', 's', ['m'], 20),
+          { type: 'addFeature', feature: { id: 'm6', name: 'm6', suppressed: false, type: 'thread', body: 'pin', faces: [{ feature: 'pin', role: 'side', curve: 'm' }], modelled: false, diameter: 6, pitch: 1, hand: 'right', direction: 'backward' } },
+        ],
+      });
+      if (!done.ok) throw new Error(done.error.message);
+      const host: Host = { engine: pin, view: serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes) } }) };
+      const { min, max } = pin.getState().evaluation.bodies.pin.bounds;
+      const span = 2;
+      const pixel = span / 800;
+      // from the front +X is to the right, from the left +Y is to the left: a frame whose near edge
+      // lies two pixels beyond the box grown by 0.03, on each side
+      for (const [view, axis] of [['front', 0], ['left', 1]] as const) {
+        for (const sign of [1, -1]) {
+          const edge = sign > 0 ? max[axis] + 0.03 + 2 * pixel : min[axis] - 0.03 - 2 * pixel;
+          const middle = edge + (sign * span) / 2;
+          const at = axis === 0 ? [middle, 0, 10] : [0, middle, 10];
+          const seen = await pictureOf(host, { view, detail: { at, span }, width: 800, height: 600 });
+          const rgb = pixels(seen.base64);
+          let drawn = 0;
+          for (let i = 0; i < rgb.length; i += 3) if (rgb[i] === helix[0] && rgb[i + 1] === helix[1] && rgb[i + 2] === helix[2]) drawn++;
+          shown += drawn;
+          if (drawn > 0) expect(listed(seen.about as unknown as About), `${view}, chord ${chord}, side ${sign}: ${drawn} pixels of helix`).toEqual(['pin']);
+        }
+      }
+    }
+    // the frames do show the helix somewhere: the case is not empty
+    expect(shown).toBeGreaterThan(0);
+  });
+
+  it('only some bodies, with the point on another: no body listed; a colour shared only among bodies listed', async () => {
+    expect(listed(await about(server, { view: 'front', bodies: ['pin'], detail: { at: [0, 0, 5], span: 4 }, width: 400, height: 300 }))).toEqual([]);
+    // the disc and the pin in one green, the block too: in a frame on the disc and the pin from
+    // the top the disc and the pin share it, and the block, not listed, is not named
+    const green: Command = { type: 'batch', commands: ['disc', 'pin', 'late'].map((body): Command => ({ type: 'setBodyProperties', body, patch: { color: '#00ff00' } })) };
+    const all = await about(server, { view: 'front', colors: 'model', after: green, width: 400, height: 300 });
+    expect(all.bodies.map((entry) => entry.sharedWith)).toEqual([['pin', 'late'], ['disc', 'late'], ['disc', 'pin']]);
+    const two = await about(server, { view: 'top', colors: 'model', after: green, detail: { at: [10, 0, 5], span: 30 }, width: 400, height: 300 });
+    expect(two.bodies.map((entry) => [entry.body, entry.sharedWith])).toEqual([['disc', ['pin']], ['pin', ['disc']]]);
+  });
+
+  it('underPrecision: a pixel under a millionth of the largest coordinate of the bodies drawn, where the pose puts them', async () => {
+    // a box from the origin to 200 mm (`far`), the same about the origin (`about`), each alone on
+    // a prismatic joint along X from a small stand
+    const boxes = newEngine();
+    const rect = (into: string, id: string, [x0, y0]: number[], [x1, y1]: number[]): Command[] => [
+      ...[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y], k): Command => ({ type: 'addPoint', sketch: into, id: `${id}p${k}`, x, y })),
+      ...[0, 1, 2, 3].map((k): Command => ({ type: 'addCurve', sketch: into, id: `${id}${k + 1}`, curve: { type: 'line', a: `${id}p${k}`, b: `${id}p${(k + 1) % 4}` } })),
+    ];
+    const done = boxes.execute({
+      type: 'batch',
+      commands: [
+        sketch('a'),
+        ...rect('a', 'f', [0, 0], [200, 200]),
+        { ...extrude('far', 'a', ['f1', 'f2', 'f3', 'f4'], 200) },
+        sketch('b'),
+        ...rect('b', 'g', [-100, -100], [100, 100]),
+        { ...extrude('about', 'b', ['g1', 'g2', 'g3', 'g4'], 10) },
+        sketch('c'),
+        ...rect('c', 'h', [0, 0], [1, 1]),
+        { ...extrude('stand', 'c', ['h1', 'h2', 'h3', 'h4'], 1) },
+        { type: 'setLink', id: 'base', bodies: ['stand'] },
+        { type: 'setLink', id: 'slide', bodies: ['about'] },
+        { type: 'setJoint', id: 'push', joint: { type: 'prismatic', parent: 'base', child: 'slide', axis: { kind: 'base', axis: 'X' }, lower: -200, upper: 200, value: 0 } },
+      ],
+    });
+    if (!done.ok) throw new Error(done.error.message);
+    const host: Host = { engine: boxes, view: serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes) } }) };
+    const flag = async (bodies: string[], span: number, after?: Command) => (await about(host, { view: 'top', bodies, detail: { at: [50, 50, 0], span }, width: 800, height: 600, ...(after ? { after } : {}) })).detail?.underPrecision;
+    // 0.1 mm over 800 pixels is 0.000125 mm a pixel, under 0.0002 (200 mm) and over 0.0001 (100 mm)
+    expect(await flag(['far'], 0.1)).toBe(true);
+    expect(await flag(['far'], 1)).toBeUndefined();
+    expect(await flag(['about', 'stand'], 0.1)).toBeUndefined();
+    // the largest coordinate decides, not the size: pushed 100 mm along X the box reaches 200 mm
+    expect(await flag(['about', 'stand'], 0.1, { type: 'setPose', values: { push: 100 } })).toBe(true);
+  });
+
+  it('with `at` and with `after`: the state asked about, listed by the frame', async () => {
+    const { host, requests } = hostOf(engine);
+    await pictureOf(host, { at: 'pin', view: 'front', detail: { at: [20, 0, 10], span: 8 } });
+    expect(Object.keys(requests[0].state.evaluation.bodies)).toEqual(['disc', 'pin']);
+    expect(listed(await about(server, { at: 'pin', view: 'front', detail: { at: [20, 0, 10], span: 8 }, width: 400, height: 300 }))).toEqual(['pin']);
+    const extra: Command = { type: 'addFeature', feature: { id: 'extra', name: 'extra', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start: 30, distance: 5 }, operation: 'new' } };
+    expect(listed(await about(server, { view: 'front', detail: { at: [0, 0, 32], span: 8 }, width: 400, height: 300, after: extra }))).toEqual(['extra']);
+  });
+
+  it('refused: with `current`, for the app and for the server alike, before the host is asked; a span under the smallest, a span of zero, a point of two numbers', async () => {
+    const { host, requests } = hostOf(engine);
+    const current = { view: 'current', detail: { at: [0, 0, 0], span: 10 } };
+    const text = 'invalidArguments: view_image: detail: not with view: current, which has the target and the scale of the camera of the app';
+    expect(await ask(host, current)).toEqual({ ok: false, error: text });
+    expect(await ask(server, current)).toEqual({ ok: false, error: text });
+    // a host without a view refuses it as an error of the arguments too
+    expect(await ask({ engine }, current)).toEqual({ ok: false, error: text });
+    expect(await ask(server, { view: 'current' })).toMatchObject({ ok: false, error: expect.stringMatching(/^notAvailable: view_image: view: current /) });
+    expect(await ask(host, { detail: { at: [0, 0, 0], span: 0.05 } })).toMatchObject({ ok: false, error: expect.stringMatching(/^invalidArguments: view_image: detail\.span: the value 0\.05 is not /) });
+    expect(await ask(host, { detail: { at: [0, 0, 0], span: 0 } })).toMatchObject({ ok: false, error: expect.stringMatching(/^invalidArguments: view_image: detail\.span: /) });
+    expect(await ask(host, { detail: { at: [0, 0], span: 1 } })).toEqual({ ok: false, error: 'invalidArguments: view_image: detail.at: three finite numbers are expected' });
+    expect(await ask(host, { detail: { at: [0, 0, 0] } })).toEqual({ ok: false, error: 'invalidArguments: view_image: detail.span: the argument is required' });
+    expect(requests).toEqual([]);
+    // the smallest span itself is drawn
+    expect((await ask(host, { detail: { at: [0, 0, 0], span: 0.1 } })).ok).toBe(true);
+  });
+});
+
 // A picture of a state that is not written (5b, D59): the model with a mechanism. The disc is the
 // root `base`, the pin turns on it about Z (`turn`), and the block `late` turns on the pin about the
 // point `q` of a sketch `u` made after it (`lift`, at 0.5): in the state after `late` the sketch is
@@ -329,7 +535,7 @@ describe('a picture on its way to a client', () => {
     const tool = (await session.client.listTools()).tools.find((entry) => entry.name === 'view_image');
     expect(tool?.description).toMatch(/^A picture of the model, to check its shape by eye/);
     expect(tool?.description).toMatch(/It runs in the app: without a connected app it answers notAvailable\.$/);
-    expect(Object.keys((tool?.inputSchema as { properties: object }).properties)).toEqual(['view', 'bodies', 'section', 'width', 'height', 'colors', 'at', 'after']);
+    expect(Object.keys((tool?.inputSchema as { properties: object }).properties)).toEqual(['view', 'bodies', 'section', 'width', 'height', 'colors', 'detail', 'at', 'after']);
     expect((tool?.inputSchema as { required: string[] }).required).toEqual([]);
     // no app: nothing to draw with, whatever the document of the server holds
     session.engine.execute(MODEL);

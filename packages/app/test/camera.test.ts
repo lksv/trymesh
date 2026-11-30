@@ -3,8 +3,9 @@
 // rows read back from a render target, and the side of a cut that is kept.
 import type { Solid, Vec3 } from '@trymesh/engine';
 import { VIEWS } from '@trymesh/mcp/view-image';
+import { placedCorners, reachedBy } from '@trymesh/mcp/picture';
 import { describe, expect, it } from 'vitest';
-import { currentScale, fittedCamera, keptSide, topDown } from '../src/camera';
+import { cameraOf, currentScale, fittedCamera, keptSide, topDown } from '../src/camera';
 
 const near = (values: readonly number[], digits = 9) => values.map((value) => expect.closeTo(value, digits));
 // a body that is only its corners: 40 along X, 20 along Y, 10 along Z, from (10, 0, 0)
@@ -82,6 +83,81 @@ describe('the camera of a picture', () => {
     expect(currentScale(4, 1000, 500, 1600, 100)).toBeCloseTo(125 / 100, 12); // the height decides
     expect(currentScale(4, 800, 600, 800, 600)).toBe(0.25); // the same shape: the scale of the window
     expect(currentScale(4, 0, 0, 800, 600)).toBeCloseTo(1 / 600 / 4, 12); // a window without a size
+  });
+});
+
+describe('the camera of a detail (D85)', () => {
+  const NAMES = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
+  const SIZES = [[800, 600], [64, 1600], [1600, 64]] as const;
+  const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const bodies = [{ solid: BLOCK }];
+
+  it('without a detail it is the fitted camera; with one the same three vectors, the span over the width as the scale, the point on the line of sight of the middle at the depth of the fitted middle', () => {
+    const at: Vec3 = [12, 3, 7];
+    for (const name of NAMES) {
+      for (const [width, height] of SIZES) {
+        const fitted = fittedCamera(VIEWS[name].from, VIEWS[name].up, bodies, width, height);
+        expect(cameraOf(VIEWS[name], bodies, width, height)).toEqual(fitted);
+        const close = cameraOf({ ...VIEWS[name], detail: { at, span: 16 } }, bodies, width, height);
+        expect([close.right, close.up, close.back]).toEqual([fitted.right, fitted.up, fitted.back]);
+        expect(close.scale).toBe(16 / width);
+        // across the view the middle is the point, along it the middle of the fitted view
+        expect(dot(minus(close.center, at), close.right), `${name} ${width}`).toBeCloseTo(0, 9);
+        expect(dot(minus(close.center, at), close.up), `${name} ${width}`).toBeCloseTo(0, 9);
+        expect(dot(close.center, close.back), `${name} ${width}`).toBeCloseTo(dot(fitted.center, fitted.back), 9);
+      }
+    }
+  });
+
+  it('a point moved along the view gives the same camera: exactly in the six views along an axis, to the last digits in iso', () => {
+    for (const name of NAMES) {
+      const at: Vec3 = [-40, 0, 35];
+      const back = fittedCamera(VIEWS[name].from, VIEWS[name].up, bodies, 800, 600).back;
+      const one = cameraOf({ ...VIEWS[name], detail: { at, span: 16 } }, bodies, 800, 600);
+      for (const along of [90, -300, 1e6]) {
+        const other = cameraOf({ ...VIEWS[name], detail: { at: [at[0] + along * back[0], at[1] + along * back[1], at[2] + along * back[2]], span: 16 } }, bodies, 800, 600);
+        if (name === 'iso') expect(other.center).toEqual(near(one.center));
+        else expect(other, `${name} ${along}`).toEqual(one);
+      }
+    }
+  });
+
+  it('reachedBy: a box in the frame, beside it, reached only by its rectangle across a turned view, posed, a third of a pixel and two pixels outside; without a detail every box', () => {
+    // from the front, 20 mm across 800 pixels about (0, 0, 0): x from −10 to 10, z from −7.5 to 7.5, a pixel 0.025 mm
+    const front = { ...VIEWS.front, detail: { at: [0, 0, 0] as Vec3, span: 20 } };
+    const box = (min: Vec3, max: Vec3): Vec3[] => placedCorners({ min, max }, undefined);
+    expect(reachedBy(front, 800, 600, box([-1, -1, -1], [1, 1, 1]))).toBe(true);
+    expect(reachedBy(front, 800, 600, box([-50, -50, -50], [50, 50, 50]))).toBe(true); // larger than the frame
+    expect(reachedBy(front, 800, 600, box([30, 0, 0], [40, 5, 5]))).toBe(false); // beside it
+    expect(reachedBy(front, 800, 600, box([0, 0, 20], [5, 5, 30]))).toBe(false); // above it
+    expect(reachedBy(front, 800, 600, box([-1, 500, -1], [1, 600, 1]))).toBe(true); // far behind the point: depth is not asked
+    // a box a third of a pixel to the right of the frame is reached (a line on it colours a column of the picture), one two pixels off is not
+    const pixel = 20 / 800;
+    expect(reachedBy(front, 800, 600, box([10 + 0.3 * pixel, 0, 0], [12, 1, 1]))).toBe(true);
+    expect(reachedBy(front, 800, 600, box([10 + 2 * pixel, 0, 0], [12, 1, 1]))).toBe(false);
+    expect(reachedBy(front, 800, 600, box([0, 0, -9], [1, 1, -7.5 - 0.3 * pixel]))).toBe(true);
+    expect(reachedBy(front, 800, 600, box([0, 0, -9], [1, 1, -7.5 - 2 * pixel]))).toBe(false);
+    // from iso a long thin bar along X passes above the corner of the frame: its rectangle across
+    // the view covers the frame though nothing of the bar is in it, and it is kept
+    const iso = { ...VIEWS.iso, detail: { at: [0, 0, 0] as Vec3, span: 4 } };
+    const cam = cameraOf(iso, [], 800, 600);
+    const bar = box([-20, 0, 3], [20, 0.1, 3.1]);
+    const across = (point: Vec3): [number, number] => [dot(point, cam.right) - dot(cam.center, cam.right), dot(point, cam.up) - dot(cam.center, cam.up)];
+    // the frame is 2 by 1.5 mm about the middle; no point of the bar along its length is in it
+    for (let t = 0; t <= 1000; t++) {
+      for (const [y, z] of [[0, 3], [0.1, 3], [0, 3.1], [0.1, 3.1]]) {
+        const [u, v] = across([-20 + (40 * t) / 1000, y, z]);
+        expect(Math.abs(u) > 2.05 || Math.abs(v) > 1.55).toBe(true);
+      }
+    }
+    expect(reachedBy(iso, 800, 600, bar)).toBe(true);
+    // posed: a box far off, moved into the frame by its transform
+    const moved = { matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [Vec3, Vec3, Vec3], translation: [-100, 0, 0] as Vec3 };
+    expect(reachedBy(front, 800, 600, box([99, 0, 0], [101, 1, 1]))).toBe(false);
+    expect(reachedBy(front, 800, 600, placedCorners({ min: [99, 0, 0], max: [101, 1, 1] }, moved))).toBe(true);
+    // without a detail the view is fitted: every box
+    expect(reachedBy(VIEWS.front, 800, 600, box([1e4, 1e4, 1e4], [1e4 + 1, 1e4 + 1, 1e4 + 1]))).toBe(true);
   });
 });
 

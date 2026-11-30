@@ -2038,6 +2038,8 @@ describe('the app, driven as a user drives it', () => {
       h.record('a form is open');
       expect(await ai('view_image', { view: 'top', bodies: ['e1'], width: 320, height: 240 })).toBe('ok');
       h.record('the AI takes a picture: it is drawn off the screen, the form stays, and the status bar says that one was taken');
+      expect(await ai('view_image', { view: 'front', detail: { at: [10, 0, 5], span: 8 }, width: 320, height: 240 })).toBe('ok');
+      h.record('the AI takes a picture of a detail (D85): the view is asked for the camera with its point and span, and given every body of the request');
       expect(await ai('view_image', { bodies: ['nope'] })).toMatch(/^notAvailable: view_image: bodies\[0\]/);
       h.record('a picture of a body that is not there is refused: the AI has the reason, and the app says nothing, as for any question');
       expect(await ai('get_model', {})).toBe('ok');

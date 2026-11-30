@@ -129,9 +129,11 @@ export declare function cameraOf(camera: ViewCameraAfter, bodies: readonly { sol
 // rectangle of the picture **grown by one pixel on every side** (a line reaches a sample beyond
 // where it runs: an edge a third of a pixel outside the frame colours a column of it). Without
 // a detail every box is reached (the view is fitted).
-// `pictureModel` asks it of the box of each body of the request, the box grown first by
-// a hundredth of the radius of the largest cosmetic thread on the body: the helix of a thread on
-// a pin is drawn that far outside its body (`threadLines`).
+// `pictureModel` asks it of the corners of the box of each body of the request and, for a body
+// with a cosmetic thread, the points of its helix as drawn (`threadLines`, in the pose, as the cut
+// leaves it). (The draft grew the box by a hundredth of the radius of the thread; the review of
+// the implementation showed that the mesh falls short of the nominal radius by up to the chord
+// tolerance, so the helix can lie beyond such a box: design.md, "What the picture holds".)
 // It can list a body that shows nothing; it does not miss one that shows.
 export declare function reachedBy(camera: ViewCameraAfter, width: number, height: number, corners: readonly Vec3[]): boolean;
 
@@ -196,7 +198,10 @@ export const LINE_APART = 16;
 // - "Every factor", of (1) and of (2) alike, is every colour the factors give, not a scan by
 //   steps: a byte c of the colour changes at the factors (k + 0.5) / c, and between two such
 //   factors the colour is one. (Asked by hundredths alone, 1 457 dark colours have a shade a step
-//   nearer a line between two hundredths: review, round 3.)
+//   nearer a line between two hundredths: review, round 3.) The colour at each such factor and at
+//   the double under it is asked too: where two bytes change at one factor, one can round up and
+//   the other down there (`#4b18e1`, "purple", is "blue" at exactly 0.82: review of the
+//   implementation).
 // - **The hundredth itself is asked as the rasteriser computes it** (`Math.round(c * floor)` for
 //   each byte): it is the factor of every face turned from the light, and 75 · 0.82 is
 //   61.49999999999999 in a double. When (1) or (2) fails there, the next hundredth is taken.
@@ -210,7 +215,7 @@ export const LINE_APART = 16;
 //   asks once a body; `PictureModel` is unchanged.
 // - It sits beside `colorName` in `model.ts`, which `raster.ts` imports already.
 export declare function shadeFloor(color: number): number;
-// The cut of a body is its colour this much darker (`SHADE` of `model.ts`, 0.7 in D82): under
+// The cut of a body is its colour this much darker (`CUT_SHADE` of `model.ts`, exported; `SHADE`, 0.7, in D82): under
 // the lowest shade of a face by 0.15, as D82's 0.7 is under its 0.88 by 0.18. One constant of
 // the model of a picture, so the cut of the app's picture moves with the server's. (The section
 // view on the screen of the app has a colour of its own, `COLOR.cut`, and does not change.)

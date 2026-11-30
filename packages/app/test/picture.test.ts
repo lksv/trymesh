@@ -51,7 +51,7 @@ describe('what a picture draws', () => {
     ]);
     // the cut of a body is a darker shade of the colour it is drawn in
     const section = pictureModel(request({ state, colors: 'model', cut: { frame: FRAME, regions: [{ body: 'b0', loops: [[0, 0, 1, 0, 1, 1]] }] } }));
-    expect(section.bodies[0]).toEqual({ body: 'b0', color: '#ff0000', colorName: 'red', cutColor: '#b30000', colorFrom: 'model' });
+    expect(section.bodies[0]).toEqual({ body: 'b0', color: '#ff0000', colorName: 'red', cutColor: '#990000', colorFrom: 'model' });
     // without it the palette, whatever the properties say
     expect(pictureModel(request({ state })).bodies.map((entry) => entry.color)).toEqual(['#4e79a7', '#f28e2b', '#e15759']);
   });
@@ -144,15 +144,22 @@ describe('what a picture draws', () => {
     expect(model.clip).toEqual({ origin: [0, 0, 0], normal: [0, -1, 0] });
     // a body the cut goes through says the colour of its cut; one it does not go through has none
     expect(bodies).toEqual([
-      { body: 'b0', color: '#4e79a7', colorName: 'blue', cutColor: '#375575' },
-      { body: 'b1', color: '#f28e2b', colorName: 'orange', cutColor: '#a9631e' },
+      { body: 'b0', color: '#4e79a7', colorName: 'blue', cutColor: '#2f4964' },
+      { body: 'b1', color: '#f28e2b', colorName: 'orange', cutColor: '#91551a' },
       { body: 'b2', color: '#e15759', colorName: 'red' },
     ]);
     expect(cutAway).toEqual([]);
     // what lies on the side the normal points to (y < 0) is cut away: every edge keeps its half
     expect(Array.from(model.lines[0].segments)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 2, 0, 1, 2]);
-    // blue 4e79a7 and orange f28e2b, seven tenths as light
-    expect(model.fills).toEqual([{ frame: FRAME, loops: [square, hole], color: 0xa9631e, opacity: 1 }, { frame: FRAME, loops: [square], color: 0x375575, opacity: 1 }]);
+    // blue 4e79a7 and orange f28e2b, six tenths as light (D85: under the darkest shade of a face of
+    // the server's picture, 0.75; D82 had seven tenths)
+    expect(model.fills).toEqual([{ frame: FRAME, loops: [square, hole], color: 0x91551a, opacity: 1 }, { frame: FRAME, loops: [square], color: 0x2f4964, opacity: 1 }]);
+    for (const entry of bodies) {
+      const bytes = (hex: string): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+      if (entry.cutColor) expect(bytes(entry.cutColor), entry.body).toEqual(bytes(entry.color).map((value) => Math.round(value * 0.6)));
+    }
+    // the model of a picture gains no member for the shade: the rasteriser reads the floor of a colour itself
+    expect(Object.keys(model).sort()).toEqual(['bodies', 'clip', 'fills', 'lines']);
     // three loops of four sides, in the model: the first side of the square runs along X at y = 0
     expect(model.lines[1]).toMatchObject({ color: COLOR.edge, width: 1.5, overFills: true });
     expect(model.lines[1].segments).toHaveLength(3 * 4 * 6);

@@ -99,8 +99,9 @@ export class StubView implements View {
     this.marked = at;
     this.calls.push(at ? `mark at ${numbers(at)}` : 'mark removed');
   }
-  // A picture is not drawn here: what the view was asked to draw is written down, and the answer
-  // is a few bytes ("PNG" in base64) at a quarter of a millimetre per pixel.
+  // A picture is not drawn here: what the view was asked to draw is written down (the detail of a
+  // camera only when it has one, D85), and the answer is a few bytes ("PNG" in base64) at
+  // a quarter of a millimetre per pixel.
   async image(model: PictureModel, camera: PictureCamera, width: number, height: number): Promise<Picture> {
     if (this.failing) throw new Error(this.failing);
     const colours = model.bodies.map((body) => `#${body.color.toString(16).padStart(6, '0')}`).join(' ');
@@ -108,7 +109,7 @@ export class StubView implements View {
     const segments = model.lines.reduce((sum, set) => sum + set.segments.length / 6, 0);
     const cut = model.clip ? `, cut at ${numbers(model.clip.origin)} normal ${numbers(model.clip.normal)}, ${model.fills.length} fill(s) ${fills}` : '';
     const posed = model.bodies.filter((body) => body.transform).map((body) => `${hex(body.color)} ${transformText(body.transform as RigidTransform)}`);
-    this.calls.push(`image ${width} × ${height}, camera ${camera === 'current' ? 'current' : `from ${numbers(camera.from)} up ${numbers(camera.up)}`}, ${model.bodies.length} bodies ${colours}, ${segments} segments${cut}${posed.length ? `, posed: ${posed.join(', ')}` : ''}`);
+    this.calls.push(`image ${width} × ${height}, camera ${camera === 'current' ? 'current' : `from ${numbers(camera.from)} up ${numbers(camera.up)}${camera.detail ? ` detail at ${numbers(camera.detail.at)} span ${round(camera.detail.span)}` : ''}`}, ${model.bodies.length} bodies ${colours}, ${segments} segments${cut}${posed.length ? `, posed: ${posed.join(', ')}` : ''}`);
     return { base64: 'UE5H', scale: 0.25 };
   }
 }

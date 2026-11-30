@@ -2,6 +2,7 @@
 import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Command, type Engine, MAX_UNDO_STEPS, type SketchFeature, type SketchResult, emptySketch, storedMesh } from '@trymesh/engine';
 import { apiLookup, commandTypes, engineTypes } from '../src/api';
@@ -9,8 +10,12 @@ import { startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
 import { writeExport, writeWhole } from '../src/export-writer';
 import { getSelection } from '../src/get-selection';
+import { type Host, callHostOperation } from '../src/host';
+import { BACKGROUND, type PictureModel, type Pose, pictureModel, rasterPicture, serverView } from '../src/picture';
 import { DOCUMENT_REPLACED, callTool, changesDocument, openEndAdvice, round } from '../src/tools';
+import type { ImageRequest } from '../src/view-image';
 import { connect, newEngine } from './kit';
+import { pictureModelBefore } from './picture-model-before';
 
 // The disk of the tests of the files of the server (the last block): a write or a read of a path
 // can be held until the test lets it go, and a write into a folder can fail after its first bytes.
@@ -835,5 +840,202 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
       expect(regions.length, `a square of ${side} at ${x0}`).toBe(1);
       expect(regions[0].area / (side * side), `a square of ${side} at ${x0}`).toBeCloseTo(1, 4);
     }
+  });
+});
+
+describe('the reviews of 2026-11-30: the picture of the model', () => {
+  const ROOT = Math.SQRT1_2;
+  const FRONT = { from: [0, -1, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number] };
+  const stateOf = (bodies: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ evaluation: { bodies, threads: [], ...extra } }) as unknown as ImageRequest['state'];
+  // a body of the evaluation from its points and triangles, with its box from the points
+  const bodyOf = (points: number[], triangles: number[], edges: number[] = []) => {
+    const min = [0, 1, 2].map((k) => Math.min(...points.filter((_, i) => i % 3 === k)));
+    const max = [0, 1, 2].map((k) => Math.max(...points.filter((_, i) => i % 3 === k)));
+    const solid = { positions: new Float32Array(points), triangles: new Uint32Array(triangles), faceIds: new Uint32Array(triangles.length / 3) };
+    return { solid, bounds: { min, max }, edges: edges.length ? [{ name: {}, kind: 'line', segments: new Float64Array(edges) }] : [] };
+  };
+  // A wedge: the triangle (3, 10), (13, 10), (13, 0) in x and z, 1 mm along y. It fills only the
+  // half of its box where x + z >= 13; the corner of its box at x = 3, z = 0 is far from it.
+  const wedge = () => {
+    const points: number[] = [];
+    for (const y of [0, 1]) for (const [x, z] of [[3, 10], [13, 10], [13, 0]]) points.push(x, y, z);
+    return bodyOf(points, [0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4, 2, 0, 3, 2, 3, 5]);
+  };
+  // a box from `low` to `high`, closed, with one edge
+  const block = (low: number[], high: number[]) => {
+    const points: number[] = [];
+    for (const x of [low[0], high[0]]) for (const y of [low[1], high[1]]) for (const z of [low[2], high[2]]) points.push(x, y, z);
+    const quads = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
+    return bodyOf(points, quads.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]), [low[0], low[1], low[2], high[0], low[1], low[2]]);
+  };
+  // the half-space normal · p > normal · origin is cut away; `normal` need not be a unit vector
+  const cutBy = (normal: number[], origin: number[]): ImageRequest['cut'] => {
+    const length = Math.hypot(normal[0], normal[1], normal[2]);
+    const n = normal.map((x) => x / length) as [number, number, number];
+    const x = (Math.abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [1, 0, 0]) as [number, number, number];
+    return { frame: { origin: origin as [number, number, number], normal: n, x, y: [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]] }, regions: [] };
+  };
+  const request = (bodies: Record<string, unknown>, cut: ImageRequest['cut'], camera: ImageRequest['camera'] = FRONT): ImageRequest => ({ state: stateOf(bodies), camera, cut, width: 200, height: 200 });
+  // the samples the rasteriser colours of a model, from the front
+  const painted = (model: PictureModel): number => {
+    const { rgb } = rasterPicture(model, FRONT, 200, 200);
+    const back = [(BACKGROUND >> 16) & 255, (BACKGROUND >> 8) & 255, BACKGROUND & 255];
+    let count = 0;
+    for (let i = 0; i < rgb.length; i += 3) if (rgb[i] !== back[0] || rgb[i + 1] !== back[1] || rgb[i + 2] !== back[2]) count++;
+    return count;
+  };
+  // what the rasteriser draws of a body under a cut when it is given the body whatever
+  // `pictureModel` says of it
+  const drawnOf = (body: ReturnType<typeof bodyOf>, cut: NonNullable<ImageRequest['cut']>, transform?: { matrix: number[][]; translation: number[] }): number =>
+    painted({ bodies: [{ solid: body.solid, color: 0x4e79a7, ...(transform ? { transform: transform as never } : {}) }], lines: [], fills: [], clip: { origin: cut.frame.origin, normal: cut.frame.normal } });
+
+  // C12: `cutAway` went by the box of a body, so a body askew to the plane whose box reached over
+  // the plane was listed as drawn, with nothing of it in the picture or in the section
+  it('C12: a body is cut away by its mesh where the plane passes through its box', () => {
+    const body = wedge();
+    // x + z > 12 is cut away: every vertex of the wedge, not the corner of its box at [3, 0, 0]
+    const across = cutBy([1, 0, 1], [6, 0, 6]);
+    expect(drawnOf(body, across!)).toBe(0);
+    expect(pictureModel(request({ wedge: body }, across))).toMatchObject({ bodies: [], cutAway: ['wedge'], model: { bodies: [] } });
+    // x + 2z > 13 touches the wedge along its edge at x = 13, z = 0 and cuts away the rest: the
+    // rasteriser draws nothing of it (a vertex in the plane is on neither side), and it is gone,
+    // as it is by its box when the box touches the plane
+    const touching = cutBy([1, 0, 2], [13, 0, 0]);
+    expect(drawnOf(body, touching!)).toBe(0);
+    expect(pictureModel(request({ wedge: body }, touching))).toMatchObject({ bodies: [], cutAway: ['wedge'] });
+    // x + z > 13.5 leaves a sliver of it about that edge, drawn and listed
+    const sliver = cutBy([1, 0, 1], [6.75, 0, 6.75]);
+    expect(drawnOf(body, sliver!)).toBeGreaterThan(0);
+    expect(pictureModel(request({ wedge: body }, sliver))).toMatchObject({ bodies: [{ body: 'wedge' }], cutAway: [] });
+    // the box decides alone where it lies whole on one side: a block beside the wedge, kept
+    expect(pictureModel(request({ wedge: body, block: block([-10, 0, 0], [-9, 1, 1]) }, across))).toMatchObject({ bodies: [{ body: 'block' }], cutAway: ['wedge'] });
+  });
+
+  it('C12: the vertices are read where the pose puts the body', () => {
+    const body = wedge();
+    const moved = { matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], translation: [10, 0, 0] };
+    const pose: Pose = (id) => (id === 'wedge' ? { transform: moved as never } : {});
+    // moved by 10 along x the wedge lies where x + z >= 23: x + z > 22 cuts it away whole there,
+    // while as modelled it would keep most of it
+    const cut = cutBy([1, 0, 1], [11, 0, 11]);
+    expect(drawnOf(body, cut!, moved)).toBe(0);
+    expect(pictureModel(request({ wedge: body }, cut), pose)).toMatchObject({ bodies: [], cutAway: ['wedge'] });
+    expect(pictureModel(request({ wedge: body }, cut))).toMatchObject({ bodies: [{ body: 'wedge' }], cutAway: [] });
+  });
+
+  it('C12: a body cut away whole by its mesh is listed in cutAway of a detail whose frame reaches it', () => {
+    const bodies = { wedge: wedge(), block: block([-10, 0, 0], [-9, 1, 1]) };
+    const cut = cutBy([1, 0, 1], [6, 0, 6]);
+    const at = (point: number[], span: number) => ({ ...FRONT, detail: { at: point as [number, number, number], span } });
+    expect(pictureModel(request(bodies, cut, at([8, 0, 5], 4)))).toMatchObject({ bodies: [], cutAway: ['wedge'] });
+    expect(pictureModel(request(bodies, cut, at([-9.5, 0, 0.5], 2)))).toMatchObject({ bodies: [{ body: 'block' }], cutAway: [] });
+  });
+
+  // Through the operation, on a wedge of the kernel, with the plane of its sloped face: the
+  // section and the picture agree on which side keeps something
+  it('C12: view_image of a body askew to its section lists it as cut away where the section has none of it', async () => {
+    const engine = newEngine();
+    const point = (id: string, x: number, y: number): Command => ({ type: 'addPoint', sketch: 's', id, x, y });
+    const line = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: 's', id, curve: { type: 'line', a, b } });
+    const done = engine.execute({
+      type: 'batch',
+      commands: [
+        { type: 'addFeature', feature: emptySketch('s', 's', { kind: 'base', plane: 'XY' }) },
+        point('a', 3, 10),
+        point('b', 13, 10),
+        point('c', 13, 0),
+        line('ab', 'a', 'b'),
+        line('bc', 'b', 'c'),
+        line('ca', 'c', 'a'),
+        { type: 'addFeature', feature: { id: 'w', name: 'w', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['ab', 'bc', 'ca'] }] }, extent: { type: 'distance', start: 0, distance: 1 }, operation: 'new' } },
+      ],
+    });
+    if (!done.ok) throw new Error(done.error.message);
+    const host: Host = { engine, view: serverView({ deflater: { deflate: (bytes) => deflateRawSync(bytes) } }) };
+    const slope = { kind: 'face', body: 'w', face: { feature: 'w', role: 'side', curve: 'ca' } };
+    const about = async (offset: number) => {
+      const outcome = await callHostOperation(host, 'view_image', { view: 'top', section: { plane: slope, offset, flip: true }, width: 200, height: 200 });
+      if (!outcome.ok) throw new Error(outcome.error);
+      return (outcome.result as { about: { bodies: { body: string }[]; section: unknown } }).about;
+    };
+    // flipped, what lies beyond the plane of the slope is cut away: moved 1 mm out of the wedge,
+    // all of it; in the plane, all of it too (the section is taken just inside the side kept);
+    // moved 1 mm into it, a part
+    for (const offset of [1, 0]) {
+      const seen = await about(offset);
+      expect(seen.bodies, `offset ${offset}`).toEqual([]);
+      expect(seen.section, `offset ${offset}`).toEqual({ cut: [], cutAway: ['w'] });
+    }
+    const inside = await about(-1);
+    expect(inside.bodies.map((entry) => entry.body)).toEqual(['w']);
+    expect(inside.section).toEqual({ cut: ['w'], cutAway: [] });
+  });
+
+  // X29: the legend searched the list of bodies at each comparison of colours and walked every
+  // body listed for each body, twice: 160, 320 and 640 bodies took 11, 76 and 573 ms
+  it('X29: the legend of 1280 bodies of one mesh is quick', () => {
+    const one = block([0, 0, 0], [1, 1, 1]);
+    const bodies: Record<string, unknown> = {};
+    for (let i = 0; i < 1280; i++) bodies[`b${i}`] = { ...one, bounds: { min: [2 * i, 0, 0], max: [2 * i + 1, 1, 1] }, edges: [] };
+    const started = performance.now();
+    const { bodies: legend } = pictureModel(request(bodies, undefined));
+    // about 4 ms alone, against 4.6 s before (1280 bodies, where 640 took 0.6 s): the bound leaves
+    // room for a loaded machine and still fails the code before on a machine many times faster
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(legend).toHaveLength(1280);
+    expect(legend[0]).toEqual({ body: 'b0', color: '#4e79a7', colorName: 'blue', sharedWith: Array.from({ length: 127 }, (_, k) => `b${10 * (k + 1)}`) });
+  });
+
+  // X29: the answer of every request is the one of the function before, member for member and in
+  // its order. Blocks only, so that a box decides what is cut away as the mesh does (C12).
+  it('X29: the model, the legend and cutAway of varied requests are those of the function before', () => {
+    let seed = 29;
+    // mulberry32: the same rounds on every run
+    const random = (): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
+    const COLORS = ['#ff0000', '#fe0101', '#4e79a7', '#00ff00', '#123456', '#f28e2b', '#bab0ac'];
+    let compared = 0;
+    for (let round = 0; round < 300; round++) {
+      const count = 1 + Math.floor(random() * 30);
+      const ids = Array.from({ length: count }, (_, i) => pick(['p', 'body', 'x']) + i);
+      const bodies: Record<string, unknown> = {};
+      const properties: Record<string, { color?: string }> = {};
+      for (const id of ids) {
+        const low = [random() * 40 - 20, random() * 40 - 20, random() * 40 - 20];
+        bodies[id] = block(low, low.map((x) => x + 0.5 + random() * 5));
+        if (random() < 0.5) properties[id] = { color: pick(COLORS) };
+      }
+      const threads =
+        random() < 0.3
+          ? [{ modelled: false, origin: [0, 0, 0], axis: [0, 0, 1], zero: [1, 0, 0], radius: 3, internal: false, pitch: 1, starts: 1, hand: 'right', from: 0, to: 5, bodies: [pick(ids)], walls: [{ from: 0, to: 5 }] }]
+          : [];
+      const asked = random() < 0.5 ? undefined : [...ids.filter(() => random() < 0.6), ...(random() < 0.3 ? ['nobody'] : [])].sort(() => random() - 0.5);
+      const normal = random() < 0.5 ? pick([[1, 0, 0], [0, -1, 0], [0, 0, 1]]) : [random() - 0.5, random() - 0.5, random() - 0.5];
+      const cut = random() < 0.6 ? cutBy(normal, [random() * 20 - 10, random() * 20 - 10, random() * 20 - 10]) : undefined;
+      if (cut) cut.regions = ids.filter(() => random() < 0.3).map((body) => ({ body, loops: [[0, 0, 1, 0, 1, 1]] }));
+      const camera = random() < 0.4 ? { ...FRONT, detail: { at: [random() * 40 - 20, 0, random() * 40 - 20] as [number, number, number], span: 2 + random() * 20 } } : random() < 0.5 ? FRONT : { from: [1, -1, 1] as [number, number, number], up: [0, 0, 1] as [number, number, number] };
+      const shifted = new Set(ids.filter(() => random() < 0.2));
+      const turn = { matrix: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], translation: [1, 2, 3] };
+      const pose: Pose = (id) => (shifted.has(id) ? { transform: turn as never } : {});
+      const asking: ImageRequest = {
+        state: stateOf(bodies, { bodyProperties: properties, threads }),
+        ...(asked ? { bodies: asked } : {}),
+        camera,
+        ...(cut ? { cut } : {}),
+        ...(random() < 0.5 ? { colors: 'model' as const } : {}),
+        width: 320,
+        height: 240,
+      };
+      const now = pictureModel(asking, pose);
+      expect(now, `round ${round}`).toEqual(pictureModelBefore(asking, pose));
+      if (now.bodies.some((entry) => entry.sharedWith) && now.cutAway.length) compared++;
+    }
+    // the rounds reach what the change is about: shared colours beside bodies cut away
+    expect(compared).toBeGreaterThan(10);
   });
 });

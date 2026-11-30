@@ -363,26 +363,30 @@
   view: 0 scene(s) set
   view: image 320 × 240, camera from [0, 0, 1] up [0, 1, 0], 1 bodies #4e79a7, 12 segments
 
-=== 5. a picture of a body that is not there is refused: the AI has the reason, and the app says nothing, as for any question
+=== 5. the AI takes a picture of a detail (D85): the view is asked for the camera with its point and span, and given every body of the request
+  view: 0 scene(s) set
+  view: image 320 × 240, camera from [0, -1, 0] up [0, 0, 1] detail at [10, 0, 5] span 8, 3 bodies #4e79a7 #f28e2b #e15759, 124 segments
+
+=== 6. a picture of a body that is not there is refused: the AI has the reason, and the app says nothing, as for any question
   view: 0 scene(s) set
 
-=== 6. a question of the AI leaves the form alone
+=== 7. a question of the AI leaves the form alone
   view: 0 scene(s) set
 
-=== 7. a command that changes nothing leaves the form alone
+=== 8. a command that changes nothing leaves the form alone
   engine: preview({"type":"renameFeature","id":"e1","name":"Extrude 1"}) -> ok
   engine: preview({"type":"addFeature","feature":{"id":"r1","name":"Plane 1","suppressed":false,"type":"plane","base":{"kind":"base","plane":"XY"},"offset":10},"index":5}, "r1") -> ok
   engine: execute({"type":"renameFeature","id":"e1","name":"Extrude 1"}) -> ok
   status: AI: execute
   view: 1 scene(s) set
 
-=== 8. a command the engine refuses leaves the form alone and is reported
+=== 9. a command the engine refuses leaves the form alone and is reported
   engine: preview({"type":"removeFeature","id":"nope"}) -> invalidCommand: removeFeature: the feature "nope" does not exist
   engine: execute({"type":"removeFeature","id":"nope"}) -> invalidCommand: removeFeature: the feature "nope" does not exist
   status: AI: execute failed: invalidCommand: removeFeature: the feature "nope" does not exist  [error]
   view: 0 scene(s) set
 
-=== 9. a command that changes the document closes the form first
+=== 10. a command that changes the document closes the form first
   engine: preview({"type":"renameFeature","id":"e1","name":"Deska"}) -> ok
   engine: execute({"type":"renameFeature","id":"e1","name":"Deska"}) -> ok
   feature e1:
@@ -514,7 +518,7 @@
     - line #f97316 width 2: 24 numbers, sum 1045.918
     - fill #f97316 opacity 0.3 at [0, 0, 10] normal [0, 0, 1]: 8 numbers, sum 35.044
 
-=== 10. a load that fails: the form and the rest of the app are as they were
+=== 11. a load that fails: the form and the rest of the app are as they were
   engine: getState("s2")
   engine: getState("e3")
   engine: preview({"type":"addFeature","feature":{"id":"e4","name":"Extrude 4","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6","c7","c8","c9"]}]},"operation":"new"},"index":5}, "e4") -> ok
@@ -693,7 +697,7 @@
   view: mark removed
   view: mark at [60, 25, 0]
 
-=== 11. a load: the app starts over with the new document
+=== 12. a load: the app starts over with the new document
   engine: load("{\"schemaVersion\":10,\"settings\":{\"chordTolerance\":0.01},\"parameters\":[],\"checks\":[],\"features\":[],\"bodyProperties\":{},\"mechanism\":{\"links\":{},\"joints\":{}},\"meshes\":{},\"documents\":{}}") -> ok
   features: (none)
   toolbar:
@@ -875,11 +879,11 @@
     - fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 955
   view: mark removed
 
-=== 12. undo by the AI after a load has nothing to undo, and says so
+=== 13. undo by the AI after a load has nothing to undo, and says so
   status: AI: undo failed: there is nothing to undo  [error]
   view: 0 scene(s) set
 
-=== 13. a command of the AI and its undo: the app follows both
+=== 14. a command of the AI and its undo: the app follows both
   engine: execute({"type":"setParameter","name":"a","expr":"1"}) -> ok
   engine: undo()
   toolbar:
@@ -888,7 +892,7 @@
   status: AI: undo
   view: 2 scene(s) set
 
-=== 14. the AI adds a sketch for an outline
+=== 15. the AI adds a sketch for an outline
   engine: execute({"type":"addFeature","feature":{"id":"so","name":"Outline","suppressed":false,"type":"sketch","plane":{"kind":"base","plane":"XY"},"points":{},"radii":{},"curves":{},"constraints":{},"external":{},"solved":{"inputs":"","external":{}}}}) -> ok
   features: so
   feature so:
@@ -910,13 +914,13 @@
   status: AI: execute
   view: 1 scene(s) set
 
-=== 15. the AI looks at an outline file: nothing changes, and the status line says nothing new
+=== 16. the AI looks at an outline file: nothing changes, and the status line says nothing new
   view: 0 scene(s) set
 
-=== 16. the AI looks at a file that cannot be read: a question refused, the status line says nothing new
+=== 17. the AI looks at a file that cannot be read: a question refused, the status line says nothing new
   view: 0 scene(s) set
 
-=== 17. the AI places the outline in a sketch: the status line names the entry and the sketch
+=== 18. the AI places the outline in a sketch: the status line names the entry and the sketch
   engine: execute({"type":"addExternal","sketch":"so","id":"sq","ref":{"type":"outline","curves":{"l1":{"type":"line","a":[0,0],"b":[10,0]},"l2":{"type":"line","a":[10,0],"b":[10,-10]},"l3":{"type":"line","a":[10,-10],"b":[0,-10]},"l4":{"type":"line","a":[0,-10],"b":[0,0]}},"readWith":{"format":"svg"},"name":"square"}}) -> ok
   feature so:
     + external sq: {"type":"outline","name":"square","readWith":{"format":"svg"},"curves":{"l1":{"type":"line","a":[0,0],"b":[10,0]},"l2":{"type":"line","a":[10,0],"b":[10,-10]},"l3":{"type":"line","a":[10,-10],"b":[0,-10]},"l4":{"type":"line","a":[0,-10],"b":[0,0]}},"x":0,"y":0,"turn":0,"anchor":"origin","regions":true}
@@ -937,16 +941,16 @@
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
 
-=== 18. a second placement under the same ID is refused inside the answer: the status line says so as an error
+=== 19. a second placement under the same ID is refused inside the answer: the status line says so as an error
   engine: execute({"type":"addExternal","sketch":"so","id":"sq","ref":{"type":"outline","curves":{"l1":{"type":"line","a":[0,0],"b":[10,0]},"l2":{"type":"line","a":[10,0],"b":[10,-10]},"l3":{"type":"line","a":[10,-10],"b":[0,-10]},"l4":{"type":"line","a":[0,-10],"b":[0,0]}},"readWith":{"format":"svg"},"name":"square"}}) -> invalidCommand: addExternal.id: the ID "sq" is already in the document
   status: AI: the outline was not imported: invalidCommand: addExternal.id: the ID "sq" is already in the document  [error]
   view: 0 scene(s) set
 
-=== 19. a placement of a file that cannot be read fails: the status line says it in words, as an error
+=== 20. a placement of a file that cannot be read fails: the status line says it in words, as an error
   status: AI: the outline was not imported: unreadable: svg: the tag <svg that starts at character 0 is not closed: the file is cut short  [error]
   view: 0 scene(s) set
 
-=== 20. the connection is switched off
+=== 21. the connection is switched off
   toolbar:
     +   button title="Connect to the MCP server (packages/mcp): the AI then reads and changes the document open in the app": "AI"
     -   button.active title="Connect to the MCP server (packages/mcp): the AI then reads and changes the document open in the app": "AI: connected"

@@ -5,7 +5,7 @@ import { deflateRawSync, inflateSync } from 'node:zlib';
 import type { Command, Engine } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
 import { callHostOperation } from '../src/host';
-import { BACKGROUND, PALETTE, SHADE_FLOOR, serverView } from '../src/picture';
+import { BACKGROUND, PALETTE, serverView, shadeFloor } from '../src/picture';
 import { newEngine } from './kit';
 
 const sketch = (id: string): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'sketch', plane: { kind: 'base', plane: 'XY' }, points: {}, radii: {}, curves: {}, constraints: {}, external: {}, solved: { inputs: '', external: {} } } });
@@ -61,9 +61,9 @@ function decoded(base64: string): { width: number; height: number; at(x: number,
 }
 const rgbOf = (color: number): number[] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 const hexOf = (rgb: number[]): string => `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-// the top face of a body from the top: its colour at the shade of a face turned up
+// the top face of a body from the top: its colour at the shade of a face turned up, from the floor of its colour (D85)
 const LIGHT_UP = 1 / Math.hypot(0.4, 0.7, 1);
-const topFace = (color: number): number[] => rgbOf(color).map((value) => Math.round(value * (SHADE_FLOOR + (1 - SHADE_FLOOR) * LIGHT_UP)));
+const topFace = (color: number): number[] => rgbOf(color).map((value) => Math.round(value * (shadeFloor(color) + (1 - shadeFloor(color)) * LIGHT_UP)));
 
 describe('the view of the server with the real adapters', () => {
   const engine = model();
@@ -91,7 +91,8 @@ describe('the view of the server with the real adapters', () => {
     expect(about.section).toEqual({ cut: ['plate'], cutAway: [] });
     // x = 10 mm, z = 2.5 mm: the middle of the cut wall right of the hole
     expect(hexOf(at(290, 100))).toBe(about.bodies[0].cutColor);
-    expect(about.bodies[0].cutColor).toBe('#375575');
+    // 0.6 of the colour of the body (D85; 0.7, #375575, in D82)
+    expect(about.bodies[0].cutColor).toBe('#2f4964');
   });
 
   it('a pose by `after` moves the body in the picture, and nothing is written', async () => {

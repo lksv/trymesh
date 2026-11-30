@@ -2,6 +2,7 @@
 // is drawn, and the side of a cut that is kept. Plain numbers, shared by the view of the app and
 // the picture of the server, so that a test can check them.
 import type { RigidTransform, Solid, Vec3 } from '@trymesh/engine';
+import type { ViewCamera } from '../view-image';
 import { placePoint } from './pose';
 
 const MARGIN = 0.05; // of a picture fitted to its bodies, on every side
@@ -54,6 +55,52 @@ export function fittedCamera(from: Vec3, up: Vec3, bodies: readonly { solid: Sol
   // a body without a size across the view still gets a picture
   const scale = Math.max((high[0] - low[0]) / (width * (1 - 2 * MARGIN)), (high[1] - low[1]) / (height * (1 - 2 * MARGIN)), 1e-6);
   return { right, up: above, back, center, scale };
+}
+
+// The camera of a view of a request (D85), for both drawers: the rasteriser of the server draws
+// with it, and the view of the app turns its own camera by it, so the two pictures of one request
+// show the same millimetres.
+// - `bodies`: the bodies of the model of the picture (`model.bodies`), as `fittedCamera` takes them.
+// - Without a detail: `fittedCamera`.
+// - With one: the three vectors of the fitted camera, `span / width` as the scale, and the middle
+//   built in the basis of the camera: across the view where the point is, along it where the
+//   fitted camera has its middle. A parallel picture does not depend on where along the view its
+//   camera stands, so the depth of the point is not read: two points on one line of sight give
+//   the same camera, and the depths of a detail are those of the fitted view of the same bodies
+//   (the rounding of the server's depths and the clipping planes of the app's camera with them).
+export function cameraOf(camera: ViewCamera, bodies: readonly { solid: Solid; transform?: RigidTransform }[], width: number, height: number): FittedCamera {
+  const fitted = fittedCamera(camera.from, camera.up, bodies, width, height);
+  if (!camera.detail) return fitted;
+  const { right, up, back, center } = fitted;
+  const { at, span } = camera.detail;
+  const [u, v, w] = [dot(at, right), dot(at, up), dot(center, back)];
+  return { right, up, back, center: [0, 1, 2].map((k) => right[k] * u + up[k] * v + back[k] * w) as Vec3, scale: span / width };
+}
+
+// Whether the frame of a picture reaches a body, for what the answer of a detail lists (D85): the
+// rectangle of its points across the view against the rectangle of the picture grown by one
+// pixel on every side (a line colours a sample beyond where it runs). The points are the eight
+// corners of its box where the pose puts it (in a view that is not along an axis the extreme two
+// are not the least and the greatest), and those of what is drawn outside the box (the helix of
+// a cosmetic thread, `pictureModel`). Without a detail every body is reached: the view is fitted.
+// It can say yes of a body that shows nothing there; it does not say no of one whose faces or
+// lines show.
+export function reachedBy(camera: ViewCamera, width: number, height: number, corners: readonly Vec3[]): boolean {
+  if (!camera.detail) return true;
+  // across the view the bodies do not matter: they only place the camera along it
+  const { right, up, center, scale } = cameraOf(camera, [], width, height);
+  const across = (axis: Vec3, half: number): boolean => {
+    // a loop, not a spread: the helices of many threads are many points
+    let [low, high] = [Infinity, -Infinity];
+    const middle = dot(center, axis);
+    for (const corner of corners) {
+      const along = dot(corner, axis) - middle;
+      low = Math.min(low, along);
+      high = Math.max(high, along);
+    }
+    return low <= half && high >= -half;
+  };
+  return across(right, (width / 2 + 1) * scale) && across(up, (height / 2 + 1) * scale);
 }
 
 // The plane that keeps what a cut leaves, as `normal · p + constant >= 0`: what lies on the side

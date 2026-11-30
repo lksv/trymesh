@@ -5,8 +5,9 @@
 //
 // This module has no dependency on Node or on a browser: the server and the app share it.
 import type { Frame, Id, RigidTransform, Solid, ThreadResult, Vec2, Vec3 } from '@trymesh/engine';
-import type { ImageRequest, RenderedImage } from '../view-image';
-import { type Pose, placedCorners, placedSegments, poseOf } from './pose';
+import type { ImageRequest, RenderedImage, ViewCamera } from '../view-image';
+import { keptSide, reachedBy } from './camera';
+import { type Pose, placePoint, placedCorners, placedSegments, poseOf } from './pose';
 
 // ---------------------------------------------------------------- the types of a picture
 
@@ -41,8 +42,9 @@ export interface PictureModel {
   clip?: HalfSpace;
 }
 // The camera of a picture: a direction it looks from and what is up, fitted to the bodies of
-// the picture; or the camera of the user as it stands.
-export type PictureCamera = { from: Vec3; up: Vec3 } | 'current';
+// the picture or held at a point with a span (`detail`, D85); or the camera of the user as it
+// stands. The camera of a request (`ViewCamera`), as a view is asked to draw with it.
+export type PictureCamera = ViewCamera | 'current';
 export interface Picture {
   base64: string; // PNG
   scale: number; // mm per pixel
@@ -159,8 +161,13 @@ export const PALETTE: readonly { color: number; name: string }[] = [
   { color: 0x9c755f, name: 'brown' },
   { color: 0xbab0ac, name: 'grey' },
 ];
-const SHADE = 0.7; // the cut of a body is its colour this much darker
-const shaded = (color: number): number => (Math.round(((color >> 16) & 255) * SHADE) << 16) | (Math.round(((color >> 8) & 255) * SHADE) << 8) | Math.round((color & 255) * SHADE);
+// The cut of a body is its colour this much darker (D85; 0.7 in D82): under the darkest a face
+// is drawn (`LOWEST_SHADE`) by 0.15, as D82's 0.7 was under its one floor of 0.88 by 0.18, so
+// that no face of a body of the palette has the colour of its cut (a test holds every entry to
+// it). A very dark colour of a model can still have a face near its cut, as under D82: black is
+// its own cut. The app's picture fills a cut with it too.
+export const CUT_SHADE = 0.6;
+const shaded = (color: number): number => (Math.round(((color >> 16) & 255) * CUT_SHADE) << 16) | (Math.round(((color >> 8) & 255) * CUT_SHADE) << 8) | Math.round((color & 255) * CUT_SHADE);
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 // The name of a colour of the model (D73): by its hue, saturation and lightness, so that colours
 // a reader tells apart get names that differ. The nearest colour of the palette by RGB, as before,
@@ -188,17 +195,115 @@ export function colorName(color: number): string {
   return lightness < 0.3 ? `dark ${name}` : lightness > 0.75 ? `light ${name}` : name;
 }
 
+// ---------------------------------------------------------------- the shade of a face (D85)
+
+// A face of a body in the server's picture is its colour times
+// `floor + (1 − floor) · max(0, n · light)`, each byte rounded, with the floor of the colour of
+// its body (`shadeFloor`). The view of the app shades by its own material and does not read it.
+// The darkest a face is drawn at all, as a factor of its colour: low enough that the pocket of a
+// bowl reads darker than the wall under it (D82's one floor of 0.88 drew a bowl as a disc).
+export const LOWEST_SHADE = 0.75;
+// The floor no colour goes above: D82's one floor, so that no picture is flatter than D82 drew it.
+// `raster.ts` exports it on as `SHADE_FLOOR`.
+export const HIGHEST_FLOOR = 0.88;
+// How near the colour of a line (an edge, the outline of a cut, the helix of a cosmetic thread)
+// a face may come: the largest difference of a byte, of 255. Nearer, the lines on a dark body sink
+// into its faces turned from the light.
+export const LINE_APART = 16;
+
+const channels = (color: number): [number, number, number] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+const timesOf = (color: number, factor: number): number => {
+  const [r, g, b] = channels(color);
+  return (Math.round(r * factor) << 16) | (Math.round(g * factor) << 8) | Math.round(b * factor);
+};
+const apart = (a: number, b: number): number => {
+  const [x, y] = [channels(a), channels(b)];
+  return Math.max(Math.abs(x[0] - y[0]), Math.abs(x[1] - y[1]), Math.abs(x[2] - y[2]));
+};
+
+// The floor of the shade of a colour: the lowest hundredth, not under `LOWEST_SHADE` and not above
+// `HIGHEST_FLOOR`, from which, at every factor up to 1, the colour keeps its own name
+// (`colorName`) and stays `LINE_APART` or more from `EDGE_COLOR` and from `THREAD_COLOR`.
+// - It reads the colour alone, so a body has one shade in every picture, whatever else is drawn.
+// - "Every factor" is every colour the factors give: a byte c changes at the factors (k + 0.5) / c,
+//   and between two such factors the colour is one. So the stretches between them are walked
+//   from 1 down, not a scan by steps, which passes colours named otherwise in a stretch a few
+//   ten-thousandths wide (#00b6d9, teal, is blue about 0.7168). The colour at each such factor and
+//   at the double just below it is asked too, as the rasteriser rounds it: where two bytes change
+//   at one factor, one can round up and the other down there, a colour of neither stretch
+//   (#4b18e1, purple, is blue at exactly 0.82; #21e6a5 is green at 0.9848484848484848).
+// - The hundredth found is then asked as the rasteriser computes it (`Math.round(c · floor)`): it
+//   is the factor of every face turned from the light, and a hundredth on a change of a byte is
+//   rounded in a double (75 · 0.82 is 61.49999999999999). Where it fails, the next one is taken
+//   (#4b24bd, purple, is drawn from 0.83: at 0.82 it is blue).
+// - A colour that loses its name or comes near a line above 0.88 (a light grey, a pink, a navy)
+//   is drawn from 0.88, as D82 draws it.
+export function shadeFloor(color: number): number {
+  const own = colorName(color);
+  const fits = (shade: number): boolean => colorName(shade) === own && apart(shade, EDGE_COLOR) >= LINE_APART && apart(shade, THREAD_COLOR) >= LINE_APART;
+  const changes = new Set<number>();
+  for (const byte of channels(color)) {
+    for (let k = 0; k < byte; k++) {
+      const at = (k + 0.5) / byte;
+      if (at > LOWEST_SHADE && at < 1) changes.add(at);
+    }
+  }
+  const ends = [1, ...[...changes].sort((a, b) => b - a), LOWEST_SHADE];
+  // From 1 down: each change of a byte and the double below it, then the stretch under it. At the
+  // first colour that does not fit, the floor has to lie above that factor, or for a stretch at
+  // its upper end, whose own colour was asked before it.
+  const highest = Math.round(HIGHEST_FLOOR * 100);
+  let hundredths = Math.round(LOWEST_SHADE * 100);
+  const above = (factor: number, strictly: boolean): number => {
+    let n = Math.ceil(factor * 100 - 1e-9);
+    while (strictly ? n / 100 <= factor : n / 100 < factor) n++;
+    return n;
+  };
+  walk: for (let i = 0; i + 1 < ends.length; i++) {
+    if (i > 0) {
+      for (const factor of [ends[i], below(ends[i])]) {
+        if (!fits(timesOf(color, factor))) {
+          hundredths = Math.max(hundredths, above(factor, true));
+          break walk;
+        }
+      }
+    }
+    if (!fits(timesOf(color, (ends[i] + ends[i + 1]) / 2))) {
+      hundredths = Math.max(hundredths, above(ends[i], false));
+      break;
+    }
+  }
+  while (hundredths < highest && !fits(timesOf(color, hundredths / 100))) hundredths++;
+  return Math.min(hundredths, highest) / 100;
+}
+// The largest double under a positive number.
+const bits = new Float64Array(1);
+const word = new BigInt64Array(bits.buffer);
+function below(value: number): number {
+  bits[0] = value;
+  word[0] -= 1n;
+  return bits[0];
+}
+
 // What a request draws: the bodies asked for (all without `bodies`) in the order of the state,
 // their edges, and the cut: the bodies and their edges clipped, the regions filled and outlined.
 // - A body keeps its colour whatever else is drawn: the colour goes by its place in the state.
-// - A body the cut leaves nothing of (its box lies in the half-space that is cut away) is not
-//   drawn and is listed in `cutAway`, so that an answer does not name a colour nobody can see.
+// - A body the cut leaves nothing of (no vertex of its mesh on the side kept, C12; the box decides
+//   alone where it lies whole on one side) is not drawn and is listed in `cutAway`, so that an
+//   answer does not name a colour nobody can see.
 // - A body is drawn where `pose` puts it (D49), with its edges and its box: by default the pose of
 //   the mechanism of the state, as the view draws it in the model mode. The cut of a section is in
 //   the pose already (the query answers there).
+// - With a detail (D85) the model is that of the whole request: nothing is left out for the
+//   frame, so the size of the model, by which the rasteriser's tolerances go, and the bodies the
+//   camera is placed by stay those of the fitted view. Only what the answer lists goes by the
+//   frame: `bodies` and `cutAway` name the bodies of the request whose box it reaches
+//   (`reachedBy`), and `sharedWith` only bodies listed. A body is reached by its box or by the
+//   helix of a cosmetic thread drawn on it, which lies outside the box of a pin's mesh.
 export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.state.evaluation.mechanism)): { model: PictureModel; bodies: RenderedImage['bodies']; cutAway: Id[] } {
   const all = Object.keys(request.state.evaluation.bodies);
-  const asked = request.bodies ? all.filter((id) => request.bodies?.includes(id)) : all;
+  const wanted = request.bodies ? new Set(request.bodies) : undefined;
+  const asked = wanted ? all.filter((id) => wanted.has(id)) : all;
   // the palette by the place in the state; with the colours of the model the colour of the body
   // properties first (D73), and for a body without one the palette without the colours a body of
   // the state has of its own by name, so that a palette body does not look like a coloured one
@@ -209,23 +314,49 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
   }));
   const free = PALETTE.filter((entry) => !owned.has(entry.name));
   const palette = free.length ? free : PALETTE;
+  // the colour of each body once, by its place in the state (X29: a search of the list at every
+  // comparison of the legend made it grow with the cube of the count of bodies)
+  const place = new Map(all.map((id, i) => [id, i]));
+  const colors = new Map<Id, { color: number; name: string }>();
   const colorOf = (id: Id): { color: number; name: string } => {
-    const stated = own(id);
-    if (stated === undefined) return palette[Math.max(0, all.indexOf(id)) % palette.length];
-    const color = Number.parseInt(stated.slice(1), 16);
-    return { color, name: colorName(color) };
+    let entry = colors.get(id);
+    if (!entry) {
+      const stated = own(id);
+      const color = stated === undefined ? undefined : Number.parseInt(stated.slice(1), 16);
+      entry = color === undefined ? palette[(place.get(id) ?? 0) % palette.length] : { color, name: colorName(color) };
+      colors.set(id, entry);
+    }
+    return entry;
   };
   const clip = request.cut ? { origin: request.cut.frame.origin, normal: request.cut.frame.normal } : undefined;
-  // the lowest corner of the box of a body above the plane of the cut, along its normal (the
-  // corners of the box as modelled, moved to the pose)
+  const kept = clip ? keptSide(clip) : undefined;
+  // Whether the cut leaves nothing of a body (C12). The box answers where it is certain: every
+  // corner on the side cut away (heights along the normal, the corners of the box as modelled
+  // moved to the pose), or none. Where the plane passes through the box, the vertices of the
+  // mesh in the pose decide, by the side the rasteriser reads (`keptSide`): a body with no vertex
+  // strictly on the kept side is gone. So a body that only touches the plane from the side cut
+  // away is gone, as by its box: the section, taken just below the plane, has no region of it.
   const gone = (id: Id): boolean => {
-    if (!clip) return false;
-    const corners = placedCorners(request.state.evaluation.bodies[id].bounds, pose(id).transform);
-    const lowest = Math.min(...corners.map((corner) => [0, 1, 2].reduce((sum, axis) => sum + clip.normal[axis] * (corner[axis] - clip.origin[axis]), 0)));
-    return lowest >= 0;
+    if (!clip || !kept) return false;
+    const body = request.state.evaluation.bodies[id];
+    const { transform } = pose(id);
+    const heights = placedCorners(body.bounds, transform).map((corner) => [0, 1, 2].reduce((sum, axis) => sum + clip.normal[axis] * (corner[axis] - clip.origin[axis]), 0));
+    if (Math.min(...heights) >= 0) return true;
+    if (Math.max(...heights) < 0) return false;
+    const { positions } = body.solid;
+    // a mesh without vertices says nothing of where the body is: its box decides, as before C12
+    if (positions.length === 0) return false;
+    const [a, b, c] = kept.normal;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = transform ? placePoint(transform, positions[i], positions[i + 1], positions[i + 2]) : [positions[i], positions[i + 1], positions[i + 2]];
+      if (a * x + b * y + c * z + kept.constant > 0) return false;
+    }
+    return true;
   };
   const cutAway = asked.filter(gone);
-  const drawn = asked.filter((id) => !cutAway.includes(id));
+  const removed = new Set(cutAway);
+  const drawn = asked.filter((id) => !removed.has(id));
+  const shown = new Set(drawn);
   const edges: number[] = [];
   for (const id of drawn) {
     for (const edge of request.state.evaluation.bodies[id].edges) {
@@ -237,12 +368,18 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
   // the helix of every cosmetic thread on each body drawn (D76), in its pose and over the stretch
   // it has, so that a picture shows which holes are threaded
   const helices: number[] = [];
+  const helixOf = new Map<Id, number[]>(); // per body, for what the frame of a detail reaches
   for (const thread of request.state.evaluation.threads ?? []) {
     if (thread.modelled) continue;
     for (const piece of threadPieces(thread)) {
-      if (!drawn.includes(piece.body)) continue;
+      if (!shown.has(piece.body)) continue;
       const segments = placedSegments(piece.segments, pose(piece.body).transform);
-      for (let i = 0; i < segments.length; i++) helices.push(segments[i]);
+      const own = helixOf.get(piece.body) ?? [];
+      for (let i = 0; i < segments.length; i++) {
+        helices.push(segments[i]);
+        own.push(segments[i]);
+      }
+      helixOf.set(piece.body, own);
     }
   }
   const regions = request.cut?.regions ?? [];
@@ -261,20 +398,45 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
     ...(clip ? { clip } : {}),
   };
   const cut = new Set(regions.map((region) => region.body));
+  // What the frame of a detail reaches; every body without one. A body is tested by the corners
+  // of its box and the points of the helices drawn on it, as the picture holds them (in the pose,
+  // what the cut leaves): a helix is drawn a hundredth of the radius off the nominal wall, and the
+  // mesh can fall short of that wall by the chord tolerance where its polygon has no vertex, so no
+  // growth of the box covers it.
+  const camera = request.camera;
+  const inFrame = (id: Id): boolean => {
+    if (camera === 'current' || !camera.detail) return true;
+    const points = placedCorners(request.state.evaluation.bodies[id].bounds, pose(id).transform);
+    const helix = keptSegments(helixOf.get(id) ?? [], clip);
+    for (let i = 0; i + 2 < helix.length; i += 3) points.push([helix[i], helix[i + 1], helix[i + 2]]);
+    return reachedBy(camera, request.width, request.height, points);
+  };
+  const listed = drawn.filter(inFrame);
   // bodies drawn in one colour cannot be told apart in the picture: the legend says so (D73,
   // review). One colour by name, as the palette leaves out colours by name: #ff0000 and #fe0101
-  // are both red to whoever reads the legend
-  const sharing = (id: Id): Id[] => drawn.filter((other) => other !== id && colorOf(other).name === colorOf(id).name);
+  // are both red to whoever reads the legend. The bodies listed are grouped by that name once, in
+  // their order (X29: walking them all for each body did not scale)
+  const byName = new Map<string, Id[]>();
+  for (const id of listed) {
+    const { name } = colorOf(id);
+    const group = byName.get(name);
+    if (group) group.push(id);
+    else byName.set(name, [id]);
+  }
   return {
     model,
-    bodies: drawn.map((id) => ({
-      body: id,
-      color: hex(colorOf(id).color),
-      colorName: colorOf(id).name,
-      ...(cut.has(id) ? { cutColor: hex(shaded(colorOf(id).color)) } : {}),
-      ...(request.colors === 'model' ? { colorFrom: own(id) === undefined ? ('palette' as const) : ('model' as const) } : {}),
-      ...(sharing(id).length ? { sharedWith: sharing(id) } : {}),
-    })),
-    cutAway,
+    bodies: listed.map((id) => {
+      const { color, name } = colorOf(id);
+      const sharing = (byName.get(name) ?? []).filter((other) => other !== id);
+      return {
+        body: id,
+        color: hex(color),
+        colorName: name,
+        ...(cut.has(id) ? { cutColor: hex(shaded(color)) } : {}),
+        ...(request.colors === 'model' ? { colorFrom: own(id) === undefined ? ('palette' as const) : ('model' as const) } : {}),
+        ...(sharing.length ? { sharedWith: sharing } : {}),
+      };
+    }),
+    cutAway: cutAway.filter(inFrame),
   };
 }

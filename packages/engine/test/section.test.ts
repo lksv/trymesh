@@ -3,7 +3,7 @@
 // surfaces. The query itself is tested with the real adapters in packages/scenarios.
 import { describe, expect, it } from 'vitest';
 import { QueryFailure } from '../src/query/spec';
-import { type CutLoop, type SectionResult, completeRegions, corners, cut, nested, spansOf, takenAt } from '../src/query/section';
+import { type CutLoop, type SectionResult, completeRegions, corners, nested, spansOf, takenAt } from '../src/query/section';
 import type { FaceName, Frame, Solid, Surface, Vec2 } from '../src/types';
 import { type Placement, box, cutOf, lengthOf, moved, placed, placement, planeAt, precisionOf, prism, regular, together, turned } from './section-kit';
 

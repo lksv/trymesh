@@ -270,7 +270,7 @@ function evaluate(section: Section, doc: Document, bodies: Readonly<Record<Id, B
       ...(resolved.material === undefined ? {} : { material: resolved.material }),
       use,
       ...(pair?.density === undefined ? {} : { density: pair.density }),
-      ...(mass ?? {}),
+      ...mass,
       ...(resolved.chain.length > 1 ? { from: resolved.chain[1] } : {}),
       ...(pair?.errors ? { fieldErrors: pair.errors } : {}),
       ...(resolved.fromDocument === undefined ? {} : { fromDocument: resolved.fromDocument }),

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand, emptyDocument, emptySketch, fieldsOf, validateDocument } from '../src/document';
 import { FEATURE_TYPE_INFO } from '../src/features/index';
 import { TILT_ANGLE, midplaneFrame, tiltedFrame } from '../src/features/plane';
-import { SCHEMA_PENDING, UPGRADES, schemaHeader, upgradeDocument } from '../src/schema';
+import { SCHEMA_PENDING, UPGRADES, upgradeDocument } from '../src/schema';
 import { mechanism } from '../src/sections/mechanism';
 import type { AxisRef, Command, Document, FaceName, FeaturePatch, Frame, Input, PlaneFeature, PlaneRef, Vec3 } from '../src/types';
 import { ANGLE_TOLERANCE } from '../src/util';

@@ -95,7 +95,7 @@ describe('the tool Spline (D70)', () => {
     h.key('Enter');
     const after = splines(h);
     expect(after).toHaveLength(2);
-    const second = (after.find(([id]) => id !== made[0][0])?.[1] as { points: string[] }).points;
+    const second = (after.find(([id]) => id !== made[0][0])![1] as { points: string[] }).points;
     expect(second).toHaveLength(3);
     expect(second[0]).toBe('q1');
     const [p2, p3] = second.slice(1).map((id) => position(h, id));

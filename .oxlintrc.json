@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // The default of Oxlint: its category of correctness, as errors. No rule of style and no formatter:
+  // the code has its own style (long lines among it), which a formatter would rewrite whole.
+  "categories": { "correctness": "error" },
+  // Records of designs and experiments stay as they were written: the contracts and probes of
+  // docs/ (type-checked only) and the spikes.
+  "ignorePatterns": ["docs/**", "spikes/**"]
+}

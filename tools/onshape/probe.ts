@@ -61,6 +61,7 @@ export function parametersNamed(doc: any, features: any[] = doc.features): { nam
     grew = false;
     for (const p of params) if (names.has(p.name)) for (const n of namesIn(p.expr)) if (!names.has(n) && params.some((q) => q.name === n)) { names.add(n); grew = true; }
   }
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: the loop deletes from the set
   for (const n of [...names]) if (!params.some((p) => p.name === n)) names.delete(n);
   return { names, counts };
 }

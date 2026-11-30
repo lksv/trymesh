@@ -15,7 +15,6 @@ import type { FeatureModule } from './module';
 export { GRID_STRIDE, MAX_PATTERN_COUNT, MAX_PATTERN_PLACES } from '../pattern-numbers';
 
 function patternFeature(o: Dict, what: string, context: ValidationContext): PatternFeature {
-  const { fields } = context;
   const given = object(o.source, `${what}.source`);
   let source: PatternFeature['source'];
   const sourceType = oneOf(given.type, ['features', 'body'] as const, `${what}.source.type`);

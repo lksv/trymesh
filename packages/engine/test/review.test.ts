@@ -409,7 +409,9 @@ describe('the checker of arguments', () => {
   });
 
   it('a hole in a list or in a vector is refused', () => {
+    // oxlint-disable-next-line no-sparse-arrays -- the hole is the case
     expect(problem({ f: { kind: 'list', of: { kind: 'flag' }, title: 'F' } }, { f: [true, , false] })).toEqual(['invalidArguments', ['f', 1], 'f[1]: true or false is expected']);
+    // oxlint-disable-next-line no-sparse-arrays -- the hole is the case
     expect(problem({ v: { kind: 'vector', title: 'V' } }, { v: [1, , 3] })).toEqual(['invalidArguments', ['v'], 'v: three finite numbers are expected']);
     expect(problem({ v: { kind: 'vector', title: 'V' } }, { v: [1, 2, 3] })).toEqual({ v: [1, 2, 3] });
   });
@@ -1987,7 +1989,10 @@ describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
   const extent = (curves: { curve: ImportedCurve }[]): [number, number] => {
     const xs: number[] = [];
     const ys: number[] = [];
-    for (const { curve } of curves) for (const [x, y] of curve.type === 'line' ? [curve.a, curve.b] : []) xs.push(x), ys.push(y);
+    for (const { curve } of curves) for (const [x, y] of curve.type === 'line' ? [curve.a, curve.b] : []) {
+      xs.push(x);
+      ys.push(y);
+    }
     return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
   };
 

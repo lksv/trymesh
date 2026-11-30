@@ -100,7 +100,7 @@ describe('the tool From sketch (D69)', () => {
     const row = Array.from(h.document.querySelectorAll<HTMLElement>('#panel .constraint')).find((candidate) => candidate.querySelector('small')?.textContent?.startsWith(`${entry} · `));
     expect(row?.querySelector('small')?.textContent).toContain(`${entry} · Source: l`);
     toggle(h, 'Whole sketch');
-    (row?.querySelector('button[title^="Project again"]') as HTMLButtonElement).click();
+    (row!.querySelector('button[title^="Project again"]') as HTMLButtonElement).click();
     // to the point of the source, which the whole sketch projected as a lone point: refused with
     // the engine's text
     h.click(at(10, 30.1));
@@ -158,7 +158,7 @@ describe('the tool From sketch: the review of the implementation (D69)', () => {
     run(h, ...fixed('src', 'c', 0, 40), ...fixed('src', 'd', 60, 40), { type: 'addCurve', sketch: 'src', id: 'l2', curve: { type: 'line', a: 'c', b: 'd' } });
     run(h, { type: 'addExternal', sketch: 'dst', id: 'x1', ref: { type: 'sketch', sketch: 'src', entity: 'l', kind: 'line', regions: true } });
     doubleClick(h, 'Target');
-    (entryRow(h, 'x1')?.querySelector('button[title^="Project again"]') as HTMLButtonElement).click();
+    (entryRow(h, 'x1')!.querySelector('button[title^="Project again"]') as HTMLButtonElement).click();
     expect(check(h, 'Forms regions').checked).toBe(false);
     h.click(at(30, 40.1));
     expect(sketchOf(h, 'dst').external.x1).toEqual({ type: 'sketch', sketch: 'src', entity: 'l2', kind: 'line', regions: true });

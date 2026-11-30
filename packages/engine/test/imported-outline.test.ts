@@ -7,7 +7,7 @@ import { OUTLINE_LIMITS, OUTLINE_REFUSALS, curveProblem } from '../src/imported-
 import { ENTITY_KIND_CHANGED, ENTITY_TAKEN, narrowed, resolveReferences, storedValue } from '../src/references/index';
 import { outlineGeometry, placeOutline } from '../src/references/outline';
 import { solverSetup } from '../src/sketch';
-import type { Command, Document, Id, ImportedCurve, PlacedOutline, SketchFeature, SketchOutline, Vec2 } from '../src/types';
+import type { Command, Document, Id, ImportedCurve, SketchFeature, SketchOutline, Vec2 } from '../src/types';
 
 const S = 's';
 const sketchOf = (doc: Document): SketchFeature => doc.features.find((f) => f.id === S) as SketchFeature;

@@ -1109,7 +1109,7 @@ class Model {
     this.points = new Map(Object.entries(sketch.points));
     this.curves = new Map(Object.entries(sketch.curves));
     this.constraints = new Map(Object.entries(sketch.constraints));
-    this.expressions = { ...(sketch.expressions ?? {}) } as Record<string, Expr>;
+    this.expressions = { ...sketch.expressions } as Record<string, Expr>;
   }
   addPoint(id: Id, at: Vec2): void {
     this.points.set(id, { x: at[0], y: at[1] });
@@ -1172,6 +1172,7 @@ export function namedOutside(doc: Document, sketch: Id): Set<Id> {
     }
     // a copy named anywhere names its source: the copy of a point is an entity only while the point
     // is (a generator's operand `m/1/b` keeps `b`)
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: the loop adds to the set, and an added source is not read again
     for (const text of [...texts]) {
       const source = text.includes('/') ? derivedOrigin(own, text)?.source : undefined;
       if (source !== undefined) texts.add(source);
@@ -1560,6 +1561,7 @@ function makePlan(world: World, spec: CutSpec, newId: NewId): Plan | string {
       const named = p === ORIGIN || model.usesPoint(p) || [...model.constraints.values()].some((c) => constraintOperands(c).includes(p) && !(c.type === 'pointOnCurve' && c.point === p && carrierOwn.has(c.curve))) || outside.has(p);
       if (!named) {
         model.points.delete(p);
+        // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: the loop deletes from the map
         for (const [id, c] of [...model.constraints]) if (constraintOperands(c).includes(p)) model.constraints.delete(id);
         continue;
       }
@@ -1761,6 +1763,7 @@ function moveConstraints(world: World, model: Model, cuts: Map<Id, CutCurve>): s
     }
   }
   // the identities of constraints that stay on the keeper (a point held on a line it now ends)
+  // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: the loop deletes from the map
   for (const [id, c] of [...model.constraints]) {
     if (c.type !== 'pointOnCurve' || !cuts.has(c.curve)) continue;
     const cut = cuts.get(c.curve) as CutCurve;

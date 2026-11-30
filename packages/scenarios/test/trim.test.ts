@@ -15,12 +15,6 @@ function cut<K extends CutTool | 'polygon'>(engine: Engine, name: K, sketch: Id,
   run(engine, { type: 'batch', commands: made.commands });
   return made.ids;
 }
-function refused<K extends CutTool>(engine: Engine, name: K, sketch: Id, input: SketchToolInputs[K]): string {
-  const state = engine.getState();
-  const made = sketchTool(name, { sketch: sketchOf(state, sketch), result: state.evaluation.features[sketch].sketch, parameters: state.evaluation.parameters, document: state.document, features: state.evaluation.features }, input, freshIds(state.document, 'r_'));
-  if (made.ok) throw new Error(`${name} was not refused`);
-  return made.message;
-}
 const solved = (state: EngineState, sketch = 's') => state.evaluation.features[sketch].sketch!;
 const vol = (state: EngineState, body: Id): number => volume(state.evaluation.bodies[body].solid);
 const regions = (state: EngineState, feature: Id): Id[][] => {

@@ -301,7 +301,10 @@ export async function startApp(): Promise<Harness> {
     lines.push('', `=== ${++step}. ${title}`);
     // the calls on the engine, a run of the same call as one line
     const runs: [string, number][] = [];
-    for (const call of calls.splice(0)) runs.length && runs[runs.length - 1][0] === call ? runs[runs.length - 1][1]++ : runs.push([call, 1]);
+    for (const call of calls.splice(0)) {
+      if (runs.length && runs[runs.length - 1][0] === call) runs[runs.length - 1][1]++;
+      else runs.push([call, 1]);
+    }
     for (const [call, count] of runs) lines.push(`  engine: ${call}${count > 1 ? `  (x${count})` : ''}`);
     // the document: what changed
     const doc = inner.getState().document;
@@ -313,6 +316,7 @@ export async function startApp(): Promise<Harness> {
       section(`feature ${feature.id}`, changes(last.features.get(feature.id), now));
       last.features.set(feature.id, now);
     }
+    // oxlint-disable-next-line unicorn/no-useless-spread -- a copy: the loop deletes from the map
     for (const id of [...last.features.keys()]) if (!doc.features.some((feature) => feature.id === id)) last.features.delete(id);
     const rest = JSON.stringify({ parameters: doc.parameters, checks: doc.checks, settings: doc.settings, schemaVersion: doc.schemaVersion });
     if (rest !== last.rest) lines.push(`  document: ${rest}`);

@@ -748,7 +748,7 @@ describe('scenario 15, step 6 on the mirrored lid: the sketch tools and the copi
     const pieces = patternOf(state, 'lidSketch', 'm').sources.filter((id) => !['c1', 'r1', 'c2', 'r2', 'c3'].includes(id));
     expect(pieces).toHaveLength(2);
     expect(sides.slice(0, 10)).toEqual(LID_REGION);
-    expect([...sides.slice(10)].sort()).toEqual([...pieces, ...pieces.map((id) => `m/1/${id}`)].sort());
+    expect(sides.slice(10).sort()).toEqual([...pieces, ...pieces.map((id) => `m/1/${id}`)].sort());
     expect(state.evaluation.features.rim.status).toBe('ok');
   });
 

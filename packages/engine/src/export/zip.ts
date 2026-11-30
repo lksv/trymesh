@@ -109,6 +109,7 @@ export function zip(entries: readonly ZipEntry[], deflater?: Deflater): Uint8Arr
     const data = shorter ? stream : entry.bytes;
     files += LOCAL + name.length + data.length;
     directory += CENTRAL + name.length;
+    // oxlint-disable-next-line no-control-regex -- the range of ASCII: a name outside it is flagged as UTF-8
     return { name, flags: /^[\x00-\x7f]*$/.test(entry.name) ? 0 : 0x0800, kind: shorter ? ENTRY.deflated : ENTRY.stored, bytes: entry.bytes, data, offset: 0 };
   });
   if (files >= MOST_BYTES || directory >= MOST_BYTES) tooLarge('the files have 4 GiB or more together');

@@ -8,12 +8,14 @@
     "build": "pnpm --filter @trymesh/app build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "oxlint --deny-warnings",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p packages/engine/tsconfig.json",
     "mcp:build": "pnpm --filter @trymesh/mcp build",
     "mcp": "node packages/mcp/dist/server.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "oxlint": "1.96.0",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }

@@ -170,7 +170,7 @@ describe('the format 3mf', () => {
     expect(deflated.items.map((item) => item.bytes)).toEqual(stored.items.map((item) => item.bytes));
     expect(deflated.exported.files[0].bytes.length).toBeLessThan(stored.exported.files[0].bytes.length);
     // nothing else of the answer changes
-    expect({ ...deflated.exported, files: deflated.exported.files.map(({ bytes: _, ...file }) => file) }).toEqual({ ...stored.exported, files: stored.exported.files.map(({ bytes: _, ...file }) => file) });
+    expect({ ...deflated.exported, files: deflated.exported.files.map(({ bytes: _bytes, ...file }) => file) }).toEqual({ ...stored.exported, files: stored.exported.files.map(({ bytes: _bytes, ...file }) => file) });
   });
 });
 

@@ -182,6 +182,7 @@ describe('the pixels of a picture', () => {
     expect(kept([0, 0, 7])).toBe(false);
     // a plane that leans
     const slanted = keptSide({ origin: [1, 1, 1], normal: [Math.SQRT1_2, 0, Math.SQRT1_2] });
+    // oxlint-disable-next-line oxc/erasing-op -- the plane's equation at the point (0, 0, 0), written out
     expect(slanted.normal[0] * 0 + slanted.normal[2] * 0 + slanted.constant).toBeGreaterThan(0); // the origin of the model is kept
     expect(slanted.normal[0] * 5 + slanted.normal[2] * 5 + slanted.constant).toBeLessThan(0);
   });

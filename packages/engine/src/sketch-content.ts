@@ -5,7 +5,7 @@
 import { CONSTRAINTS, type EntityKind } from './catalog';
 import type { EntryGeometry } from './references/spec';
 import type { Constraint, Curve, CurvePointName, CurveShape, Dimension, Document, FieldPath, Id, PlaneRef, SketchFeature } from './types';
-import { ORIGIN, has, unreachable } from './util';
+import { ORIGIN, unreachable } from './util';
 
 export const emptySketch = (id: Id, name: string, plane: PlaneRef): SketchFeature => ({
   id,

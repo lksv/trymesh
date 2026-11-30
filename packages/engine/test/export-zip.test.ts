@@ -151,6 +151,8 @@ describe('a ZIP with a compressor: an entry deflated when its stream is shorter'
     const archive = zip([{ name: 'a.txt', bytes: FORTY }], fromATable);
     const crc = [0x25, 0x8a, 0x5b, 0xc9]; // CRC-32 of the forty letters, 0xc95b8a25: of the bytes, not of the stream
     const name = [...bytes('a.txt')];
+    // the records are spread in one by one, so that each reads on its own line
+    /* oxlint-disable unicorn/no-useless-spread */
     expect([...archive]).toEqual([
       // local file header: signature, needed 20, flag 0, method 8, time 0, date 1980-01-01, CRC, sizes 6 and 40, name 5, extra 0
       ...[0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 8, 0, 0, 0, 0x21, 0, ...crc, 6, 0, 0, 0, 40, 0, 0, 0, 5, 0, 0, 0],
@@ -162,6 +164,7 @@ describe('a ZIP with a compressor: an entry deflated when its stream is shorter'
       // end record: one entry, a directory of 51 bytes at 41
       ...[0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 1, 0, 1, 0, 51, 0, 0, 0, 41, 0, 0, 0, 0, 0],
     ]);
+    /* oxlint-enable unicorn/no-useless-spread */
     expect(archive.length).toBe(114);
     expect(readZip(archive)[0].bytes).toEqual(FORTY); // `node:zlib` inflates the stream of the table
   });
@@ -308,6 +311,7 @@ describe('numbers and texts of a file', () => {
   });
 
   it('plain: at most nine decimals, no exponent, no trailing zeros, never "-0"', () => {
+    // oxlint-disable-next-line no-loss-of-precision -- 1234567.0000000001 is read as 1234567: a digit past the double
     expect([0, -0, 1, -71.3, 0.1 + 0.2, 1e-10, -1e-10, 1e-9, 2.5e-7, 1234567.0000000001, 1e20, 1e21, -3e22].map(plain)).toEqual(['0', '0', '1', '-71.3', '0.3', '0', '0', '0.000000001', '0.00000025', '1234567', '100000000000000000000', '1000000000000000000000', '-30000000000000000000000']);
     expect(decimals(Math.tan(Math.PI / 8), 12)).toBe('0.414213562373');
     for (const value of [Number.NaN, Infinity, -Infinity]) {

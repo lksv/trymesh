@@ -107,7 +107,7 @@ describe('a grid of features: the numbers and the places (D53)', () => {
     const larger = previewOf(engine, { type: 'setParameter', name: 'n', expr: '5' }, { type: 'setParameter', name: 'm', expr: '4' });
     expectAllOk(larger);
     near(PLATE - volumeOf(larger, 'A'), 20 * SLOT);
-    (larger.evaluation.features.on.plane?.origin as number[]).forEach((value, axis) => near(value, was[axis], 1e-9));
+    (larger.evaluation.features.on.plane!.origin as number[]).forEach((value, axis) => near(value, was[axis], 1e-9));
     for (const index of [1, 2, 3, 1000, 1001, 1002, 1003, 2000, 2001, 2002, 2003]) expect(at(larger, index)).toEqual(at(engine.getState(), index));
     near(at(larger, 4)[0], 25, 1e-4);
     expect(at(larger, 3004)).toEqual([expect.closeTo(25, 4), expect.closeTo(35, 4)]);

@@ -102,7 +102,7 @@ describe('the catalog of queries', () => {
 
   it('the tool lists the queries and the description has their arguments in words', () => {
     const tool = tools().find((candidate) => candidate.name === 'query');
-    expect((tool?.inputSchema as { properties: { query: { enum: string[] } } }).properties.query.enum).toEqual(Object.keys(QUERIES));
+    expect((tool!.inputSchema as { properties: { query: { enum: string[] } } }).properties.query.enum).toEqual(Object.keys(QUERIES));
     for (const name of Object.keys(QUERIES)) expect(tool?.description).toContain(name);
     // `null` counts as not given, as for the arguments of every tool; only at the top level of `args`
     const engine = model();

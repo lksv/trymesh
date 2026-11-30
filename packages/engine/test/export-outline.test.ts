@@ -182,6 +182,8 @@ const bulges = (text: string): number[] => text.split('\r\n').flatMap((value, i,
 describe('the DXF and the SVG of an outline', () => {
   it('a square with a round hole, both files whole', () => {
     const outline = outlineOf(SQUARE);
+    // the groups are spread in one by one, so that each entity reads on its own line
+    /* oxlint-disable unicorn/no-useless-spread */
     expect(dxfText(outline)).toBe(
       [
         ...['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC'],
@@ -193,6 +195,7 @@ describe('the DXF and the SVG of an outline', () => {
         ...['0', 'ENDSEC', '0', 'EOF', ''],
       ].join('\r\n'),
     );
+    /* oxlint-enable unicorn/no-useless-spread */
     expect(svgText(outline, (body) => `${body} <A&B>`)).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',

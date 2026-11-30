@@ -10,7 +10,7 @@
 // the pins over a full turn of the input (`cycloid`).
 import type { GeneratedProfile, GeneratorInput, GeneratorResult, GeneratorSpec } from '../generators';
 import type { Facts, Vec2 } from '../types';
-import { MAX_PROFILE_POINTS, TAU, fail, round, toModel, tooLarge } from './common';
+import { MAX_PROFILE_POINTS, TAU, fail, round, toModel } from './common';
 
 export const CYCLOIDAL_DISC: GeneratorSpec = {
   title: 'Cycloidal disc',

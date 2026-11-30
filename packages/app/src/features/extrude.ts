@@ -326,7 +326,7 @@ const form: FeatureForm<ExtrudeFeature, Extra> = {
   command: draftCommand,
   incomplete: unpicked,
   panel: extrudePanel,
-  live(m, host) {
+  live(m) {
     const facts = document.getElementById('draft-facts');
     if (facts) facts.textContent = factsText(m.draft, m.preview?.evaluation.features[m.draft.id]);
     const length = document.getElementById('draft-length');

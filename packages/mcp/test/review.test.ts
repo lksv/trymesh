@@ -844,7 +844,6 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
 });
 
 describe('the reviews of 2026-11-30: the picture of the model', () => {
-  const ROOT = Math.SQRT1_2;
   const FRONT = { from: [0, -1, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number] };
   const stateOf = (bodies: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ evaluation: { bodies, threads: [], ...extra } }) as unknown as ImageRequest['state'];
   // a body of the evaluation from its points and triangles, with its box from the points

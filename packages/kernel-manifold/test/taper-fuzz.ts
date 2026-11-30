@@ -44,9 +44,15 @@ export function frustum(frame: TestFrame, low: Loop, high: Loop, w0: number, w1:
   const faceIds: number[] = [];
   for (const [loop, w] of [[low, w0], [high, w1]] as const) for (const [u, v] of loop) for (let k = 0; k < 3; k++) positions.push(frame.o[k] + u * frame.x[k] + v * frame.y[k] + w * frame.n[k]);
   const lowCap = kernel.triangulate([Float64Array.from(low.flat())]);
-  for (let t = 0; t < lowCap.length; t += 3) triangles.push(lowCap[t], lowCap[t + 2], lowCap[t + 1]), faceIds.push(id + 1);
+  for (let t = 0; t < lowCap.length; t += 3) {
+    triangles.push(lowCap[t], lowCap[t + 2], lowCap[t + 1]);
+    faceIds.push(id + 1);
+  }
   const highCap = kernel.triangulate([Float64Array.from(high.flat())]);
-  for (let t = 0; t < highCap.length; t += 3) triangles.push(n + highCap[t], n + highCap[t + 1], n + highCap[t + 2]), faceIds.push(id + 2);
+  for (let t = 0; t < highCap.length; t += 3) {
+    triangles.push(n + highCap[t], n + highCap[t + 1], n + highCap[t + 2]);
+    faceIds.push(id + 2);
+  }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     triangles.push(i, j, n + j, i, n + j, n + i);

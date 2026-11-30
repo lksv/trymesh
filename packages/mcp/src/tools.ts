@@ -1233,7 +1233,7 @@ export function outlineInto(engine: Engine, file: { name: string; bytes: Uint8Ar
     report,
     entry: { sketch: args.sketch, id: prepared.id },
     ...(prepared.revision ? { revision: prepared.revision } : {}),
-    sketch: { ...(brief ?? {}), ...(solved?.openEnds ? { openEnds: solved.openEnds.count } : {}) } as Json,
+    sketch: { ...brief, ...(solved?.openEnds ? { openEnds: solved.openEnds.count } : {}) } as Json,
     problems: answer.problems,
     next: [
       ...prepared.next,

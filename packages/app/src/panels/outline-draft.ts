@@ -95,12 +95,25 @@ export function outlineDraftPanel(host: SketchHost, m: SketchMode, feature: Sket
   if (about) {
     const layers = Object.entries(about.layers);
     const chosen = new Set(draft.options.layers ?? layers.map(([name]) => name));
+    // A group asked for holds every group in it (the engine's rule): a layer each place of which lies
+    // in a chosen group, or in one so held, is read whatever its own box says, so its box shows it
+    // checked and cannot be unchecked. `parents` comes from the engine (SVG); `''` is a place
+    // outside any named group, which nothing holds.
+    const parents = about.parents ?? {};
+    const held = (name: string, path: Set<string> = new Set()): boolean => {
+      if (!Object.hasOwn(parents, name) || path.has(name)) return false;
+      path.add(name);
+      const all = parents[name].every((parent) => parent !== '' && (chosen.has(parent) || held(parent, path)));
+      path.delete(name);
+      return all;
+    };
     out.push(
       h('p', { className: 'hint' }, 'Layers:'),
       ...layers.map(([name, types]) => {
-        const box = h('input', { type: 'checkbox', checked: chosen.has(name), onchange: () => {
+        const holds = held(name);
+        const box = h('input', { type: 'checkbox', checked: chosen.has(name) || holds, disabled: holds, title: holds ? `Read with ${parents[name].join(', ')}: a group holds every group in it.` : '', onchange: () => {
           box.checked ? chosen.add(name) : chosen.delete(name);
-          const all = layers.every(([layer]) => chosen.has(layer));
+          const all = layers.every(([layer]) => chosen.has(layer) || held(layer));
           draft.options = { ...draft.options, layers: all ? undefined : layers.map(([layer]) => layer).filter((layer) => chosen.has(layer)) };
           if (!all && chosen.size === 0) draft.options.layers = [name];
           again();

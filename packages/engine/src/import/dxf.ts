@@ -345,9 +345,15 @@ export function readDxf(bytes: Uint8Array, options: DxfOptions): ReadOutline {
         const r = radiusOf(entity);
         const [d0, d1] = [number(entity, 50), number(entity, 51)];
         z(entity);
-        // equal angles, or a whole turn apart: a circle
+        // Equal angles, or a whole turn apart: a circle. "Equal" within the rounding of the two
+        // numbers (two angles written a turn apart differ from it by up to half a unit in the last
+        // place of the larger), not within a fixed 1e-9°: an arc of 5e-10° on a radius of 1e8 mm is
+        // 0.00087 mm long, and was a circle 2e8 mm across. An arc that only nearly closes is the
+        // weld's. Never more than 1e-9°: an angle so large that its rounding is more (1e308) says
+        // nothing of a turn, and the arc it gives is unreadable when not finite.
         const turn = (((d1 - d0) % 360) + 360) % 360;
-        if (turn < 1e-9 || 360 - turn < 1e-9) {
+        const rounding = Math.min(1e-9, 4 * Number.EPSILON * Math.max(360, Math.abs(d0), Math.abs(d1)));
+        if (turn <= rounding || 360 - turn <= rounding) {
           take(layer, [{ type: 'circle', center, radius: r }], at, type);
           break;
         }

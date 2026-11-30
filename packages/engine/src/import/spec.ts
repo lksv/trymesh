@@ -65,13 +65,18 @@ export const IMPORT_FORMATS_ARE_VALID: [InvalidSpecs] extends [never] ? true : {
 // - `unit`: what one unit of the file was taken as (`mm`, `in`, … or `0.5 mm per unit` for an SVG);
 //   `unitFrom`: where that came from (`option`, `file`, or `default`: the file does not say).
 // - `layers`: every layer of the file with the number of its entities, read or not, by type.
+// - `parents` (SVG, whose layers are groups and nest): for a group that lies in another named group,
+//   the innermost named groups it lies in, one per place of it, `''` for a place outside any named
+//   group. A group asked for holds every group in it, so a layer is read whole when each of its
+//   parents is asked for or is itself so held. A group that holds no shape of its own is listed here
+//   and not in `layers`. Absent when no group lies in another, and for DXF.
 // - `skipped`: what was left out of the layers asked for, by reason, with the count.
 // - `notes`: what the reader found worth saying of the file.
 // What is not a complete file of the format is not read in part: the reader throws `unreadable`
 // with the place.
 export interface ReadOutline {
   curves: { curve: ImportedCurve; layer: string }[];
-  about: { unit: string; unitFrom: 'option' | 'file' | 'default'; layers: Record<string, Record<string, number>>; skipped: Record<string, number>; notes: string[] };
+  about: { unit: string; unitFrom: 'option' | 'file' | 'default'; layers: Record<string, Record<string, number>>; parents?: Record<string, string[]>; skipped: Record<string, number>; notes: string[] };
 }
 // An entry of the catalog of outline formats (`OUTLINE_FORMATS`, import/outline-formats.ts): the
 // shape of an import format with another result. `read` throws `ImportFailure` (`unreadable`,
@@ -99,7 +104,7 @@ export const OUTLINE_SHARED_OPTIONS = {
     min: 1,
     max: OUTLINE_LIMITS.layers,
     title: 'Layers',
-    summary: 'Only the curves on these layers, by name (DXF: the layer of an entity; SVG: the `id` or the `inkscape:label` of a group the element is in). Without it every layer; the report of an import lists the layers of the file with what they hold.',
+    summary: 'Only the curves on these layers, by name (DXF: the layer of an entity; SVG: the `id` or the `inkscape:label` of a group the element is in, so a group takes every group in it, which the report lists in `about.parents`). Without it every layer; the report of an import lists the layers of the file with what they hold.',
     optional: true,
   },
   weld: {

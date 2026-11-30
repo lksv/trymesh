@@ -577,3 +577,44 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     }
   });
 });
+
+describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'trymesh-review-imports-'));
+  });
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+  const svg = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">${body}</svg>`;
+
+  // C18, X11, X42 through the tool: the server reads the bytes of the file and the engine decodes
+  // them, as for a file picked in the app
+  it('import_outline: a file in windows-1250, a file named constructor.svg, the parents of nested layers', async () => {
+    const s = await connect();
+    try {
+      expect((await s.call('execute', { command: { type: 'addFeature', feature: emptySketch('s', 's', { kind: 'base', plane: 'XY' }) } })).error).toBeUndefined();
+      // C18: two layers whose names differ in a letter of windows-1250 stay two
+      const text = `<?xml version="1.0" encoding="windows-1250"?>${svg('<g id="Vrstva_X"><rect width="1" height="1"/></g><g id="Vrstva_Y"><circle r="1"/></g>')}`;
+      const raw = new TextEncoder().encode(text);
+      raw[text.indexOf('Vrstva_X') + 7] = 0xe8;
+      raw[text.indexOf('Vrstva_Y') + 7] = 0xf8;
+      await writeFile(join(dir, 'layers.svg'), raw);
+      const look = await s.call('import_outline', { path: join(dir, 'layers.svg') });
+      expect(Object.keys(look.report.about.layers)).toEqual(['Vrstva_č', 'Vrstva_ř']);
+      await writeFile(join(dir, 'bare.svg'), raw.slice(text.indexOf('<svg')));
+      expect(JSON.stringify(await s.call('import_outline', { path: join(dir, 'bare.svg') }))).toContain('the file is not UTF-8');
+      // X11: the default ID of the entry is one the validator takes
+      await writeFile(join(dir, 'constructor.svg'), svg('<rect width="10" height="8"/>'));
+      const placed = await s.call('import_outline', { path: join(dir, 'constructor.svg'), sketch: 's' });
+      expect(placed.error).toBeUndefined();
+      expect(placed.entry).toMatchObject({ sketch: 's', id: 'constructor_2' });
+      expect(Object.keys((s.engine.getState().document.features[0] as SketchFeature).external)).toEqual(['constructor_2']);
+      // X42: the report says which group a nested layer lies in
+      await writeFile(join(dir, 'nested.svg'), svg('<g id="Parent"><line x2="10"/><g id="Child"><circle r="5"/></g></g>'));
+      expect((await s.call('import_outline', { path: join(dir, 'nested.svg') })).report.about.parents).toEqual({ Child: ['Parent'] });
+    } finally {
+      await s.close();
+    }
+  });
+});

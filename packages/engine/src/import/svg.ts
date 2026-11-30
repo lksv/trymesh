@@ -10,14 +10,18 @@
 //   their relative forms. Data that does not parse is `unreadable`; a well-formed path with an
 //   elliptical arc is left out whole and listed. The scanner is lazy, so the limits stop a huge path
 //   where they are reached.
-// - `rect` (with `rx` equal to `ry` once each is clamped to half its side), `circle`, `ellipse`
-//   with equal radii, `line`, `polyline`, `polygon`; lengths with `px`, `mm`, `cm`, `in`, `pt`,
-//   `pc` at 96 user units per inch.
-// - `transform` (translate, rotate, scale, skewX, skewY, matrix) on any element; lines and splines
-//   take any of them with an inverse, a circle or an arc only a similarity.
+// - `rect` (with `rx` equal to `ry` once each is clamped to half its side; a radius of 0 in either is
+//   a sharp corner), `circle`, `ellipse` with equal radii, `line`, `polyline`, `polygon`; lengths
+//   with `px`, `mm`, `cm`, `in`, `pt`, `pc` at 96 user units per inch.
+// - `transform` (translate, rotate, scale, skewX, skewY, matrix) on any element, the root too;
+//   lines and splines take any of them with an inverse, a circle or an arc only a similarity.
+// - `switch`: its first direct child that draws, the others passed over.
+// - The text: UTF-8, UTF-16 with a byte order mark, or the encoding of the XML declaration; any
+//   other is refused, never read with its letters replaced.
 // - Millimetres from the option `unit`, or `width`, `height` and the `viewBox` of the root. The y of
 //   SVG points down: every place is read as (x, −y).
-// - Everything left out is counted in `about.skipped`.
+// - Everything left out is counted in `about.skipped`; a group that lies in another named group is
+//   in `about.parents`.
 // docs/d36/6f-outline-import/design.md, "The readers: SVG".
 import { MAX_NUMBER } from '../catalog';
 import { OUTLINE_LIMITS } from '../imported-curve';
@@ -332,13 +336,52 @@ function svgArc(p: Vec2, q: Vec2, radius: number, large: boolean, sweep: boolean
   return sweep ? { center, start: p, end: q } : { center, start: q, end: p };
 }
 
+// The text of the file. XML is UTF-8 unless a byte order mark or the XML declaration says otherwise;
+// a file that is not UTF-8 and says nothing is refused, never read with its letters replaced (two
+// layers `Vrstva_č` and `Vrstva_ř` in windows-1250 were one layer `Vrstva_�`). The declaration is
+// read in ASCII, which every encoding it can name shares. An encoding the platform does not decode,
+// or bytes that are not of the one named, are refused with what to do.
+const DECLARED = /^<\?xml\s[^>]*?\bencoding\s*=\s*["']([A-Za-z][A-Za-z0-9._-]*)["']/;
+function decodeSvg(bytes: Uint8Array): string {
+  const advice = 'save it as UTF-8';
+  const mark = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : undefined;
+  if (mark !== undefined) {
+    try {
+      return new TextDecoder(mark, { fatal: true }).decode(bytes.subarray(2));
+    } catch {
+      throw unreadable(`the file begins with the byte order mark of ${mark === 'utf-16le' ? 'UTF-16LE' : 'UTF-16BE'} and is not in it; ${advice}`);
+    }
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    // not UTF-8: the encoding of the declaration, if it names one
+  }
+  const named = new TextDecoder('windows-1252').decode(bytes.subarray(0, 200)).match(DECLARED)?.[1];
+  if (named === undefined) throw unreadable(`the file is not UTF-8 and its XML declaration names no other encoding; ${advice}`);
+  let decoder: TextDecoder;
+  try {
+    decoder = new TextDecoder(named, { fatal: true });
+  } catch {
+    throw unreadable(`the XML declaration names the encoding "${shown(named)}", which is not read; ${advice}`);
+  }
+  if (decoder.encoding === 'utf-8') throw unreadable(`the file is not UTF-8, though its XML declaration says it is; ${advice}`);
+  try {
+    return decoder.decode(bytes);
+  } catch {
+    throw unreadable(`the file is not in the encoding ${shown(named)} its XML declaration names; ${advice}`);
+  }
+}
+
 const SKIPPED_CONTENT = new Set(['defs', 'clipPath', 'mask', 'symbol', 'pattern', 'marker', 'metadata', 'style', 'title', 'desc', 'namedview', 'sodipodi:namedview']);
 const LISTED = new Set(['text', 'image', 'use', 'tspan', 'textPath', 'foreignObject']);
 const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
+// what a `switch` chooses among: the elements that draw (SVG 1.1, 5.8.2), not `desc` or `title`
+const RENDERED = new Set([...SHAPES, 'g', 'svg', 'switch', 'a', 'text', 'image', 'use', 'foreignObject']);
 
 export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS>): ReadOutline {
   if (bytes.length > OUTLINE_LIMITS.bytes) throw new ImportFailure('tooLarge', `the file has ${bytes.length} bytes, more than ${OUTLINE_LIMITS.bytes}`);
-  const text = new TextDecoder('utf-8').decode(bytes);
+  const text = decodeSvg(bytes);
   const curves: ReadCurve[] = [];
   // per layer, its elements by tag (shapes and what is listed), read or not
   // dictionaries without a prototype: the name of a group or of a tag comes from the file (`__proto__`, `constructor`)
@@ -350,8 +393,12 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
   const skip = (what: string): void => void (skipped[what] = (skipped[what] ?? 0) + 1);
   // The stack of open elements: the transform into millimetres with y up, the layer (the innermost
   // named group, '' outside any), whether a layer asked for holds it, and whether its content is
-  // skipped. Nothing is copied per level, so the memory follows the depth, not its square.
-  const stack: { matrix: Matrix; layer: string; selected: boolean; skipped: boolean }[] = [];
+  // skipped. Nothing is copied per level, so the memory follows the depth, not its square. A
+  // `switch` has `chose`: whether one of its children was taken already.
+  const stack: { matrix: Matrix; layer: string; selected: boolean; skipped: boolean; chose?: boolean }[] = [];
+  // per named group, the layers it lies in ('' for a place outside any named group): a group asked
+  // for holds every group in it, which the report shows a consumer through `parents`
+  const parents = new Map<string, Set<string>>();
   const asked = options.layers;
   let root: Matrix | undefined;
   let unit = 'px';
@@ -395,31 +442,43 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
         notes.push(`the root gives ${given}: ${why}; read at 96 units per inch; give the option unit if the drawing is in another unit`);
       }
       unit = options.unit ?? (unitFrom === 'file' ? `${Number(scale.toPrecision(9))} mm per unit` : 'px');
-      // millimetres, y up; the user space as it is: the origin of the viewBox moves nothing
-      root = [scale, 0, 0, -scale, 0, 0];
+      // millimetres, y up; the user space as it is: the origin of the viewBox moves nothing. A
+      // transform on the root (SVG 2) is that of its content, as on a group around it: SVG 2 applies
+      // it to the viewport, about its centre, which gives the same shapes and sizes, and a place that
+      // may differ by a move, as the origin of the viewBox does.
+      root = times([scale, 0, 0, -scale, 0, 0], transformOf(a.transform, 'the root'));
       if (tag.open) stack.push({ matrix: root, layer: '', selected: asked === undefined, skipped: false });
       continue;
     }
     if (!root) throw unreadable(`not an SVG file: the first element is <${shown(tag.name)}>, not <svg> (at character ${tag.at})`);
     if (!top) continue;
     const label = a.id !== undefined ? `<${shown(tagName)} id="${shown(a.id)}">` : `the <${shown(tagName)}> at character ${tag.at}`;
-    const hidden = top.skipped || SKIPPED_CONTENT.has(tagName);
+    // A `switch` renders its first direct child that draws and none of the others (the conditions of
+    // a child, `systemLanguage` and the rest, are not tested: the first is taken, as a viewer does
+    // when they hold). The others are passed over with their content, like `defs`.
+    const branch = top.chose !== undefined && RENDERED.has(tagName);
+    const hidden = top.skipped || SKIPPED_CONTENT.has(tagName) || (branch && top.chose === true);
     if (hidden) {
-      if (tag.open) stack.push({ ...top, skipped: true });
+      if (tag.open) stack.push({ ...top, skipped: true, chose: undefined });
       continue;
     }
+    if (branch) top.chose = true;
     const matrix = times(top.matrix, transformOf(a.transform, label));
     const name = a['inkscape:label'] ?? a.id;
     const named = tagName === 'g' && name !== undefined;
     const layer = named ? name : top.layer;
+    if (named && name !== top.layer) {
+      const held = parents.get(name) ?? new Set<string>();
+      parents.set(name, held.add(top.layer));
+    }
     // a group asked for holds everything in it
     const selected = top.selected || (named && asked !== undefined && asked.includes(name));
     const nested = tagName === 'svg';
     const shape = SHAPES.has(tagName);
     const listed = LISTED.has(tagName) || nested;
     // the content of what is listed (the tspan of a text) is counted with it, not on its own
-    if (tag.open) stack.push({ matrix, layer, selected, skipped: listed });
-    if (tagName === 'g') continue;
+    if (tag.open) stack.push({ matrix, layer, selected, skipped: listed, ...(tagName === 'switch' ? { chose: false } : {}) });
+    if (tagName === 'g' || tagName === 'switch') continue;
     if (shape || listed) {
       layers[layer] ??= Object.create(null) as Record<string, number>;
       layers[layer][tagName] = (layers[layer][tagName] ?? 0) + 1;
@@ -508,11 +567,12 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
       else if (w < 0 || h < 0 || rx < 0 || ry < 0) throw unreadable(`${label}: a size under 0`);
       else if (w === 0 || h === 0) skip('rect (no size)');
       // SVG clamps each radius to its half of the side (1.1, 9.2): rx="10" on a rect 10 wide and 40
-      // high gives elliptical corners 5 by 10, which are no arcs of a sketch
-      else if (!same(Math.min(rx, w / 2), Math.min(ry, h / 2))) leaveOut('rx and ry differ: elliptical corners');
-      else if (rx > 0 && !round) leaveOut('uneven transform');
+      // high gives elliptical corners 5 by 10, which are no arcs of a sketch. A radius of 0 in either
+      // axis is a sharp corner, whatever the other says (SVG rounds only when both are above 0).
+      else if (Math.min(rx, w / 2) > 0 && Math.min(ry, h / 2) > 0 && !same(Math.min(rx, w / 2), Math.min(ry, h / 2))) leaveOut('rx and ry differ: elliptical corners');
+      else if (rx > 0 && ry > 0 && !round) leaveOut('uneven transform');
       else {
-        const r = Math.min(rx, w / 2);
+        const r = ry > 0 ? Math.min(rx, w / 2) : 0;
         line([x + r, y], [x + w - r, y]);
         line([x + w, y + r], [x + w, y + h - r]);
         line([x + w - r, y + h], [x + r, y + h]);
@@ -580,13 +640,16 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
     }
   }
   if (!root) throw unreadable('not an SVG file (no svg element)');
-  return { curves, about: { unit, unitFrom, layers, skipped, notes } };
+  // only the groups that lie in another somewhere; none when no group does
+  const nesting: Record<string, string[]> = Object.create(null);
+  for (const [name, held] of parents) if ([...held].some((parent) => parent !== '')) nesting[name] = [...held];
+  return { curves, about: { unit, unitFrom, layers, skipped, notes, ...(Object.keys(nesting).length > 0 ? { parents: nesting } : {}) } };
 }
 
 export const svg: OutlineFormatSpec<typeof SVG_OPTIONS> = {
   title: 'SVG',
   summary:
-    'SVG 1.1 as a drawing program writes it: path (M, L, H, V, Z, C, S, Q, T and A with equal radii, absolute and relative), rect (round corners whose rx and ry, each clamped to half its side, are equal), circle, ellipse with equal radii, line, polyline, polygon, under any transform (a circle or an arc only under one that keeps it round). The y of SVG points down, so a place is read as (x, −y). Millimetres from width, height and viewBox of the root, or the option unit. Layers are the groups an element is in, by inkscape:label or id. Text, images, use, a nested svg, elliptical arcs and lengths in % or em are left out and listed; CSS, fills and strokes are not read (a filled shape is its outline, a hidden one is read). A file that is not well formed is refused.',
+    'SVG 1.1 as a drawing program writes it: path (M, L, H, V, Z, C, S, Q, T and A with equal radii, absolute and relative), rect (round corners whose rx and ry, each clamped to half its side, are equal; a radius of 0 is a sharp corner), circle, ellipse with equal radii, line, polyline, polygon, under any transform (a circle or an arc only under one that keeps it round). The y of SVG points down, so a place is read as (x, −y). Millimetres from width, height and viewBox of the root, or the option unit. A transform on the root is read as one on a group around the drawing, and a switch takes its first child that draws. Layers are the groups an element is in, by inkscape:label or id; a group asked for takes every group in it, and about.parents of the report says which group a nested layer lies in. Text, images, use, a nested svg, elliptical arcs and lengths in % or em are left out and listed; CSS, fills and strokes are not read (a filled shape is its outline, a hidden one is read). The text is UTF-8, UTF-16 with a byte order mark, or in the encoding its XML declaration names; a file in another one is refused. A file that is not well formed is refused.',
   extensions: ['svg'],
   options: SVG_OPTIONS,
   read: readSvg,

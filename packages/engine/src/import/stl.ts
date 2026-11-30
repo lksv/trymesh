@@ -4,7 +4,8 @@
 //   little-endian. A file is binary when its length is exactly 84 + 50 · that number; the rule comes
 //   first, because a binary file may begin with the word `solid`.
 // - ASCII: otherwise, when the text begins with `solid` after white space and holds a `vertex`. Every
-//   `vertex x y z` is a corner, three to a triangle; several `solid` blocks are read as one mesh.
+//   `vertex x y z` is a corner, three to a triangle; several `solid` blocks are read as one mesh. The
+//   rest of the line of `solid` and of `endsolid` is the name, never read as corners.
 // - Anything else is not an STL file; the message gives the length of the file and the length its
 //   count would need, so a binary file cut short says so.
 // - The normals and the attributes are not read: a triangle faces the way its corners run.
@@ -67,7 +68,14 @@ function ascii(bytes: Uint8Array, scale: number): Float32Array | undefined {
   if (!SOLID.every((code, i) => (bytes[at + i] | 32) === code)) return undefined;
   const corners: number[] = [];
   for (let word = next(); word !== undefined; word = next()) {
-    if (word.toLowerCase() !== 'vertex') continue;
+    const keyword = word.toLowerCase();
+    // the rest of the line of `solid` and `endsolid` is the name of the solid, any words in it
+    // (`solid my vertex model`), not a corner
+    if (keyword === 'solid' || keyword === 'endsolid') {
+      while (at < n && bytes[at] !== 10 && bytes[at] !== 13) at++;
+      continue;
+    }
+    if (keyword !== 'vertex') continue;
     for (let k = 0; k < 3; k++) {
       const token = next();
       const value = token !== undefined && DECIMAL.test(token) ? Number(token) : NaN;

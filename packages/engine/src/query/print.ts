@@ -1,6 +1,6 @@
 // The query `print` (D42): how a body prints in given orientations: its size against the bed,
 // the area that lies on the bed and the area that overhangs, per named face.
-import { coordinatePrecision } from '../mesh-distance';
+import { coordinatePrecision, coordinatePrecisionAlong } from '../mesh-distance';
 import { printedBodies } from '../sections/body-properties';
 import type { FaceName, Id, Solid, Truncated, Vec3 } from '../types';
 import { ANGLE_TOLERANCE, cross3, dot3, len3, mul3, sub3 } from '../util';
@@ -321,9 +321,11 @@ export const print: QuerySpec<typeof PRINT_ARGS, PrintReport> = {
       const orientations = placed.map(({ frame, onBed }): PrintOrientation => {
         const pass = printPass(body.solid, frame, args.overhang, normalOf, precision);
         const [width, depth, height] = pass.size;
-        // a body exactly as large as the bed fits: its size is known to the precision of the coordinates
-        const within = (length: number, room: number): boolean => length <= room + precision;
-        const fits = bed && within(height, bed.height) && ((within(width, bed.x) && within(depth, bed.y)) || (within(width, bed.y) && within(depth, bed.x)));
+        // a body exactly as large as the bed fits: its size is known to the precision of the
+        // coordinates along that size, not of the largest coordinate (X48)
+        const [alongX, alongY, alongUp] = [frame.x, frame.y, frame.up].map((axis) => coordinatePrecisionAlong(axis, body));
+        const within = (length: number, room: number, slack: number): boolean => length <= room + slack;
+        const fits = bed && within(height, bed.height, alongUp) && ((within(width, bed.x, alongX) && within(depth, bed.y, alongY)) || (within(width, bed.y, alongX) && within(depth, bed.x, alongY)));
         const contact = [...pass.contact].map(([number, area]) => ({ number, area })).sort(bySize);
         const over = [...pass.overhang].map(([number, value]) => ({ number, ...value })).sort(bySize);
         const large = over.filter((entry) => entry.area >= args.minArea);

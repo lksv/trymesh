@@ -85,7 +85,9 @@ export interface BaseMaterial {
 // undefined). Only a body with a colour gets one: `displaycolor` is the colour, `name` the material
 // label, or the colour itself without one. Two bodies with the same pair share the entry. Names of
 // base materials should differ (5.1): when one label comes with several colours, each of those
-// names is the label, a space and the colour. The colour is for display only (5.1, the note).
+// names is the label, a space and the colour. A name that still repeats (a material named as
+// another one is shown) gets " (2)", " (3)"… after the first (X55). The colour is for display only
+// (5.1, the note).
 export function baseMaterials(objects: readonly ThreeMfObject[]): { bases: BaseMaterial[]; indexOf: (number | undefined)[] } {
   const pairs: { label: string; color: string }[] = [];
   const indexOf = objects.map((object) => {
@@ -96,10 +98,14 @@ export function baseMaterials(objects: readonly ThreeMfObject[]): { bases: BaseM
     pairs.push({ label, color: object.color });
     return pairs.length - 1;
   });
-  const bases = pairs.map(({ label, color }) => ({
-    name: pairs.filter((other) => other.label === label).length > 1 ? `${label} ${color}` : label,
-    displaycolor: color.toUpperCase(),
-  }));
+  const used = new Set<string>();
+  const bases = pairs.map(({ label, color }) => {
+    const shown = pairs.filter((other) => other.label === label).length > 1 ? `${label} ${color}` : label;
+    let name = shown;
+    for (let n = 2; used.has(name); n++) name = `${shown} (${n})`;
+    used.add(name);
+    return { name, displaycolor: color.toUpperCase() };
+  });
   return { bases, indexOf };
 }
 

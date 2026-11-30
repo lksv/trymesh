@@ -54,7 +54,7 @@ export const ROBOT_REFUSALS = {
   missingBodies: { code: 'failed', text: 'a link lists bodies the model does not have (a link would be written lighter than it is): ' },
   massless: { code: 'failed', text: 'a link that a joint moves has no mass, neither of its own nor on the links fixed to it (no body, or only auxiliary bodies); a simulation cannot move it: ' },
   bodyMass: { code: 'failed', text: 'the mass of a link cannot be computed: ' },
-  badName: { code: 'failed', text: 'an ID holds a character XML cannot hold (a control character, half of a surrogate pair), so it cannot be written as it is: ' },
+  badName: { code: 'failed', text: 'an ID holds a character XML cannot hold (a control character, U+FFFE, U+FFFF), so it cannot be written as it is: ' },
   caseClash: { code: 'failed', text: 'two mesh files would differ only in the case of letters, which one folder on macOS or Windows cannot hold: ' },
   mjcfLocked: {
     code: 'failed',
@@ -114,7 +114,7 @@ export interface RobotTree {
 // The file name of the mesh of a body: `<name>.stl`, where every byte of the body ID as UTF-8
 // outside A–Z, a–z, 0–9, `.` and `-` is `_` and two hexadecimal digits, upper case (`screws/1` →
 // `screws_2F1.stl`, `a_b` → `a_5Fb.stl`). Different IDs give different names (over the IDs the
-// export accepts: no lone surrogate), and every character is unreserved in a URI (RFC 3986, 2.3),
+// engine accepts: no lone surrogate, X20), and every character is unreserved in a URI (RFC 3986, 2.3),
 // so a reader that takes `filename` as a URI (ROS) and one that takes it as a path (MuJoCo) open
 // the same file. (`bodyFileName` writes `%2F`, which a URI reader decodes to a slash.)
 export function meshName(body: Id): string {

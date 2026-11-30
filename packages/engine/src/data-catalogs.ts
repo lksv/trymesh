@@ -13,7 +13,7 @@ import type { Unit } from './catalog';
 import { clearanceHoles, countersunkScrews, heatSetInserts, hexNuts, socketHeadScrews } from './catalogs/hardware';
 import { MATERIALS } from './catalogs/materials';
 import { metricThreads } from './catalogs/threads';
-import { has } from './util';
+import { deepFreeze, has } from './util';
 
 export interface DataCatalog<Row extends { [K in keyof Row]: number | string }> {
   title: string;
@@ -36,16 +36,17 @@ export interface CatalogTable {
 export interface Catalogs {}
 export type CatalogSet = { [N in keyof Catalogs]: Catalogs[N] extends { [K in keyof Catalogs[N]]: number | string } ? DataCatalog<Catalogs[N]> : never };
 
-export const DATA_CATALOGS: CatalogSet = { clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts, heatSetInserts, materials: MATERIALS, metricThreads };
+// Frozen: every engine of the process and every caller reads the same tables (X51).
+export const DATA_CATALOGS: CatalogSet = deepFreeze({ clearanceHoles, socketHeadScrews, countersunkScrews, hexNuts, heatSetInserts, materials: MATERIALS, metricThreads });
 
 // The table of the catalog `name`, with all its rows or with the one row `key`. A row type written
 // as an interface is not a dictionary to the compiler, so a catalog is taken with its columns and
-// rows as objects and the rows are copied. Returns what is
-// missing instead of a table: the name or the key.
+// rows as objects and the columns and rows are copied: the caller owns the table (X51). Returns
+// what is missing instead of a table: the name or the key.
 export function catalogTable(catalogs: { readonly [name: string]: { title: string; summary: string; source: string; columns: object; rows: object } }, name: string, key?: string): CatalogTable | { missing: 'name' | 'key' } {
   if (!has(catalogs, name)) return { missing: 'name' };
   const catalog = catalogs[name] as CatalogTable;
   if (key !== undefined && !has(catalog.rows, key)) return { missing: 'key' };
   const rows = Object.fromEntries((key === undefined ? Object.keys(catalog.rows) : [key]).map((row) => [row, { ...catalog.rows[row] }]));
-  return { title: catalog.title, summary: catalog.summary, source: catalog.source, columns: { ...catalog.columns }, rows };
+  return { title: catalog.title, summary: catalog.summary, source: catalog.source, columns: Object.fromEntries(Object.entries(catalog.columns).map(([column, spec]) => [column, { ...spec }])), rows };
 }

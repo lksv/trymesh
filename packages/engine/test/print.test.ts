@@ -331,8 +331,11 @@ describe('the query print over a context written by hand', () => {
     expect(fits({ x: 66, y: 3, height: 10 })).toBe(true);
     // turned by a right angle the box is 3 and a few 1e-15 wide: the cosine of a right angle is not zero
     expect(fits({ x: 3, y: 66, height: 10 }, Math.PI / 2)).toBe(true);
-    // the precision of coordinates up to 66 is 6.6e-5
-    expect(fits({ x: 66 - 5e-5, y: 3 - 5e-5, height: 10 - 5e-5 })).toBe(true);
+    // a size is known to the precision of the coordinates along it (X48): 6.6e-5 along x up to 66,
+    // 1e-5 along the height up to 10, the least of 1e-6 along y up to 3
+    expect(fits({ x: 66 - 5e-5, y: 3 - 5e-7, height: 10 - 5e-6 })).toBe(true);
+    expect(fits({ x: 66, y: 3 - 5e-6, height: 10 })).toBe(false);
+    expect(fits({ x: 66, y: 3, height: 10 - 5e-5 })).toBe(false);
     expect(fits({ x: 66 - 1e-3, y: 3, height: 10 })).toBe(false);
     expect(fits({ x: 66, y: 3 - 1e-3, height: 10 })).toBe(false);
     expect(fits({ x: 66, y: 3, height: 10 - 1e-3 })).toBe(false);

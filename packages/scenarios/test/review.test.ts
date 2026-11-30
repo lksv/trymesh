@@ -13,6 +13,7 @@ import { addOutline } from './board-kit';
 import { canonicalEdge } from '../../engine/src/util';
 import { projection } from '../../engine/src/references/projection';
 import { STEPPED, box, chamfer, edge, fillet, profileXZ } from './blend-kit';
+import { box as boxOf, rod } from './thread-kit';
 
 const kernel56 = await createManifoldKernel();
 
@@ -1960,5 +1961,96 @@ describe('the reviews of 2026-11-30: the offset of an outline in a region with a
       addExtrude('R', S, [['b2', 'rr', 'sp', 't2']], 5),
     );
     expect(drawn(engine, 0.004)).toEqual(['R']);
+  });
+});
+
+describe('the reviews of 2026-11-30: queries and exports', () => {
+  const asked = <T,>(outcome: { ok: true; result: T } | { ok: false; error: { message: string } }): T => {
+    if (!outcome.ok) throw new Error(outcome.error.message);
+    return outcome.result;
+  };
+
+  // X40: the six numbers of a tensor were all written to nine digits of its largest diagonal
+  // element, so the axial moment of a thin long shaft (1e-9 of the others) came out as 0
+  it('URDF and MJCF write the axial moment of a thin long shaft, not 0', () => {
+    const engine = newEngine();
+    run(
+      engine,
+      boxOf('low', 10, 0, 20, 10, 0, 5),
+      rod('shaft', 0, 0, 0.1, 0, 10000),
+      batch(
+        { type: 'setBodyMaterial', body: 'low', material: 'PLA' },
+        { type: 'setBodyMaterial', body: 'shaft', material: 'PLA' },
+        { type: 'setLink', id: 'base', bodies: ['low'] },
+        { type: 'setLink', id: 'top', bodies: ['shaft'] },
+        { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'top', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0, effort: 1, velocity: 1 } },
+      ),
+    );
+    const axial = asked(engine.query('mass', { bodies: ['shaft'] })).inertia[2][2] / 1e9; // kg·m²
+    expect(axial).toBeGreaterThan(1e-12);
+    expect(axial).toBeLessThan(2e-12);
+    const fileOf = (format: 'urdf' | 'mjcf'): string => new TextDecoder().decode(asked(engine.export(format, {})).files[0].bytes);
+    const urdf = /<link name="top">\n {4}<inertial>\n.*\n.*\n {6}<inertia ixx="([^"]+)" ixy="([^"]+)" ixz="([^"]+)" iyy="([^"]+)" iyz="([^"]+)" izz="([^"]+)"\/>/.exec(fileOf('urdf'));
+    if (!urdf) throw new Error('no inertia of the link top');
+    const [ixx, , , iyy, , izz] = urdf.slice(1).map(Number);
+    expect(izz / axial).toBeCloseTo(1, 7);
+    expect(ixx / axial).toBeGreaterThan(1e9);
+    expect(iyy).toBe(ixx);
+    // the products of inertia stay written to the scale of the tensor: zero by symmetry is 0
+    expect(urdf.slice(1).filter((_, k) => k === 1 || k === 2 || k === 4)).toEqual(['0', '0', '0']);
+    const mjcf = /<body name="top"[^>]*>\n.*\n? *<inertial pos="[^"]*" mass="[^"]*" fullinertia="([^"]+)"\/>/.exec(fileOf('mjcf'));
+    if (!mjcf) throw new Error('no inertial of the body top');
+    const full = mjcf[1].split(' ').map(Number);
+    expect(full[2] / axial).toBeCloseTo(1, 7);
+    expect(full.slice(3)).toEqual([0, 0, 0]);
+  });
+
+  // X50: the faces of a body description were the array the engine keeps; a splice of one answer
+  // emptied the next
+  it('a body description cannot be changed through an answer', () => {
+    const engine = newEngine();
+    run(engine, boxOf('c', 0, 0, 10, 10, 0, 8));
+    const first = asked(engine.query('body', { body: 'c' }));
+    const count = first.faces.length;
+    expect(() => first.faces.splice(0, count)).toThrow(TypeError);
+    expect(() => {
+      first.faces[0].area = 0;
+    }).toThrow(TypeError);
+    const second = asked(engine.query('body', { body: 'c' }));
+    expect(second.faces.length).toBe(count);
+    expect(second.faces[0].area).toBeGreaterThan(0);
+    // a copy is the caller's to sort
+    expect([...second.faces].sort((a, b) => a.area - b.area).length).toBe(count);
+  });
+
+  // X48: the slack of `fits` was the precision of the largest coordinate, so a body 1 km up in Z
+  // was allowed half a millimetre more across than one on the ground
+  it('print: a body far along Z does not fit a bed it is wider than', () => {
+    const engine = newEngine();
+    run(engine, boxOf('near', 0, 0, 10, 10, 0, 8), boxOf('far', 0, 0, 10, 10, 1e6, 1e6 + 8));
+    const fits = (body: string, side: number): boolean | undefined =>
+      asked(engine.query('print', { bodies: [body], orientations: [{ by: { up: [0, 0, 1] } }], bed: { x: side, y: side, height: 100 } })).bodies[0].orientations[0].fits;
+    expect([fits('near', 9.5), fits('far', 9.5)]).toEqual([false, false]);
+    expect([fits('near', 9.99), fits('far', 9.99)]).toEqual([false, false]);
+    // a body exactly as large as the bed still fits
+    expect([fits('near', 10), fits('far', 10)]).toEqual([true, true]);
+  });
+
+  // X12: the area of a loop was a sum of products about the origin: a square of 1 mm at 1e8 mm had
+  // no region, and one of 0.01 mm at 1e6 mm had 0.00012207 mm²
+  it('the area of a region does not depend on how far the sketch is from the origin', () => {
+    const S = 'far';
+    const fixedPoint = (id: string, x: number, y: number): Command[] => [
+      { type: 'addPoint', sketch: S, id, x, y },
+      { type: 'addConstraint', sketch: S, id: `f_${id}`, constraint: { type: 'fixed', point: id, x, y } as never },
+    ];
+    const edge = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: S, id, curve: { type: 'line', a, b } });
+    for (const [x0, side] of [[0, 1], [1e6, 1], [1e8, 1], [1e6, 0.01], [0, 0.01]]) {
+      const engine = newEngine();
+      run(engine, addSketch(S, XY), batch(...fixedPoint('p1', x0, x0), ...fixedPoint('p2', x0 + side, x0), ...fixedPoint('p3', x0 + side, x0 + side), ...fixedPoint('p4', x0, x0 + side), edge('a', 'p1', 'p2'), edge('b', 'p2', 'p3'), edge('c', 'p3', 'p4'), edge('d', 'p4', 'p1')));
+      const regions = asked(engine.query('sketchRegions', { sketch: S })).regions;
+      expect(regions.length, `a square of ${side} at ${x0}`).toBe(1);
+      expect(regions[0].area / (side * side), `a square of ${side} at ${x0}`).toBeCloseTo(1, 6);
+    }
   });
 });

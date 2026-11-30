@@ -9,7 +9,7 @@ import { generatorOf, producesTool } from '../src/index';
 import { type OutlineOutcome, importOutline } from '../src/import/outline-formats';
 import { OUTLINE_REFUSALS, curveProblem } from '../src/imported-curve';
 import { storedCurves } from '../src/references/outline';
-import { DATA_CATALOGS, catalogTable } from '../src/data-catalogs';
+import { type CatalogTable, DATA_CATALOGS, catalogTable } from '../src/data-catalogs';
 import { type Move, movedOutline, nestingOf, outlineRegions, selectionOutline, wallOutline } from '../src/recompute/outline';
 import type { Outline, ProfileProblem } from '../src/recompute/state';
 import { type Region, type SketchGeometry, detectProfile } from '../src/sketch';
@@ -26,6 +26,7 @@ import { edgeName, faceName } from '../src/validation';
 import { piecesOfArc, sweepSlack } from '../src/export/outline';
 import { QueryFailure } from '../src/query/spec';
 import { decimals, float32Text, xmlText } from '../src/export/text';
+import { baseMaterials } from '../src/export/threemf';
 import { BASE } from '../src/recompute/services';
 import { Memo, queryContext } from '../src/query/context';
 import { QUERIES } from '../src/query/index';
@@ -1876,5 +1877,84 @@ describe('the reviews of 2026-11-30: a rename that makes an expression too long,
     expect(result.deeper).toMatchObject({ ok: false, error: { message: expect.stringContaining('nosuch') } });
     expect(result.reached).toMatchObject({ ok: false, error: { code: (result.unknown as { error: { code: string } }).error.code, message: expect.stringContaining('nosuch') } });
     expect([result.guarded, result.guardedNames]).toMatchObject([{ ok: true, value: 0 }, { ok: true, value: 7 }]);
+  });
+});
+
+describe('the reviews of 2026-11-30: queries and exports', () => {
+  const solver = { solve: () => ({ status: 'failed', points: {}, radii: {}, degreesOfFreedom: 0, conflicting: [], redundant: [] }) } as never;
+  const newEngine = () => createEngine({ solver, kernel: {} as never });
+
+  // X50: what a query keeps was handed to the caller as it was kept; a caller that changed it
+  // changed every later answer for the same state
+  it('what a query keeps is frozen, and so is the diagnosis every engine gives a sketch that did not evaluate', () => {
+    const memo = new Memo();
+    const owner = {};
+    const kept = memo.get([owner], 'k', () => ({ faces: [{ name: 'a', normal: [0, 0, 1] }], solid: { positions: new Float32Array(3) } }));
+    expect(() => kept.faces.splice(0, 1)).toThrow(TypeError);
+    expect(() => {
+      (kept.faces[0].normal as number[])[2] = -1;
+    }).toThrow(TypeError);
+    expect(memo.get([owner], 'k', () => ({ faces: [], solid: { positions: new Float32Array(0) } })).faces).toEqual([{ name: 'a', normal: [0, 0, 1] }]);
+    // a typed array cannot be frozen and is left as it is
+    expect(kept.solid.positions.length).toBe(3);
+    const engine = newEngine();
+    engine.execute({ type: 'addFeature', feature: { ...emptySketch('S', 'S', { kind: 'base', plane: 'XY' }), suppressed: true } });
+    const unavailable = engine.diagnoseSketch('S');
+    expect(unavailable.status).toBe('unavailable');
+    expect(() => unavailable.free.push({} as never)).toThrow(TypeError);
+  });
+
+  // X51: the query catalog copied the map of the columns but not the columns, which every engine
+  // of the process shares
+  it('a table of the query catalog is the caller’s own, and the catalogs themselves are frozen', () => {
+    const [first, second] = [newEngine(), newEngine()];
+    const table = first.query('catalog', { name: 'materials' });
+    if (!table.ok) throw new Error(table.error.message);
+    const title = table.result.columns.density.title;
+    table.result.columns.density.title = 'changed';
+    (table.result.rows.PLA as Record<string, number | string>).density = 999;
+    const again = second.query('catalog', { name: 'materials' });
+    if (!again.ok) throw new Error(again.error.message);
+    expect(again.result.columns.density.title).toBe(title);
+    expect(again.result.rows.PLA.density).toBe(DATA_CATALOGS.materials.rows.PLA.density);
+    expect(() => {
+      (DATA_CATALOGS.materials.columns.density as { title: string }).title = 'changed';
+    }).toThrow(TypeError);
+    expect(Object.isFrozen(DATA_CATALOGS.metricThreads.rows.M3)).toBe(true);
+    const nuts = catalogTable(DATA_CATALOGS, 'hexNuts') as CatalogTable;
+    expect(nuts.columns).toEqual(DATA_CATALOGS.hexNuts.columns);
+    expect(nuts.columns.thread).not.toBe((DATA_CATALOGS.hexNuts.columns as CatalogTable['columns']).thread);
+  });
+
+  // X20: two IDs with lone surrogates (`a\ud800`, `a\ud801`) were accepted, and UTF-8 made both
+  // U+FFFD, so the STL of each body had one name and the export threw
+  it('an ID with half of a character is refused, in a command and in a loaded document', () => {
+    const XY = { kind: 'base', plane: 'XY' } as const;
+    for (const id of ['a\ud800', 'a\udc00', '\udfffa', 'a\ud800\ud800']) {
+      expect(() => applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch(id, 's', XY) })).toThrow(`addFeature.feature.id: the ID ${JSON.stringify(id)} is not allowed: it holds half of a character (a lone UTF-16 surrogate); an ID is whole text`);
+    }
+    const sketch = applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch('S', 'S', XY) });
+    expect(() => applyCommand(sketch, { type: 'addPoint', sketch: 'S', id: 'p\ud801', x: 0, y: 0 })).toThrow(/addPoint\.id: the ID "p\\ud801" is not allowed: it holds half of a character/);
+    // a whole pair is one character and stays allowed, as do names and labels
+    expect(applyCommand(sketch, { type: 'addPoint', sketch: 'S', id: 'p😀', x: 0, y: 0 }).features[0]).toMatchObject({ points: { 'p😀': { x: 0, y: 0 } } });
+    expect(applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch('S', 'name \ud800', XY) }).features[0].name).toBe('name \ud800');
+    const saved = JSON.stringify(applyCommand(emptyDocument(), { type: 'addFeature', feature: emptySketch('S', 'S', XY) })).replace('"id":"S"', '"id":"S\\ud800"');
+    expect(() => validateDocument(JSON.parse(saved))).toThrow(/the ID "S\\ud800" is not allowed: it holds half of a character/);
+    const engine = newEngine();
+    expect(engine.load(saved)).toMatchObject({ ok: false, error: { code: 'invalidDocument' } });
+  });
+
+  // X55: a material named as the shown name of another (`PLA #ff0000` beside red and blue PLA) gave
+  // two base materials one name
+  it('3MF: a base material name that repeats gets a number', () => {
+    const { bases, indexOf } = baseMaterials([
+      { body: 'a', name: 'a', color: '#ff0000', material: 'PLA' },
+      { body: 'b', name: 'b', color: '#0000ff', material: 'PLA' },
+      { body: 'c', name: 'c', color: '#808080', material: 'PLA #ff0000' },
+      { body: 'd', name: 'd', color: '#808080', material: 'PLA #ff0000' },
+      { body: 'e', name: 'e', color: '#00ff00', material: 'PLA #ff0000 (2)' },
+    ]);
+    expect(bases.map((base) => base.name)).toEqual(['PLA #ff0000', 'PLA #0000ff', 'PLA #ff0000 (2)', 'PLA #ff0000 (2) (2)']);
+    expect(indexOf).toEqual([0, 1, 2, 2, 3]);
   });
 });

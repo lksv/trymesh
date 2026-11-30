@@ -52,11 +52,14 @@ declare module './spec' {
   }
 }
 
+// about the first vertex, not the origin: far from the origin the products would be large and
+// their sum would lose the area of a small loop (X12)
 const loopArea = (xy: ArrayLike<number>): number => {
   let sum = 0;
+  const [ox, oy] = [xy[0], xy[1]];
   for (let i = 0; i < xy.length; i += 2) {
     const j = (i + 2) % xy.length;
-    sum += xy[i] * xy[j + 1] - xy[j] * xy[i + 1];
+    sum += (xy[i] - ox) * (xy[j + 1] - oy) - (xy[j] - ox) * (xy[i + 1] - oy);
   }
   return Math.abs(sum / 2);
 };

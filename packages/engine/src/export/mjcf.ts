@@ -70,7 +70,8 @@ export function mjcfText(tree: RobotTree, options: { name: string; collision: bo
     if (link.mass) {
       const { mass, centerOfMass, inertia: I } = link.mass;
       const scale = Math.max(I[0][0], I[1][1], I[2][2]) / 1e9;
-      const full = [I[0][0], I[1][1], I[2][2], I[0][1], I[0][2], I[1][2]].map((value) => significant(value / 1e9, scale)).join(' ');
+      // The diagonal with its own digits, the products with the scale of the tensor (as in urdf.ts, X40).
+      const full = [I[0][0], I[1][1], I[2][2], I[0][1], I[0][2], I[1][2]].map((value, k) => significant(value / 1e9, k < 3 ? value / 1e9 : scale)).join(' ');
       lines.push(`${indent}  <inertial pos="${vector(centerOfMass.map((value, k) => metres(value - link.origin[k])))}" mass="${significant(mass / 1000)}" fullinertia="${full}"/>`);
     }
     for (const written of link.bodies) {

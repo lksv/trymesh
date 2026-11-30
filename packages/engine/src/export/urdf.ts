@@ -52,12 +52,16 @@ export function urdfText(tree: RobotTree, options: { name: string; collision: bo
     if (link.mass) {
       const { mass, centerOfMass, inertia: I } = link.mass;
       const scale = Math.max(I[0][0], I[1][1], I[2][2]) / 1e9;
+      // A product of inertia with the scale of the tensor, so its noise is written 0; a diagonal
+      // element with its own digits, so a thin shaft keeps its axial moment, far below the others,
+      // above zero (X40).
       const element = (value: number): string => significant(value / 1e9, scale);
+      const diagonal = (value: number): string => significant(value / 1e9);
       lines.push(
         '    <inertial>',
         `      <origin xyz="${vector(centerOfMass.map((value, k) => metres(value - link.origin[k])))}" rpy="0 0 0"/>`,
         `      <mass value="${significant(mass / 1000)}"/>`,
-        `      <inertia ixx="${element(I[0][0])}" ixy="${element(I[0][1])}" ixz="${element(I[0][2])}" iyy="${element(I[1][1])}" iyz="${element(I[1][2])}" izz="${element(I[2][2])}"/>`,
+        `      <inertia ixx="${diagonal(I[0][0])}" ixy="${element(I[0][1])}" ixz="${element(I[0][2])}" iyy="${diagonal(I[1][1])}" iyz="${element(I[1][2])}" izz="${diagonal(I[2][2])}"/>`,
         '    </inertial>',
       );
     }

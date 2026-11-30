@@ -102,3 +102,21 @@ export function fingerprint(text: string): string {
 }
 
 export const has = (record: object, key: string): boolean => Object.prototype.hasOwnProperty.call(record, key);
+
+// `value` with every plain object and array in it frozen, the value itself returned. For what the
+// engine keeps and hands out more than once (a memoised answer of a query, a table every engine
+// shares): a caller that changes what it got must not change what the next caller gets (X50, X51).
+// A typed array cannot be frozen, and a map, a set or an instance of a class is not walked into.
+export function deepFreeze<T>(value: T): T {
+  const seen = new WeakSet<object>();
+  const walk = (item: unknown): void => {
+    if (item === null || typeof item !== 'object' || seen.has(item)) return;
+    seen.add(item);
+    const prototype = Object.getPrototypeOf(item);
+    if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null) return;
+    Object.freeze(item);
+    for (const key of Object.keys(item)) walk((item as Record<string, unknown>)[key]);
+  };
+  walk(value);
+  return value;
+}

@@ -38,10 +38,13 @@ export const oneOf = <T extends string>(v: unknown, options: readonly T[], what:
 
 // The caller generates IDs. An ID must not contain `/` (derived IDs of projected geometry), must
 // not be `origin` nor the name of a property every object has (`constructor`, `toString`…): IDs are
-// keys of records.
+// keys of records. It must be whole text: half of a character (a lone UTF-16 surrogate, which JSON
+// can carry as `\ud800`) becomes U+FFFD in UTF-8, so two IDs would give one file name (X20).
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 export function newId(v: unknown, what: string): Id {
   const id = string(v, what);
   if (id === '' || id.includes('/') || id === ORIGIN || id in Object.prototype) fail(`${what}: the ID "${id}" is not allowed`);
+  if (LONE_SURROGATE.test(id)) fail(`${what}: the ID ${JSON.stringify(id)} is not allowed: it holds half of a character (a lone UTF-16 surrogate); an ID is whole text`);
   return id;
 }
 

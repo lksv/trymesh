@@ -5,7 +5,7 @@ import { withPhaseSense } from '../recompute/thread';
 import type { State } from '../recompute/state';
 import { transformFrame, transformPoint, transformSurface, transformVector } from '../solid';
 import type { Deflater, Document, Evaluation, SolidKernel, ThreadResult } from '../types';
-import { faceNumber, has } from '../util';
+import { deepFreeze, faceNumber, has } from '../util';
 import { poseOf } from './pose';
 import { type QueryContext, QueryFailure, type RefProblem } from './spec';
 
@@ -36,7 +36,10 @@ export class Memo {
       if (!next) node.next.set(owner, (next = { next: new WeakMap(), values: new Map() }));
       node = next;
     }
-    if (!node.values.has(key)) node.values.set(key, compute());
+    // Kept frozen: a query hands what it keeps to its caller, often as it is (the description of
+    // a body, the diagnosis of a sketch), and a caller that changes it must not change the next
+    // answer (X50).
+    if (!node.values.has(key)) node.values.set(key, deepFreeze(compute()));
     return node.values.get(key) as T;
   }
 }

@@ -89,7 +89,7 @@ type ProfileSource =
 
 1. Of the curves of all loops of all selected regions, a curve that occurs twice (once from each of two selected regions) is dropped. A rectangle with circles inside it, all selected, is the plain rectangle.
 2. The rest is chained by vertex keys. Where several curves leave a vertex (regions that meet in a point), the chain goes on along the loop it came by, so two squares that share a corner are two loops; when that curve was dropped as well, the profile is refused.
-3. A loop with a positive area (the polygon of its corners plus the circular segments of its arcs) is an outer loop; the others are holes of the smallest outer loop that contains them.
+3. A loop with a positive area (the polygon of its corners plus the circular segments of its arcs, the products taken about its first corner so that a small loop far from the origin keeps its area, X12) is an outer loop; the others are holes of the smallest outer loop that contains them.
 
 **The move of a loop** (`movedChain`). Every curve moves to the right of its travel by `d`; the material is on the left, so a positive offset grows the profile and shrinks its holes.
 
@@ -102,7 +102,7 @@ type ProfileSource =
 
 1. on the exact curves, two curves touch only at a corner they share (`touchingCurves`, the check `compatible` of a sketch profile);
 2. **clearance** (`polygonProblem`): any two edges that do not follow each other in one loop are farther apart than `LENGTH_TOLERANCE` (the distance of two segments, zero when they meet in any way), and of two edges that do follow each other the other end of each is farther than the tolerance from the other edge. Edges follow each other by position in the loop, not by a common key, so a loop that returns to a point is refused. The sweep is the one of `soundTessellation` with the boxes widened by the tolerance. What passes is simple polygons with no point in common;
-3. **area**: every loop has the sign of area of its exact loop and an area above the tolerance times its length (a sliver between an arc and its chord that the division flattens fails here or as a loop of fewer than three points);
+3. **area**: every loop has the sign of area of its exact loop and an area above the tolerance times its length (both sums taken about the first point of the loop, X12) (a sliver between an arc and its chord that the division flattens fails here or as a loop of fewer than three points);
 4. no two edges cross (`soundTessellation`, the second check of a sketch profile; the clearance covers it and names the curves, so it finds nothing new);
 5. **nesting**: for every pair of loops "lies inside" is what it was for the exact loops before the move (`nestingOf`: the middle of a curve against the exact curves of the other loop), tested with one vertex against the polygon of the other loop (`polygonNesting`). It catches a hole that grew past its outer loop without touching it, and a small hole that lies inside an exact circle and outside its polygon.
 

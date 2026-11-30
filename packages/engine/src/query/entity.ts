@@ -6,7 +6,7 @@
 import { toWorld } from '../solid';
 import { circleBetween } from '../surfaces';
 import type { ArgPath, EntityRef, Vec3 } from '../types';
-import { add3, canonicalEdge, cross3, dot3, edgeKey, faceText, has, mul3, sameEdgeName, sameFaceName, sub3, unit3 } from '../util';
+import { add3, canonicalEdge, cross3, deepFreeze, dot3, edgeKey, faceText, has, mul3, sameEdgeName, sameFaceName, sub3, unit3 } from '../util';
 import { body as describeBody } from './body';
 import { type QueryContext, QueryFailure } from './spec';
 
@@ -41,7 +41,8 @@ export type EntityShape =
 // A whole body is not an entity that has a shape.
 export type ShapedRef = Exclude<EntityRef, { kind: 'body' }>;
 
-const OTHER: EntityShape = { is: 'other' };
+// Frozen: `measure` hands it out to the caller of every engine (X50).
+const OTHER: EntityShape = deepFreeze({ is: 'other' });
 
 // The shape of the entity `ref`. `arg` is the path of the argument the entity came in, for the
 // failure. That the body, the face, the edge and the point exist was checked before `run`; what

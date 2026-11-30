@@ -66,7 +66,11 @@ export interface View {
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
 const DISTANCE = 5000; // the camera stands far away so that no part of the model is behind it
 const MARK = { color: 0xdb2777, edge: 0xffffff, size: 9 } as const; // the mark of the last click: magenta with a white rim
-const BODY_MATERIAL = { roughness: 0.75, metalness: 0.05, flatShading: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
+// A face is shaded by the normal `triangleGeometry` gives each facet. Not `flatShading`: that takes
+// the normal from the differences of the view position between neighbouring pixels, and with the
+// camera `DISTANCE` away a number of 32 bits steps by 0.0005 mm, so a face seen askew turned to
+// noise once a pixel was smaller than that (a detail under a span of about 0.4 mm, D85).
+const BODY_MATERIAL = { roughness: 0.75, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
 // The light of a camera: it hangs on the camera, so the model is lit from where it is seen.
 function lit(camera: THREE.Camera): void {
   const light = new THREE.DirectionalLight(0xffffff, 2.2);

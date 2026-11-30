@@ -14,7 +14,7 @@ export interface Point2 {
 // ---------------------------------------------------------------- document
 
 export interface Document {
-  schemaVersion: number; // of the schema; a build saves its own (the newest it knows) and `load` upgrades an older document
+  schemaVersion: number; // of the schema; a build saves its own and `load` upgrades an older document
   schemaSteps?: string[]; // written only by a build of a branch that is not merged yet; never send it
   settings: {
     chordTolerance: number; // division of arcs into segments

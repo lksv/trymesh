@@ -12,6 +12,7 @@ pnpm workspace (`pnpm@9.15.9`), Node, TypeScript, Vitest. `pnpm` is often not on
 
 | Task | Command |
 |---|---|
+| Lint | `npx oxlint --deny-warnings` (`pnpm lint`) |
 | All tests | `npx vitest run` (`pnpm test`) |
 | One file | `npx vitest run packages/engine/test/expression.test.ts` |
 | One test by name | `npx vitest run packages/engine/test/expression.test.ts -t "name"` |
@@ -27,7 +28,9 @@ pnpm workspace (`pnpm@9.15.9`), Node, TypeScript, Vitest. `pnpm` is often not on
 | More fuzz cases with tapered tools | `TAPER_FUZZ_COUNT=5000 TAPER_FUZZ_FIRST=1 npx vitest run packages/kernel-manifold/test/taper-fuzz.test.ts` |
 | Convert an Onshape model | `node tools/onshape/fetch.ts <url> <dir>`, then `ONSHAPE_IN=<dir> npx vitest run --config tools/onshape/vitest.config.ts` (`docs/onshape-import.md`; `ONSHAPE_PROBE=0` leaves out the probe, which takes minutes; `ONSHAPE_BASELINE=<summary.json>` compares with another run) |
 
-There is no linter. Before a commit run the tests, every type check of the table (the engine alone among them), the spikes and the MCP build.
+Before a commit run the linter, the tests, every type check of the table (the engine alone among them), the spikes and the MCP build. `.github/workflows/ci.yml` runs the same on every push to `master` and on every pull request (D89).
+
+The linter is Oxlint with its rules of correctness alone (`.oxlintrc.json`); there is no formatter, and `docs/` and `spikes/` are not linted. A finding is fixed; where the code is so on purpose, that one place is silenced with `// oxlint-disable-next-line <rule> -- <why>`.
 
 The MCP server in `.mcp.json` runs the bundle `packages/mcp/dist/server.js`, which is gitignored. After a change in the engine, an adapter or `packages/mcp`, rebuild it and restart the server, otherwise the `mcp__trymesh__*` tools run old code.
 
@@ -81,7 +84,7 @@ The docs are living documents kept good enough to repeat the implementation from
 | File | Content |
 |---|---|
 | `docs/requirements.md` | What the PoC must do, validation scenarios |
-| `docs/decisions.md` | Overview table of decisions D1 to D88 and the short ones in full (D38 to D72 and D76 link to the designs of the packages of D36, D85 to its design in `docs/decisions/`), with reasons and alternatives |
+| `docs/decisions.md` | Overview table of decisions D1 to D89 and the short ones in full (D38 to D72 and D76 link to the designs of the packages of D36, D85 to its design in `docs/decisions/`), with reasons and alternatives |
 | `docs/decisions/` | Decisions too long for the overview: `D35-robot-joint.md`, and `D36-order-after-d35.md`, the order of work ahead, and `D85-picture-detail/`, the design of the view of a detail and the shade of the server's picture (with its contract and spike record) |
 | `docs/d36/` | Plan of the work of D36: work packages, map of dependencies and shared places, the design of each package, and the reviews over the whole set (`cross-review.md`, for step 6 `6-cross-review.md`) |
 | `docs/gridfinity/` | The designs of the eight medium findings of the Gridfinity session of 2026-11-26 (D77 to D84), their reviews, and the README with the state |
@@ -134,7 +137,7 @@ A package of D36 is worked on in a branch and a git worktree of its own, so that
 ## Rules of the project
 
 - **Text is English**: identifiers, comments, test names, docs, commit messages and runtime strings (engine messages, MCP descriptions, UI labels). The older Czech text of the code, the tests, the UI and the living docs was translated on 2026-11-25. Czech stays only in the historical records (`docs/decisions/D35-robot-joint.md`, `docs/d35-contract/`, `spikes/`, the few Czech lines of `docs/d36/`), in quotes of what older builds printed, and in test data that checks non-ASCII handling.
-- **Every third-party library needs the owner's explicit approval** and has to sit behind its own interface (D2 in `docs/decisions.md` keeps the list). Approved: `@salusoft89/planegcs`, `manifold-3d`, `@modelcontextprotocol/sdk`, `pako` 2.1.0 behind the port `Deflater` (compression of 3MF, D54), and `happy-dom` as the DOM for the tests of the app (development only, in `packages/app`). `three` is the renderer of the app by design; Vite is a development tool the owner did not approve explicitly (D31). Record a library as approved only after the owner says so.
+- **Every third-party library needs the owner's explicit approval** and has to sit behind its own interface (D2 in `docs/decisions.md` keeps the list). Approved: `@salusoft89/planegcs`, `manifold-3d`, `@modelcontextprotocol/sdk`, `pako` 2.1.0 behind the port `Deflater` (compression of 3MF, D54), `happy-dom` as the DOM for the tests of the app (development only, in `packages/app`), and `oxlint` 1.96.0 as the linter (development only, D89). `three` is the renderer of the app by design; Vite is a development tool the owner did not approve explicitly (D31). Record a library as approved only after the owner says so.
 - `packages/app/test/app.test.ts` drives the class `App` as a user does and compares a record of every step (calls on the engine, the document, what the page shows, what the view was asked to draw) with the files in `packages/app/test/snapshots/`. A change that only moves code leaves them untouched; a commit that changes one says in its message what changed and why (`npx vitest run packages/app/test/app.test.ts -u` writes them again).
 - Tests named `review.test.ts` hold regressions from reviews; previously failing fuzz seeds are pinned in `fuzz.test.ts`. Add a finding there with its fix.
 - The branch is `master`. `robot-joint-parts-schemas/` (source material for scenario 9) and `.playwright-mcp/` are gitignored.

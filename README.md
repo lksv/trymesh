@@ -75,6 +75,7 @@ pnpm install
 pnpm dev            # the app on http://localhost:5173
 pnpm test           # all tests (Vitest)
 pnpm typecheck
+pnpm lint           # Oxlint, its rules of correctness
 pnpm mcp:build      # bundle the MCP server to packages/mcp/dist/server.js
 ```
 

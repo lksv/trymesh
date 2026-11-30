@@ -1,5 +1,10 @@
 // Regressions from reviews of the app that no driven form of `app.test.ts` reaches.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { startBridge } from '../../mcp/src/bridge';
+import { readDocumentFile } from '../src/features/insert';
+import { importFile } from '../src/features/mesh';
+import { openOutline } from '../src/panels/outline-draft';
+import type { SketchHost, SketchMode } from '../src/sketch-mode';
 import { FIRST_DIRECTION, SECOND_DIRECTION, axisRows } from '../src/axis-picker';
 import { entryEntities, unlistedLabel } from '../src/references';
 import { fullTurn } from '../src/sketch-tools/pattern';
@@ -18,6 +23,14 @@ import type { PanelHost } from '../src/host';
 import { emptyDocument, emptySketch, entryInput } from '@trymesh/engine';
 import { SKETCH_TOOL_UI, type SketchPlaceTool } from '../src/sketch-tools';
 import { type Harness, client, outside, startApp } from './app-kit';
+
+// The app connects to the bridge of the MCP server at its usual address; a test that needs the AI
+// points it at a bridge of its own (as app.test.ts does).
+const bridgeUrl = vi.hoisted(() => ({ value: '' }));
+vi.mock('@trymesh/mcp/bridge-client', async (original) => {
+  const real = await original<typeof import('@trymesh/mcp/bridge-client')>();
+  return { ...real, connectBridge: ((engine, options = {}) => real.connectBridge(engine, { ...options, url: bridgeUrl.value, retryMs: 20 })) as typeof real.connectBridge };
+});
 
 let harness: Harness | undefined;
 afterEach(() => {
@@ -611,5 +624,223 @@ describe('the selection for the AI: the review of D74', () => {
     };
     const view = { pickBody: () => ({ body: 'b', triangle: 0, point: [0.2, 0.2, 0] as [number, number, number], depth: 1 }), projector: () => () => ({ x: 0, y: 0, depth: 0 }) };
     expect(spotAt(host, view, { clientX: 0, clientY: 0 })).toEqual({ point: [0.2, 0.2, 0], hit: { body: 'b', face: name, planar: true, normal: [0, 0, 1] } });
+  });
+});
+
+// The external reviews read on 2026-11-30 (codex 13, 14, 18, 27, 34 and 35): a file is read with a
+// wait and was then used for whatever document was open by then, and a form of the mechanism
+// outlived its document.
+describe('the reviews of 2026-11-30: a document replaced under a file being read or a form', () => {
+  // a file whose read the test finishes when it likes
+  const slowFile = (name: string, text: string) => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    const file = { name, text: async () => (await gate, text), arrayBuffer: async () => (await gate, new TextEncoder().encode(text).buffer) };
+    return { file: file as unknown as File, release };
+  };
+  const quick = (name: string, text: string): File => ({ name, text: async () => text, arrayBuffer: async () => new TextEncoder().encode(text).buffer }) as unknown as File;
+  const unreadable = (name: string): File => {
+    const fail = async (): Promise<never> => {
+      throw new Error('The file could not be read');
+    };
+    return { name, text: fail, arrayBuffer: fail } as unknown as File;
+  };
+  const documentWith = (parameter: string, more: object = {}): string => JSON.stringify({ ...emptyDocument(), parameters: [{ name: parameter, expr: '1' }], ...more });
+  const open = (h: Harness, file: File): Promise<void> => {
+    const input = h.document.querySelector('#toolbar input[type=file]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    return (h.app as unknown as { open(input: HTMLInputElement): Promise<void> }).open(input);
+  };
+  const parameters = (h: Harness): string[] => h.engine.getState().document.parameters.map((p) => p.name);
+  const status = (h: Harness): string => h.document.getElementById('status')?.textContent ?? '';
+  const facet = (...v: number[][]): string => `facet normal 0 0 0\nouter loop\n${v.map((p) => `vertex ${p.join(' ')}`).join('\n')}\nendloop\nendfacet\n`;
+  const [o, x, y, z] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const STL = `solid part\n${facet(o, y, x)}${facet(o, x, z)}${facet(o, z, y)}${facet(x, y, z)}endsolid part\n`;
+  const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><rect width="10" height="5"/></svg>';
+  const host = (h: Harness): SketchHost => h.app as unknown as SketchHost;
+  const disc = (id: string, start: number): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start, distance: 10 }, operation: 'new' } });
+  // a sketch with a circle and discs over it: the panel of the mechanism needs a body
+  const discs = (h: Harness, ...more: Command[]): void => {
+    const made = h.engine.execute({
+      type: 'batch',
+      commands: [{ type: 'addFeature', feature: emptySketch('s', 's', { kind: 'base', plane: 'XY' }) }, { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 5 }, disc('e', 0), disc('f', 20), ...more],
+    });
+    if (!made.ok) throw new Error(made.error.message);
+  };
+
+  // codex 13: the file read last was opened, over a document opened or made after it was chosen
+  it('of two files chosen by Open the one chosen last is opened, and New ends an Open that still reads', async () => {
+    const h = (harness = await startApp());
+    const a = slowFile('a.json', documentWith('A'));
+    const first = open(h, a.file);
+    await open(h, quick('b.json', documentWith('B')));
+    h.engine.execute({ type: 'setParameter', name: 'edited', expr: '2' });
+    a.release();
+    await first;
+    expect(parameters(h)).toEqual(['B', 'edited']);
+    expect(h.engine.getState().canUndo).toBe(true); // a load would have taken the undo history with it
+    expect(status(h)).toBe('Document loaded.');
+    const c = slowFile('c.json', documentWith('C'));
+    const third = open(h, c.file);
+    h.press('toolbar', 'New');
+    c.release();
+    await third;
+    expect(parameters(h)).toEqual([]);
+    expect(status(h)).toBe('New document.');
+  });
+
+  // codex 34: a revision of a stored part, a mesh and an outline read for one document changed the next
+  it('a file read for a document that was replaced meanwhile is not used for the one open now', async () => {
+    const h = (harness = await startApp());
+    const part = (parameter: string) => ({ ...emptyDocument(), parameters: [{ name: parameter, expr: '1' }] });
+    h.engine.execute({ type: 'addDocument', id: 'part', document: part('ofA') as never });
+    const revision = slowFile('revision.json', JSON.stringify(part('revised')));
+    const replacing = readDocumentFile(host(h), revision.file, 'part');
+    await open(h, quick('b.json', documentWith('B', { documents: { part: { document: part('ofB') } } })));
+    revision.release();
+    expect(await replacing).toBeUndefined();
+    expect(h.engine.getState().document.documents.part.document.parameters.map((p) => p.name)).toEqual(['ofB']);
+    expect(status(h)).toBe('revision.json was read for the document that was open before; nothing was changed. Choose the file again for this one.');
+    expect(h.engine.getState().canUndo).toBe(false);
+
+    const mesh = slowFile('partA.stl', STL);
+    const importing = importFile(host(h), mesh.file);
+    h.press('toolbar', 'New');
+    mesh.release();
+    expect(await importing).toBeUndefined();
+    expect(Object.keys(h.engine.getState().document.meshes)).toEqual([]);
+
+    const mode = { id: 's' } as SketchMode;
+    const outline = slowFile('board.svg', SVG);
+    const reading = openOutline(host(h), mode, outline.file);
+    h.press('toolbar', 'New');
+    outline.release();
+    await reading;
+    expect(mode.outline).toBeUndefined();
+
+    // with the document left alone each of them is read as before
+    expect(await importFile(host(h), quick('partA.stl', STL))).toBe('partA');
+    expect(await readDocumentFile(host(h), quick('kit.json', JSON.stringify(part('p'))))).toBe('kit');
+    await openOutline(host(h), mode, quick('board.svg', SVG));
+    expect(mode.outline).toMatchObject({ file: 'board.svg', outcome: { ok: true } });
+  });
+
+  // codex 35: a read that failed was an unhandled rejection, with nothing in the status bar
+  it('a file that cannot be read is said with its name and the reason, by every reader', async () => {
+    const h = (harness = await startApp());
+    await open(h, unreadable('gone.json'));
+    expect(status(h)).toBe('gone.json cannot be read: The file could not be read');
+    expect(await importFile(host(h), unreadable('gone.stl'))).toBeUndefined();
+    expect(status(h)).toBe('gone.stl cannot be read: The file could not be read');
+    expect(await readDocumentFile(host(h), unreadable('part.json'))).toBeUndefined();
+    expect(status(h)).toBe('part.json cannot be read: The file could not be read');
+    const mode = { id: 's' } as SketchMode;
+    await openOutline(host(h), mode, unreadable('board.svg'));
+    expect([status(h), mode.outline]).toEqual(['board.svg cannot be read: The file could not be read', undefined]);
+  });
+
+  // codex 14: the selection in the view went with a load that failed, and the same file could not be chosen again
+  it('an Open that fails leaves the selection in the view, and the file can be chosen again', async () => {
+    const h = (harness = await startApp());
+    h.engine.execute({
+      type: 'batch',
+      commands: [
+        { type: 'addFeature', feature: emptySketch('s', 's', { kind: 'base', plane: 'XY' }) },
+        { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 20 },
+        { type: 'addFeature', feature: { id: 'e', name: 'e', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start: 0, distance: 10 }, operation: 'new' } },
+      ],
+    });
+    h.click(client([0, 0, 10])); // the top face
+    const app = h.app as unknown as { selected?: unknown };
+    const selected = app.selected;
+    expect(selected).toMatchObject({ kind: 'face', name: { feature: 'e', role: 'endCap' } });
+    const input = h.document.querySelector('#toolbar input[type=file]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [quick('bad.json', '{not json')], configurable: true });
+    await (h.app as unknown as { open(input: HTMLInputElement): Promise<void> }).open(input);
+    expect(status(h)).toMatch(/^The file cannot be opened: /);
+    expect(app.selected).toBe(selected);
+    // the toolbar is drawn again, with an input that holds no file: the same file can be chosen
+    expect(h.document.querySelector('#toolbar input[type=file]')).not.toBe(input);
+  });
+
+  // codex 18: the form of a link of the old document was confirmed into the new one
+  it('a form of the mechanism goes with its document: New, Open, and a load that fails brings it back', async () => {
+    const h = (harness = await startApp());
+    const forms = (): number => h.document.querySelectorAll('#panel button.primary').length;
+    discs(h);
+    h.press('panel', 'New link');
+    h.type(h.field('Name (empty: the ID)'), 'From document A');
+    expect(forms()).toBe(1);
+    h.press('toolbar', 'New');
+    expect(() => h.field('Name (empty: the ID)')).toThrow();
+    expect(forms()).toBe(0);
+    expect(h.engine.getState().document.mechanism.links).toEqual({});
+    // a load that fails restores the form with what was typed
+    discs(h);
+    h.press('panel', 'New link');
+    h.type(h.field('Name (empty: the ID)'), 'Kept');
+    await open(h, quick('bad.json', '{not json'));
+    expect((h.field('Name (empty: the ID)') as HTMLInputElement).value).toBe('Kept');
+    await open(h, quick('b.json', documentWith('B')));
+    expect(() => h.field('Name (empty: the ID)')).toThrow();
+    expect(forms()).toBe(0);
+  });
+
+  // codex 27: setLink and setJoint make and change, so a new one under a taken ID replaced the other
+  it('a new link or joint under an ID the mechanism has is refused; the form stays', async () => {
+    const h = (harness = await startApp());
+    discs(h, { type: 'setLink', id: 'Base', name: 'Original', bodies: ['e'] }, { type: 'setLink', id: 'Arm', bodies: ['f'] }, { type: 'setJoint', id: 'J', joint: { type: 'revolute', name: 'Keep', parent: 'Base', child: 'Arm', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0.5 } });
+    const before = h.engine.getState().document.mechanism;
+    h.press('panel', 'New link');
+    h.type(h.field('ID'), 'Base');
+    h.type(h.field('Name (empty: the ID)'), 'New');
+    h.press('panel', 'OK');
+    expect(status(h)).toContain('The mechanism has a link "Base" already: give the new link another ID, or edit that one.');
+    expect((h.field('ID') as HTMLInputElement).value).toBe('Base');
+    h.press('panel', 'Cancel');
+    h.press('panel', 'New joint');
+    h.type(h.field('ID'), 'J');
+    h.press('panel', 'OK');
+    expect(status(h)).toContain('The mechanism has a joint "J" already: give the new joint another ID, or edit that one.');
+    expect(h.engine.getState().document.mechanism).toBe(before);
+    // with a free ID the same form makes the link
+    h.press('panel', 'Cancel');
+    h.press('panel', 'New link');
+    h.type(h.field('ID'), 'Third');
+    h.press('panel', 'OK');
+    expect(Object.keys(h.engine.getState().document.mechanism.links)).toEqual(['Base', 'Arm', 'Third']);
+  });
+
+  // the AI replaces the document as New and Open do: a load, and new_document
+  it('a document loaded or emptied by the AI ends a file being read and a form of the mechanism', async () => {
+    const bridge = await startBridge(0);
+    bridgeUrl.value = `http://127.0.0.1:${bridge.port}`;
+    try {
+      const h = (harness = await startApp());
+      h.press('toolbar', 'AI');
+      await vi.waitFor(() => expect(bridge.connected() && status(h).startsWith('Connected')).toBe(true));
+      h.engine.execute({ type: 'setParameter', name: 'A', expr: '1' });
+      let mesh = slowFile('partA.stl', STL);
+      let importing = importFile(host(h), mesh.file);
+      expect(await bridge.call('_load', { json: documentWith('B') })).toMatchObject({ ok: true });
+      mesh.release();
+      expect(await importing).toBeUndefined();
+      expect(Object.keys(h.engine.getState().document.meshes)).toEqual([]);
+      // new_document: the form of a link that was open, and a mesh being read
+      discs(h);
+      h.press('panel', 'New link');
+      mesh = slowFile('partB.stl', STL);
+      importing = importFile(host(h), mesh.file);
+      expect(await bridge.call('new_document', { discard: true })).toMatchObject({ ok: true });
+      mesh.release();
+      expect(await importing).toBeUndefined();
+      expect(() => h.field('Name (empty: the ID)')).toThrow();
+      expect(h.engine.getState().document).toMatchObject({ parameters: [], meshes: {}, mechanism: { links: {} } });
+      h.press('toolbar', 'AI: connected');
+      await vi.waitFor(() => expect(bridge.connected()).toBe(false));
+    } finally {
+      bridgeUrl.value = '';
+      await bridge.close();
+    }
   });
 });

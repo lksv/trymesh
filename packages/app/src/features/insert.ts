@@ -29,9 +29,11 @@ function documentText(host: PanelHost, id: Id): string {
 // (one undo step); a file that is no document is said in the status line with its reason. Answers
 // with the ID of the stored document.
 export async function readDocumentFile(host: PanelHost, file: File, replace?: Id): Promise<Id | undefined> {
+  const text = await host.readFile(file, 'text');
+  if (text === undefined) return undefined;
   let document: unknown;
   try {
-    document = JSON.parse(await file.text());
+    document = JSON.parse(text);
   } catch (error) {
     host.say(`${file.name} is not a document: ${error instanceof Error ? error.message : String(error)}`, true);
     return undefined;

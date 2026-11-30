@@ -66,6 +66,12 @@ export interface PanelHost {
   // ----- actions
   readonly note: Note; // the note the status line shows now
   say(text: string, error?: boolean): void;
+  // Reads a file the user chose for the document open now. It answers undefined, with the reason
+  // in the status line, when the file cannot be read, and when the document was replaced while
+  // it was read (New, Open, a document loaded or emptied by the AI): what was read was meant for
+  // the document that went, and a command made from it would change the one open now.
+  readFile(file: File, as: 'text'): Promise<string | undefined>;
+  readFile(file: File, as: 'bytes'): Promise<Uint8Array | undefined>;
   run(command: Command, done?: string): boolean; // executes; a refused command is said in the status line
   refresh(): void;
   renderPanel(): void;

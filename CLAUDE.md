@@ -30,7 +30,7 @@ pnpm workspace (`pnpm@9.15.9`), Node, TypeScript, Vitest. `pnpm` is often not on
 
 Before a commit run the linter, the tests, every type check of the table (the engine alone among them), the spikes and the MCP build. `.github/workflows/ci.yml` runs the same on every push to `master` and on every pull request (D89).
 
-The linter is Oxlint with its rules of correctness alone (`.oxlintrc.json`); there is no formatter, and `docs/` and `spikes/` are not linted. A finding is fixed; where the code is so on purpose, that one place is silenced with `// oxlint-disable-next-line <rule> -- <why>`.
+The linter is Oxlint with its rules of correctness alone (`.oxlintrc.json`); there is no formatter, and `docs/` and `spikes/` are not linted. A finding is fixed; where the code is so on purpose, that one place is silenced with `// oxlint-disable-next-line <rule> -- <why>` (an expression of several lines: the pair `oxlint-disable <rule>` and `oxlint-enable` about that one statement, with the reason beside it).
 
 The MCP server in `.mcp.json` runs the bundle `packages/mcp/dist/server.js`, which is gitignored. After a change in the engine, an adapter or `packages/mcp`, rebuild it and restart the server, otherwise the `mcp__trymesh__*` tools run old code.
 

@@ -10,10 +10,10 @@ on:
 permissions:
   contents: read
 
-# a newer push to the same branch or pull request replaces the run of the older one
+# a newer push to a pull request replaces the run of the older one; every push to master runs to the end
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:

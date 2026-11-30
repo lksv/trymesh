@@ -40,8 +40,9 @@ export const unit3 = (a: Vec3): Vec3 => mul3(a, 1 / len3(a));
 
 // The eigenvalues of a symmetric 3 × 3 matrix, ascending: cyclic Jacobi rotations, a fixed number
 // of sweeps (it converges quadratically; ten sweeps leave the elements off the diagonal at the
-// noise of the arithmetic). Accurate in absolute terms, to about 1e−16 of the largest eigenvalue in
-// size; a small eigenvalue of a matrix with a large one is known only to that.
+// noise of the arithmetic). Accurate in absolute terms, to a few 1e−15 of the largest eigenvalue in
+// size (5.5e−15 was the worst measured); a small eigenvalue of a matrix with a large one is known
+// only to that.
 export function symmetricEigenvalues(matrix: readonly (readonly number[])[]): [number, number, number] {
   const a = [0, 1, 2].map((i) => [matrix[i][0], matrix[i][1], matrix[i][2]]);
   for (let sweep = 0; sweep < 10; sweep++) {

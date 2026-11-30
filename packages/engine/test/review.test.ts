@@ -1974,7 +1974,7 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
     };
     const symmetric = ([xx, yy, zz, xy, xz, yz]: number[]): number[][] => [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]];
     // Asserts on the texts as a reader parses them. The tolerances of the test's own solver:
-    // an eigenvalue is known to a few 1e−16 of the largest, so a difference of 1e−14 of the largest
+    // an eigenvalue is known to a few 1e−15 of the largest, so a difference of 1e−14 of the largest
     // is noise on top of the 1e−6 the rule allows, and the triangle inequality of the computed
     // tensor counts only when it holds by more than that noise.
     const written = (I: number[][]): { exactly: boolean; worst: number } => {

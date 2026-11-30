@@ -658,6 +658,8 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
   const STL = `solid part\n${facet(o, y, x)}${facet(o, x, z)}${facet(o, z, y)}${facet(x, y, z)}endsolid part\n`;
   const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><rect width="10" height="5"/></svg>';
   const host = (h: Harness): SketchHost => h.app as unknown as SketchHost;
+  // the app with `mode` as its open sketch
+  const sketching = (h: Harness, mode: SketchMode | undefined): SketchHost => Object.create(h.app as object, { sketch: { get: () => mode } }) as SketchHost;
   const disc = (id: string, start: number): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start, distance: 10 }, operation: 'new' } });
   // a sketch with a circle and discs over it: the panel of the mechanism needs a body
   const discs = (h: Harness, ...more: Command[]): void => {
@@ -687,6 +689,19 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
     await third;
     expect(parameters(h)).toEqual([]);
     expect(status(h)).toBe('New document.');
+    // a read that fails after the Open was replaced says nothing over the line of what replaced it
+    let fail = (): void => undefined;
+    const broken = { name: 'd.json', text: () => new Promise<string>((_, reject) => (fail = () => reject(new Error('The file could not be read')))) } as unknown as File;
+    const fourth = open(h, broken);
+    await open(h, quick('e.json', documentWith('E')));
+    fail();
+    await fourth;
+    expect([parameters(h), status(h)]).toEqual([['E'], 'Document loaded.']);
+    // the first of two finishes first and the second cannot be loaded: the first stands, the error is said
+    await open(h, quick('f.json', documentWith('F')));
+    await open(h, quick('bad.json', '{not json'));
+    expect(parameters(h)).toEqual(['F']);
+    expect(status(h)).toMatch(/^The file cannot be opened: /);
   });
 
   // codex 34: a revision of a stored part, a mesh and an outline read for one document changed the next
@@ -712,16 +727,19 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
 
     const mode = { id: 's' } as SketchMode;
     const outline = slowFile('board.svg', SVG);
-    const reading = openOutline(host(h), mode, outline.file);
+    const reading = openOutline(sketching(h, mode), mode, outline.file);
     h.press('toolbar', 'New');
     outline.release();
     await reading;
     expect(mode.outline).toBeUndefined();
+    // the sketch left while its file was read (the document is the same one)
+    await openOutline(sketching(h, undefined), mode, quick('board.svg', SVG));
+    expect([mode.outline, status(h)]).toEqual([undefined, 'board.svg was read for a sketch that is no longer open. Choose the file again in the sketch.']);
 
     // with the document left alone each of them is read as before
     expect(await importFile(host(h), quick('partA.stl', STL))).toBe('partA');
     expect(await readDocumentFile(host(h), quick('kit.json', JSON.stringify(part('p'))))).toBe('kit');
-    await openOutline(host(h), mode, quick('board.svg', SVG));
+    await openOutline(sketching(h, mode), mode, quick('board.svg', SVG));
     expect(mode.outline).toMatchObject({ file: 'board.svg', outcome: { ok: true } });
   });
 
@@ -735,7 +753,7 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
     expect(await readDocumentFile(host(h), unreadable('part.json'))).toBeUndefined();
     expect(status(h)).toBe('part.json cannot be read: The file could not be read');
     const mode = { id: 's' } as SketchMode;
-    await openOutline(host(h), mode, unreadable('board.svg'));
+    await openOutline(sketching(h, mode), mode, unreadable('board.svg'));
     expect([status(h), mode.outline]).toEqual(['board.svg cannot be read: The file could not be read', undefined]);
   });
 
@@ -803,12 +821,20 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
     h.press('panel', 'OK');
     expect(status(h)).toContain('The mechanism has a joint "J" already: give the new joint another ID, or edit that one.');
     expect(h.engine.getState().document.mechanism).toBe(before);
+    // a link removed while its form was open is not made again by the form
+    (h.document.querySelector('#panel .mech-link button') as HTMLButtonElement).click();
+    expect((h.field('ID') as HTMLInputElement).disabled).toBe(true);
+    outside(h, { type: 'batch', commands: [{ type: 'removeJoint', id: 'J' }, { type: 'removeLink', id: 'Base' }] });
+    h.press('panel', 'OK');
+    expect(status(h)).toContain('is no longer in the mechanism; cancel the form.');
+    expect(Object.keys(h.engine.getState().document.mechanism.links)).toEqual(['Arm']);
+    outside(h, { type: 'setLink', id: 'Base', bodies: ['e'] });
     // with a free ID the same form makes the link
     h.press('panel', 'Cancel');
     h.press('panel', 'New link');
     h.type(h.field('ID'), 'Third');
     h.press('panel', 'OK');
-    expect(Object.keys(h.engine.getState().document.mechanism.links)).toEqual(['Base', 'Arm', 'Third']);
+    expect(Object.keys(h.engine.getState().document.mechanism.links).sort()).toEqual(['Arm', 'Base', 'Third']);
   });
 
   // the AI replaces the document as New and Open do: a load, and new_document

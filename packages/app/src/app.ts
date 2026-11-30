@@ -491,12 +491,12 @@ export class App implements SketchHost, SceneHost {
   readFile(file: File, as: 'bytes'): Promise<Uint8Array | undefined>;
   async readFile(file: File, as: 'text' | 'bytes'): Promise<string | Uint8Array | undefined> {
     const documents = this.documents;
-    let content: string | Uint8Array;
+    let content: string | Uint8Array | undefined;
     try {
       content = as === 'text' ? await file.text() : new Uint8Array(await file.arrayBuffer());
     } catch (error) {
-      this.say(`${file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`, true);
-      return undefined;
+      // of a document that went, the line below says all there is to say
+      if (documents === this.documents) this.say(`${file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`, true);
     }
     if (documents !== this.documents) {
       this.say(`${file.name} was read for the document that was open before; nothing was changed. Choose the file again for this one.`, true);
@@ -511,15 +511,16 @@ export class App implements SketchHost, SceneHost {
     // the same file can be chosen again: an input that keeps its file sends no change for it
     input.value = '';
     const [request, documents] = [++this.opening, this.documents];
+    // another file was chosen, or the document was replaced (New, the AI), while this one was
+    // read: what was done last stands, and its line is in the status bar, also when this read failed
+    const replaced = (): boolean => request !== this.opening || documents !== this.documents;
     let text: string;
     try {
       text = await file.text();
     } catch (error) {
-      return this.say(`${file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`, true);
+      return replaced() ? undefined : this.say(`${file.name} cannot be read: ${error instanceof Error ? error.message : String(error)}`, true);
     }
-    // another file was chosen, or the document was replaced (New, the AI), while this one was
-    // read: what was done last stands, and its line is in the status bar
-    if (request !== this.opening || documents !== this.documents) return;
+    if (replaced()) return;
     // The state of the UI is replaced before loading (the engine sends out the new state during it) and
     // restored on error.
     const restore = this.swapUi();
@@ -536,12 +537,13 @@ export class App implements SketchHost, SceneHost {
 
   // Returns the UI to its initial state and gives a function that restores the original state.
   private swapUi(): () => void {
-    const saved = { mode: this.mode, marker: this.marker, hidden: [...this.hidden], pending: this.pending, selectedFeature: this.selectedFeature, selected: this.selected, click: this.click, form: this.mechanism.form };
+    const saved = { mode: this.mode, marker: this.marker, hidden: [...this.hidden], pending: this.pending, selectedFeature: this.selectedFeature, selected: this.selected, click: this.click, form: this.mechanism.form, query: this.queries.open, exporting: this.queries.exporting };
     this.resetUi();
     return () => {
       Object.assign(this, { mode: saved.mode, marker: saved.marker, pending: saved.pending, selectedFeature: saved.selectedFeature, selected: saved.selected });
       for (const id of saved.hidden) this.hidden.add(id);
       this.mechanism.form = saved.form;
+      Object.assign(this.queries, { open: saved.query, exporting: saved.exporting });
       this.markClick(saved.click);
     };
   }
@@ -557,6 +559,10 @@ export class App implements SketchHost, SceneHost {
     // make its link or joint there; a pose previewed by a slider goes with it
     this.mechanism.form = undefined;
     this.mechanism.preview = undefined;
+    // so are the form of a query and of an export: their arguments name bodies and faces of that
+    // document, and an export confirmed in the next one would write its bodies of the same IDs
+    this.queries.open = undefined;
+    this.queries.exporting = undefined;
     this.markClick(undefined); // the click was on the document that goes
   }
 

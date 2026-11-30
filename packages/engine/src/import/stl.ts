@@ -5,8 +5,8 @@
 //   first, because a binary file may begin with the word `solid`.
 // - ASCII: otherwise, when the text begins with `solid` after white space and holds a `vertex`. Every
 //   `vertex x y z` is a corner, three to a triangle; several `solid` blocks are read as one mesh. The
-//   name after `solid` and `endsolid` runs to the end of its line, or to a word `facet` followed by
-//   `normal` on that line, whichever comes first (a file written on one line keeps its facets,
+//   name after `solid` and `endsolid` runs to the end of its line, or to the words `facet normal`
+//   and a number on that line, whichever comes first (a file written on one line keeps its facets,
 //   `solid my facet model` its name); it is never read as corners.
 // - Anything else is not an STL file; the message gives the length of the file and the length its
 //   count would need, so a binary file cut short says so.
@@ -76,7 +76,7 @@ function ascii(bytes: Uint8Array, scale: number): Float32Array | undefined {
     while (at < n && bytes[at] > 32) at++;
     return at - start > 64 ? '' : String.fromCharCode(...bytes.subarray(start, at)).toLowerCase();
   };
-  // Passes over the name of a solid: to the end of the line, or to `facet normal` on it.
+  // Passes over the name of a solid: to the end of the line, or to `facet normal` and a number on it.
   const name = (): void => {
     for (;;) {
       const start = at;
@@ -84,7 +84,8 @@ function ascii(bytes: Uint8Array, scale: number): Float32Array | undefined {
       if (word === undefined) return;
       if (word !== 'facet') continue;
       const after = at;
-      if (onLine() === 'normal') {
+      // a facet as written: `facet normal` and a number (`solid my facet normal vertex model` is a name)
+      if (onLine() === 'normal' && DECIMAL.test(onLine() ?? '')) {
         at = start;
         return;
       }

@@ -359,8 +359,9 @@ function decodeSvg(bytes: Uint8Array): string {
     }
   }
   const noMark = `the file is UTF-16 without a byte order mark, which is not read; ${advice} (or as UTF-16 with its byte order mark)`;
-  // `<` as UTF-16: a zero byte beside it, which UTF-8 would take as a character of its own
-  if ((bytes[0] === 0x3c && bytes[1] === 0) || (bytes[0] === 0 && bytes[1] === 0x3c)) throw unreadable(noMark);
+  // XML has no NUL: one among the first four bytes of a file without a mark is UTF-16 (`<` or white
+  // space beside a zero byte), which UTF-8 would take as characters of their own
+  if (bytes.subarray(0, 4).includes(0)) throw unreadable(noMark);
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
@@ -485,11 +486,13 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
     const name = a['inkscape:label'] ?? a.id;
     // A `switch` renders its first direct child that draws and whose conditions pass (`passes`), and
     // none of the others. They are passed over with their content, like `defs`, and counted, so
-    // nothing of a file goes without a word: when the layer around them is read, or one of them is
-    // a group asked for.
+    // nothing of a file goes without a word: when the branch's own layer (the name of a named group,
+    // else the layer around it) is read. A group asked for deeper inside an unnamed branch is not
+    // looked for (a known limit).
     if (top.chose !== undefined && RENDERED.has(tagName)) {
       if (top.chose || !passes(a)) {
-        if (top.selected || (top.layer === '' && asked?.includes('')) || (tagName === 'g' && name !== undefined && asked?.includes(name))) skip('switch (branch not taken)');
+        const own = tagName === 'g' && name !== undefined ? name : top.layer;
+        if (top.selected || asked?.includes(own)) skip('switch (branch not taken)');
         if (tag.open) stack.push({ ...top, skipped: true, chose: undefined });
         continue;
       }

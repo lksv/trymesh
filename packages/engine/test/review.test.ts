@@ -2068,4 +2068,26 @@ describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
     marked[marked.length - 4] = 0xe8;
     expect(refusedWith(() => svgRead(marked))).toMatch(/^unreadable: the file begins with the byte order mark of UTF-8 and is not UTF-8/);
   });
+
+  // the second review of the fixes: a branch not taken was counted by the layer around the switch,
+  // not by its own (X21); UTF-16 without a mark after white space was "text outside the root" (C18);
+  // `facet normal` inside the name of a solid started a facet (X19)
+  it('the second review: the count of a branch by its own layer, UTF-16 after white space, facet normal in a name', () => {
+    const branches = (layers: string[]) => ({ ...svgRead(svgText('<switch><line x2="1"/><g id="X"><circle r="2"/></g></switch>'), { layers }).about.skipped });
+    expect(branches([''])).toEqual({});
+    expect(branches(['X'])).toEqual({ 'switch (branch not taken)': 1 });
+    expect({ ...svgRead(svgText('<switch><line x2="1"/><line x2="2"/></switch>'), { layers: [''] }).about.skipped }).toEqual({ 'switch (branch not taken)': 1 });
+    const text = `\n${svgText('<circle r="1"/>')}`;
+    for (const big of [false, true]) {
+      const out = new Uint8Array(2 * text.length);
+      for (let k = 0; k < text.length; k++) out[2 * k + (big ? 1 : 0)] = text.charCodeAt(k);
+      expect(refusedWith(() => svgRead(out)), big ? 'UTF-16BE' : 'UTF-16LE').toMatch(/^unreadable: the file is UTF-16 without a byte order mark/);
+    }
+    const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const facets = (end: string) => faces.map((f) => `facet normal 0 0 0${end}outer loop${end}${f.map((i) => `vertex ${corners[i].join(' ')}`).join(end)}${end}endloop${end}endfacet`).join(end);
+    expect(stl.read(textBytes(`solid my facet normal vertex model\n${facets('\n')}\nendsolid my facet normal vertex model\n`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid x ${facets(' ')} endsolid x`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid facet normal ${facets(' ')} endsolid`), {}).corners.length).toBe(4 * 9);
+  });
 });

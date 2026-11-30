@@ -175,12 +175,25 @@ export function boxOfTriangles(s: Solid): BodyResult['bounds'] {
 
 // The pieces of a body (D79): its closed shells (`pieceSolids`) of more than the threshold, each
 // with its volume. The wall of a closed cavity has a negative volume and a crumb the kernel left in
-// a sound result next to none; neither is a piece. `pieces` of the query `body` counts them, and
-// the warning `notJoined` judges them.
+// a sound result next to none; neither is a piece. The warning `notJoined` judges them, and
+// `pieceCount` counts them for the query `body`.
 export function bodyPieces(solid: Solid): { solid: Solid; volume: number }[] {
   return pieceSolids(solid)
     .map((piece) => ({ solid: piece, volume: volumeOf(piece) }))
     .filter((piece) => piece.volume > INTERFERENCE_THRESHOLD);
+}
+
+// The number of pieces of a body for an answer (`pieces` of the query `body`; D79, X28): its
+// pieces (`bodyPieces`), and when no shell is above the threshold, 1 if the body has a positive
+// volume (the sum of its shells, the `volume` of the same answer, so a body of positive volume is
+// never in no piece and a body of none is never in one). A body whose shells are each under the
+// threshold still exists; they cannot be told from crumbs by their volume, so it is one piece.
+// The wall of a cavity alone, or no shell, is no piece.
+// The warning `notJoined` keeps `bodyPieces`: it needs two pieces, which this fallback never makes.
+export function pieceCount(solid: Solid): number {
+  const volumes = pieceSolids(solid).map(volumeOf);
+  const above = volumes.filter((volume) => volume > INTERFERENCE_THRESHOLD).length;
+  return above > 0 ? above : volumeOf(solid) > 0 ? 1 : 0;
 }
 
 // The volume two solids share, for the check of a loose piece of the warning `notJoined` (D79),

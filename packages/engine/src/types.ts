@@ -2681,7 +2681,7 @@ export interface Truncated {
 export interface BodyDescription {
   body: Id;
   volume: number; // mm³
-  pieces: number; // separate pieces of the body: its closed shells of more than 0.001 mm³ (not the wall of a cavity, not a crumb); 1 for a sound part
+  pieces: number; // separate pieces of the body: its closed shells of more than 0.001 mm³ (not the wall of a cavity, not a crumb); 1 for a sound part, and 1 for a body of positive volume that has no shell above 0.001 mm³
   bounds: { min: Vec3; max: Vec3 };
   faces: BodyFace[];
   edges: BodyEdge[];

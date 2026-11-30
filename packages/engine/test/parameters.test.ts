@@ -412,7 +412,8 @@ describe('a fixed point and equal radius (D35, point 6)', () => {
     expect(() => applyCommand(doc, add('e3', { type: 'equalRadius', a: 'c', b: 'c' }))).toThrow(/different entities/);
     expect(() => applyCommand(doc, add('e3', { type: 'equalRadius', a: 'c', b: 'l' }))).toThrow(/expected circle or arc/);
     expect(() => applyCommand(doc, add('e3', { type: 'equalRadius', a: 'c', b: 'p2' }))).toThrow(/expected circle or arc/);
-    expect(() => applyCommand(doc, add('e3', { type: 'equalRadius', a: 'c', b: 'c2', value: 3 }))).toThrow(/the same constraint/);
+    // a field the constraint does not have is refused, not dropped (D86)
+    expect(() => applyCommand(doc, add('e3', { type: 'equalRadius', a: 'c', b: 'c2', value: 3 }))).toThrow('addConstraint.constraint.value: a constraint equalRadius has no such field');
     expect(validateDocument(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
   });
 });

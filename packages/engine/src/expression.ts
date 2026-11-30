@@ -316,7 +316,20 @@ function firstName(node: Node, match: (name: string) => boolean): Extract<Node, 
   return undefined;
 }
 
+// A rename would make an expression longer than an expression may be: the command is refused. A
+// document that held it could be saved and not loaded again (85 uses of `x` renamed to a name of
+// 15 letters; the reviews of 2026-11-30).
+export class RenameTooLong extends Error {
+  constructor(
+    readonly expr: Expr,
+    readonly length: number,
+  ) {
+    super(`the expression would have ${length} characters, more than the ${MAX_LENGTH} an expression may have`);
+  }
+}
+
 // Renames a parameter inside an expression and leaves the rest of the text as it is. A name followed by a parenthesis is a function.
+// Throws RenameTooLong when the text after the rename is over the limit of an expression.
 export function renameInExpression(expr: Expr, from: string, to: string): Expr {
   let tokens: Token[];
   try {
@@ -331,7 +344,9 @@ export function renameInExpression(expr: Expr, from: string, to: string): Expr {
     out += expr.slice(at, token.position) + to;
     at = token.position + token.text.length;
   });
-  return out + expr.slice(at);
+  const renamed = out + expr.slice(at);
+  if (renamed.length > MAX_LENGTH && renamed !== expr) throw new RenameTooLong(expr, renamed.length);
+  return renamed;
 }
 
 // ---------------------------------------------------------------- evaluation
@@ -410,17 +425,29 @@ function compute(node: Node, lookup: Lookup): number | boolean {
   }
 }
 
+// Looks up every name of a subtree, for the errors a lookup raises (an unknown name, a parameter in
+// error).
+function lookUp(node: Node, lookup: Lookup): void {
+  if (node.kind === 'name') lookup(node.name, node.position);
+  else if (node.kind === 'call') for (const arg of node.args) lookUp(arg, lookup);
+  else if (node.kind === 'unary') lookUp(node.operand, lookup);
+  else if (node.kind === 'binary') for (const side of [node.left, node.right]) lookUp(side, lookup);
+}
+
 // `if`: every argument is evaluated, so an unknown name or a parameter in error in either branch is
 // an error, as for both sides of &&; a value that is not finite in the branch not taken (also where
-// that branch compares it, `if(n > 0, if(L / n > 5, 1, 2), 0)` at n = 0) is no error.
+// that branch compares it, `if(n > 0, if(L / n > 5, 1, 2), 0)` at n = 0) is no error. The comparison
+// that is not finite ends the evaluation of that branch, so the names the evaluation did not reach
+// are looked up apart: `if(1 == 1, 1, if(1 / 0 > 0, nosuch, 0))` gave 1 with no word of `nosuch`.
 function chosen([condition, a, b]: Node[], lookup: Lookup): number {
   const holds = compute(condition, lookup) as boolean;
   const branch = (node: Node, taken: boolean): number => {
     try {
       return compute(node, lookup) as number;
     } catch (error) {
-      if (!taken && error instanceof EvaluationProblem && error.problem.code === NOT_FINITE.code) return 0;
-      throw error;
+      if (taken || !(error instanceof EvaluationProblem) || error.problem.code !== NOT_FINITE.code) throw error;
+      lookUp(node, lookup);
+      return 0;
     }
   };
   const [first, second] = [branch(a, holds), branch(b, !holds)];

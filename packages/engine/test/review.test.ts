@@ -22,6 +22,7 @@ import { closest } from '../src/mesh-distance';
 import { type CutLoop, corners, nested } from '../src/query/section';
 import { box, cutOf, moved, planeAt, regular, together, turned, prism } from './section-kit';
 import { evaluateParameters } from '../src/expression';
+import { edgeName, faceName } from '../src/validation';
 import { piecesOfArc, sweepSlack } from '../src/export/outline';
 import { QueryFailure } from '../src/query/spec';
 import { decimals, float32Text, xmlText } from '../src/export/text';
@@ -1672,5 +1673,186 @@ describe('the review of the implementation of D73: addFeature refuses a field th
   it('updateFeature was strict already: a key the patch does not know is refused', () => {
     const doc = applyCommand(emptyDocument(), { type: 'addFeature', feature: { id: 'P', type: 'plane', base: { kind: 'base', plane: 'XY' }, offset: 5 } as never });
     expect(() => applyCommand(doc, { type: 'updateFeature', id: 'P', patch: { ofset: 3 } as never })).toThrow('updateFeature.patch.ofset: this plane has no such field');
+  });
+});
+
+// The reviews of 2026-11-30 (carbon 8 and 16): a key a command, or an object inside one, does not
+// have was dropped, and the command answered ok having done something else than what was sent.
+// The owner's decision of that day (D86): refused everywhere.
+describe('the reviews of 2026-11-30: a field nothing knows is refused, not dropped (D86)', () => {
+  const XY = { kind: 'base', plane: 'XY' };
+  const run = (doc: Document, ...commands: unknown[]): Document => commands.reduce<Document>((current, command) => applyCommand(current, command as Command), doc);
+  const refused = (doc: Document, command: unknown, message: string | RegExp) => expect(() => applyCommand(doc, command as Command)).toThrow(message);
+  // a sketch with a line p1–p2, a third point, and a driving length `d` of the line
+  const base = (): Document =>
+    run(
+      emptyDocument(),
+      { type: 'addFeature', feature: { id: 'S', type: 'sketch', plane: XY } },
+      { type: 'addPoint', sketch: 'S', id: 'p1', x: 0, y: 0 },
+      { type: 'addPoint', sketch: 'S', id: 'p2', x: 10, y: 0 },
+      { type: 'addPoint', sketch: 'S', id: 'p3', x: 10, y: 10 },
+      { type: 'addCurve', sketch: 'S', id: 'l', curve: { type: 'line', a: 'p1', b: 'p2' } },
+      { type: 'addConstraint', sketch: 'S', id: 'd', constraint: { type: 'distance', a: 'p1', b: 'p2', value: 10, driving: true } },
+    );
+  const sketchOf = (doc: Document): SketchFeature => doc.features[0] as SketchFeature;
+
+  it('a command: the key and the fields the command has are named; a key without a value is no field', () => {
+    const doc = base();
+    // carbon 16, the first example: the value stayed 10 and the answer was ok
+    refused(doc, { type: 'setConstraintValue', sketch: 'S', id: 'd', val: 50 }, 'setConstraintValue.val: the command setConstraintValue has no field "val"; its fields are type, sketch, id, value, driving');
+    refused(doc, { type: 'setConstraintValue', sketch: 'S', id: 'd', drivng: false }, 'setConstraintValue.drivng: the command setConstraintValue has no field "drivng"');
+    // the feature went to the end of the timeline
+    refused(doc, { type: 'addFeature', indx: 0, feature: { id: 'S0', type: 'sketch', plane: XY } }, 'addFeature.indx: the command addFeature has no field "indx"; its fields are type, feature, index');
+    refused(doc, { type: 'setParameter', name: 'a', expr: '1', indx: 0 }, 'setParameter.indx: the command setParameter has no field "indx"; its fields are type, name, expr, index');
+    refused(doc, { type: 'removeFeature', id: 'S', cascade: true }, 'removeFeature.cascade: the command removeFeature has no field "cascade"; its fields are type, id');
+    refused(doc, { type: 'addPoint', sketch: 'S', id: 'q', x: 1, y: 2, z: 3 }, 'addPoint.z: the command addPoint has no field "z"');
+    refused(doc, { type: 'dragPoint', sketch: 'S', point: 'p1', x: 1, y: 2, id: 'p1' }, 'dragPoint.id: the command dragPoint has no field "id"');
+    // a command of a section, and a batch (its own key, and a command inside with its index)
+    refused(doc, { type: 'setPose', values: {}, joint: 'J' }, 'setPose.joint: the command setPose has no field "joint"; its fields are type, values');
+    refused(doc, { type: 'removeMesh', id: 'm', force: true }, 'removeMesh.force: the command removeMesh has no field "force"');
+    refused(doc, { type: 'batch', commands: [], atomic: true }, 'batch.atomic: the command batch has no field "atomic"; its fields are type, commands');
+    let thrown: unknown;
+    try {
+      applyCommand(doc, { type: 'batch', commands: [{ type: 'setParameter', name: 'a', expr: '1' }, { type: 'setParameter', name: 'b', expr: '2', indx: 0 }] } as unknown as Command);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(CommandError);
+    expect([(thrown as CommandError).commandIndex, (thrown as CommandError).message]).toEqual([1, 'setParameter.indx: the command setParameter has no field "indx"; its fields are type, name, expr, index']);
+    // a key without a value (an object built in the process) is fine; so is every field given
+    expect(run(doc, { type: 'setParameter', name: 'a', expr: '1', index: undefined, indx: undefined }).parameters).toEqual([{ name: 'a', expr: '1' }]);
+    expect(sketchOf(run(doc, { type: 'setConstraintValue', sketch: 'S', id: 'd', value: 50, driving: true })).constraints.d).toMatchObject({ value: 50, driving: true });
+    // an unknown command is said as that, whatever its keys
+    refused(doc, { type: 'setConstraint', sketch: 'S', id: 'd', val: 5 }, 'unknown command "setConstraint"');
+  });
+
+  it('setConstraintValue with neither a value nor the flag is refused: it changed nothing and said ok', () => {
+    const doc = base();
+    refused(doc, { type: 'setConstraintValue', sketch: 'S', id: 'd' }, 'setConstraintValue: `value`, `driving` or both are expected');
+    expect(sketchOf(run(doc, { type: 'setConstraintValue', sketch: 'S', id: 'd', driving: false })).constraints.d).toMatchObject({ value: 10, driving: false });
+    expect(sketchOf(run(doc, { type: 'setConstraintValue', sketch: 'S', id: 'd', value: 12 })).constraints.d).toMatchObject({ value: 12, driving: true });
+  });
+
+  it('a curve and a constraint: a key their kind does not have', () => {
+    const doc = base();
+    // carbon 16, the second example: the line was an ordinary one and formed regions
+    refused(doc, { type: 'addCurve', sketch: 'S', id: 'c', curve: { type: 'line', a: 'p2', b: 'p3', constructon: true } }, 'addCurve.curve.constructon: a curve of the kind line has no such field');
+    refused(doc, { type: 'addCurve', sketch: 'S', id: 'c', curve: { type: 'line', a: 'p2', b: 'p3', center: 'p1' } }, 'addCurve.curve.center: a curve of the kind line has no such field');
+    refused(doc, { type: 'addCurve', sketch: 'S', id: 'c', radius: 3, curve: { type: 'circle', center: 'p3', radius: 3 } }, 'addCurve.curve.radius: a curve of the kind circle has no such field');
+    refused(doc, { type: 'addCurve', sketch: 'S', id: 'c', curve: { type: 'arc', center: 'p1', start: 'p2', end: 'p3', clockwise: true } }, 'addCurve.curve.clockwise: a curve of the kind arc has no such field');
+    refused(doc, { type: 'addCurve', sketch: 'S', id: 'c', curve: { type: 'spline', points: ['p1', 'p2', 'p3'], closed: true } }, 'addCurve.curve.closed: a curve of the kind spline has no such field');
+    expect(sketchOf(run(doc, { type: 'addCurve', sketch: 'S', id: 'c', curve: { type: 'line', a: 'p2', b: 'p3', construction: true } })).curves.c).toEqual({ construction: true, type: 'line', a: 'p2', b: 'p3' });
+    // a constraint: a value on one that has none, a flag on one that is no dimension, an operand of another
+    refused(doc, { type: 'addConstraint', sketch: 'S', id: 'h', constraint: { type: 'horizontal', line: 'l', value: 0 } }, 'addConstraint.constraint.value: a constraint horizontal has no such field');
+    refused(doc, { type: 'addConstraint', sketch: 'S', id: 'f', constraint: { type: 'fixed', point: 'p3', x: 10, y: 10, driving: true } }, 'addConstraint.constraint.driving: a constraint fixed has no such field');
+    refused(doc, { type: 'addConstraint', sketch: 'S', id: 'k', constraint: { type: 'distance', a: 'p2', b: 'p3', value: 10, driving: true, line: 'l' } }, 'addConstraint.constraint.line: a constraint distance has no such field');
+    expect(sketchOf(run(doc, { type: 'addConstraint', sketch: 'S', id: 'f', constraint: { type: 'fixed', point: 'p3', x: 10, y: 10 } })).constraints.f).toEqual({ type: 'fixed', point: 'p3', x: 10, y: 10 });
+    // a constraint of a new sketch goes through the same reader
+    refused(emptyDocument(), { type: 'addFeature', feature: { id: 'T', type: 'sketch', plane: XY, points: { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } }, curves: { l: { type: 'line', a: 'a', b: 'b', dashed: true } } } }, /curves\.l\.dashed: a curve of the kind line has no such field/);
+  });
+
+  it('a plane, a face, an edge, a region and an extent: a key of another variant or a misspelt one', () => {
+    const doc = run(
+      base(),
+      { type: 'addPoint', sketch: 'S', id: 'p4', x: 0, y: 10 },
+      { type: 'addCurve', sketch: 'S', id: 'l2', curve: { type: 'line', a: 'p2', b: 'p3' } },
+      { type: 'addCurve', sketch: 'S', id: 'l3', curve: { type: 'line', a: 'p3', b: 'p4' } },
+      { type: 'addCurve', sketch: 'S', id: 'l4', curve: { type: 'line', a: 'p4', b: 'p1' } },
+    );
+    const loop = ['l', 'l2', 'l3', 'l4'];
+    const extrude = (extra: Record<string, unknown> = {}) => ({ id: 'E', type: 'extrude', operation: 'new', profile: { type: 'regions', sketch: 'S', regions: [{ outerLoop: loop }] }, extent: { type: 'distance', start: 0, distance: 5 }, ...extra });
+    // carbon 8: the sketch stayed on the base plane and the answer was ok
+    refused(doc, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: { kind: 'base', plane: 'XY', offset: 25 } } }, 'addFeature.feature.plane.offset: a plane of the kind base has no such field');
+    refused(doc, { type: 'setSketchPlane', sketch: 'S', plane: { kind: 'base', plane: 'XZ', feature: 'X' } }, 'setSketchPlane.plane.feature: a plane of the kind base has no such field');
+    const withBody = run(doc, { type: 'addFeature', feature: extrude() });
+    const cap = { feature: 'E', role: 'endCap' };
+    refused(withBody, { type: 'setSketchPlane', sketch: 'S', plane: { kind: 'plane', feature: 'E', body: 'E' } }, 'setSketchPlane.plane.body: a plane of the kind plane has no such field');
+    // `copies` for `copy` named the face that was copied, not its copy
+    refused(withBody, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: { kind: 'face', body: 'E', face: { ...cap, copies: [{ pattern: 'P', index: 2 }] } } } }, 'addFeature.feature.plane.face.copies: a face of the role endCap has no such field');
+    refused(withBody, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: { kind: 'face', body: 'E', face: cap, flip: true } } }, 'addFeature.feature.plane.flip: a plane of the kind face has no such field');
+    expect(() => faceName({ ...cap, copy: [{ pattern: 'P', index: 2, of: 'E' }] }, 'face')).toThrow('face.copy[0].of: a copy tag has no such field');
+    expect(() => edgeName({ a: cap, b: { feature: 'E', role: 'side', curve: 'l' }, c: 1 }, 'edge')).toThrow('edge.c: an edge has no such field');
+    expect(Object.keys(edgeName({ a: cap, b: { feature: 'E', role: 'side', curve: 'l' } }, 'edge'))).toEqual(['a', 'b']);
+    // a region: its holes follow from the outer loop
+    refused(doc, { type: 'addFeature', feature: extrude({ profile: { type: 'regions', sketch: 'S', regions: [{ outerLoop: loop, holes: [['x']] }] } }) }, 'addFeature.feature.profile.regions[0].holes: a region has no such field');
+    // an extent: `symmetric` was dropped and the body went one way
+    refused(doc, { type: 'addFeature', feature: extrude({ extent: { type: 'distance', start: 0, distance: 5, symmetric: true } }) }, 'addFeature.feature.extent.symmetric: the extent distance has no such field');
+    refused(doc, { type: 'addFeature', feature: extrude({ extent: { type: 'distance', start: 0, distance: 5, side: 'both' } }) }, 'addFeature.feature.extent.side: the extent distance has no such field');
+    refused(withBody, { type: 'addFeature', feature: extrude({ id: 'C', operation: 'cut', targets: ['E'], extent: { type: 'throughAll', side: 'both', start: 0 } }) }, 'addFeature.feature.extent.start: the extent throughAll has no such field');
+    expect(run(withBody, { type: 'addFeature', feature: extrude({ id: 'C', operation: 'cut', targets: ['E'], extent: { type: 'throughAll', side: 'both' } }) }).features).toHaveLength(3);
+  });
+
+  it('a document that holds such a key is not loaded: no command stores one, so no saved document has it', () => {
+    const doc = base();
+    const withKey = { ...doc, features: [{ ...sketchOf(doc), curves: { l: { type: 'line', a: 'p1', b: 'p2', constructon: true } } }] };
+    expect(() => validateDocument(JSON.parse(JSON.stringify(withKey)))).toThrow(/curves\.l\.constructon: a curve of the kind line has no such field/);
+    expect(validateDocument(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+  });
+
+  it('an entity of a query: a key its kind does not have', () => {
+    const specs = { what: { kind: 'entity', accepts: ['body', 'sketchPoint'], title: 'What' } } as const satisfies ArgSpecs;
+    const document = base();
+    const scope = { document, evaluation: { features: { S: {} }, bodies: {}, faceNames: [] } as unknown as Evaluation };
+    expect(checkArgs(specs, { what: { kind: 'sketchPoint', sketch: 'S', point: 'p1', body: 'E' } }, scope)).toEqual({
+      ok: false,
+      code: 'invalidArguments',
+      message: 'what.body: an entity of the kind sketchPoint has no field "body"; its fields are: kind, sketch, point',
+      arg: ['what', 'body'],
+    });
+    expect(checkArgs(specs, { what: { kind: 'sketchPoint', sketch: 'S', point: 'p1', body: undefined } }, scope)).toEqual({ ok: true, value: { what: { kind: 'sketchPoint', sketch: 'S', point: 'p1' } } });
+  });
+});
+
+// The reviews of 2026-11-30 (codex 26 and 9): expressions.
+describe('the reviews of 2026-11-30: a rename that makes an expression too long, and a name behind a comparison that is not finite', () => {
+  const run = (doc: Document, ...commands: unknown[]): Document => commands.reduce<Document>((current, command) => applyCommand(current, command as Command), doc);
+  const uses = (count: number, name = 'x'): string => Array.from({ length: count }, () => name).join('+');
+
+  // codex 26: 85 uses of `x` renamed to a name of 15 letters gave an expression of 1359 characters;
+  // the command said ok, the parameter was in error, and the saved document could not be loaded
+  it('renameParameter is refused when an expression would pass the limit of an expression, wherever the expression is', () => {
+    const doc = run(emptyDocument(), { type: 'setParameter', name: 'x', expr: '1' }, { type: 'setParameter', name: 'total', expr: uses(85) });
+    const rename = (to: string) => ({ type: 'renameParameter', name: 'x', to }) as Command;
+    expect(() => applyCommand(doc, rename('plate_thickness'))).toThrow(
+      `renameParameter.to: with "plate_thickness" in place of "x", the expression would have 1359 characters, more than the 1000 an expression may have ("${uses(30)}+…"); give a shorter name, or shorten that expression first`,
+    );
+    // at the limit the rename goes through and the document loads again: 85 × 10 + 84 = 934, and 11 letters give 1019
+    const renamed = applyCommand(doc, rename('plate_thic'));
+    expect(renamed.parameters[1].expr).toBe(uses(85, 'plate_thic'));
+    expect(evaluateParameters(renamed.parameters).total).toMatchObject({ ok: true, value: 85 });
+    expect(validateDocument(JSON.parse(JSON.stringify(renamed)))).toEqual(renamed);
+    expect(() => applyCommand(doc, rename('plate_thick'))).toThrow(/the expression would have 1019 characters/);
+    // a check, an expression of a feature and one of a section (a limit of a joint) are guarded the same way
+    const check = run(emptyDocument(), { type: 'setParameter', name: 'x', expr: '1' }, { type: 'setCheck', name: 'positive', expr: `${uses(85)} > 0` });
+    expect(() => applyCommand(check, rename('plate_thickness'))).toThrow(/^renameParameter\.to: with "plate_thickness" in place of "x", the expression would have 1363 characters/);
+    const feature = run(emptyDocument(), { type: 'setParameter', name: 'x', expr: '1' }, { type: 'addFeature', feature: { id: 'P', type: 'plane', base: { kind: 'base', plane: 'XY' }, offset: uses(85) } });
+    expect((feature.features[0] as PlaneFeature).expressions).toEqual({ offset: uses(85) });
+    expect(() => applyCommand(feature, rename('plate_thickness'))).toThrow(/the expression would have 1359 characters/);
+    expect(applyCommand(feature, rename('t')).features[0].expressions).toEqual({ offset: uses(85, 't') });
+    // an expression that is over the limit already (a document of an older build) and does not name the parameter stays as it is
+    const long = { ...doc, parameters: [...doc.parameters, { name: 'old', expr: uses(600, '1') }] };
+    expect(applyCommand(long, rename('y')).parameters.map((p) => p.expr.length)).toEqual([1, 169, 1199]);
+  });
+
+  // codex 9: the comparison that is not finite ended the evaluation of the branch not taken, and the
+  // names after it were never looked up, against the rule that both branches are always read
+  it('if: an unknown name or a parameter in error after a comparison that is not finite in the branch not taken is an error', () => {
+    const result = evaluateParameters([
+      { name: 'bad', expr: '1/0' },
+      { name: 'n', expr: '0' },
+      { name: 'L', expr: '10' },
+      { name: 'unknown', expr: 'if(1 == 1, 1, if(1 / 0 > 0, nosuch, 0))' },
+      { name: 'inError', expr: 'if(1 == 1, 1, if(1 / 0 > 0, bad, 0))' },
+      { name: 'deeper', expr: 'if(1 == 1, 1, if(1 / 0 > 0, 1, 2) + max(3, nosuch))' },
+      { name: 'reached', expr: 'if(1 == 1, 1, if(1 > 0, nosuch, 0))' },
+      // what the rule is for: a value that is not finite in the branch not taken is no error
+      { name: 'guarded', expr: 'if(n > 0, if(L / n > 5, 1, 2), 0)' },
+      { name: 'guardedNames', expr: 'if(n > 0, if(L / n > 5, L, n), 7)' },
+    ]);
+    expect(result.unknown).toMatchObject({ ok: false, error: { message: expect.stringContaining('nosuch') } });
+    expect(result.inError).toMatchObject({ ok: false, error: { message: expect.stringContaining('bad') } });
+    expect(result.deeper).toMatchObject({ ok: false, error: { message: expect.stringContaining('nosuch') } });
+    expect(result.reached).toMatchObject({ ok: false, error: { code: (result.unknown as { error: { code: string } }).error.code, message: expect.stringContaining('nosuch') } });
+    expect([result.guarded, result.guardedNames]).toMatchObject([{ ok: true, value: 0 }, { ok: true, value: 7 }]);
   });
 });

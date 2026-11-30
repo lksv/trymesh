@@ -134,7 +134,7 @@ describe('the commands', () => {
     expect(apply(removed, { type: 'setLink', id: 'upper', bodies: ['motor', 'upper'] }).mechanism.links.upper.bodies).toEqual(['motor', 'upper']);
     refused(removed, { type: 'setLink', id: 'other', bodies: ['upper'] }, /setLink\.bodies\[0\]: no feature of the document creates the body "upper"/);
     refused(doc, { type: 'setLink', id: 'forearm', bodies: ['forearm', 'motor'] }, /setLink\.bodies\[1\]: the body "motor" is in the link "upper"; a body is in at most one link: take it out there first, in the same batch/);
-    refused(doc, { type: 'setLink', id: 'x', bodies: ['base'], colour: 'red' } as never, /setLink\.colour: the command setLink has no such field/);
+    refused(doc, { type: 'setLink', id: 'x', bodies: ['base'], colour: 'red' } as never, /setLink\.colour: the command setLink has no field "colour"; its fields are type, id, name, bodies/);
     // out of one link and into another in one batch
     const moved = apply(doc, { type: 'batch', commands: [{ type: 'setLink', id: 'upper', bodies: ['upper'] }, { type: 'setLink', id: 'base', bodies: ['base', 'motor'] }] });
     expect(moved.mechanism.links.base.bodies).toEqual(['base', 'motor']);

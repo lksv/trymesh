@@ -35,6 +35,8 @@ class Problem extends Error {
     super(message);
   }
 }
+// The fields of an entity of a query by its kind.
+const ENTITY_FIELDS = { body: ['kind', 'body'], face: ['kind', 'body', 'face'], edge: ['kind', 'body', 'edge'], sketchPoint: ['kind', 'sketch', 'point'] } as const satisfies Record<string, readonly string[]>;
 const invalid = (path: ArgPath, text: string): never => {
   throw new Problem('invalidArguments', path, `${argText(path)}: ${text}`);
 };
@@ -152,6 +154,9 @@ class Checker {
       }
       case 'entity': {
         if (!isObject(value) || typeof value.kind !== 'string' || !(spec.accepts as readonly string[]).includes(value.kind)) return invalid(path, `an entity of the kind ${spec.accepts.join(' or ')} is expected, as { kind, ... }`);
+        // a key of another kind is a mistake, as an argument the query does not have is
+        const fields: readonly string[] = ENTITY_FIELDS[value.kind as keyof typeof ENTITY_FIELDS];
+        for (const name of Object.keys(value)) if (value[name] !== undefined && !fields.includes(name)) invalid([...path, name], `an entity of the kind ${value.kind} has no field "${name}"; its fields are: ${fields.join(', ')}`);
         if (value.kind === 'sketchPoint') {
           const sketch = this.sketch(value.sketch, [...path, 'sketch']);
           return { kind: 'sketchPoint', sketch: sketch.id, point: this.sketchPoint(sketch, value.point, [...path, 'point']) };

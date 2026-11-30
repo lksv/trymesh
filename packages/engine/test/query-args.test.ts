@@ -110,7 +110,8 @@ describe('arguments of a query: the check against a state', () => {
       plane: { kind: 'plane', title: 'Plane', optional: true },
       axis: { kind: 'axis', title: 'Axis', optional: true },
     } as const satisfies ArgSpecs;
-    expect(value(specs, { what: { kind: 'body', body: 'E1', extra: 1 } })).toEqual({ what: { kind: 'body', body: 'E1' } });
+    // a field the kind does not have is refused, not dropped (D86)
+    expect(() => value(specs, { what: { kind: 'body', body: 'E1', extra: 1 } })).toThrow('an entity of the kind body has no field "extra"; its fields are: kind, body');
     expect(value(specs, { what: { kind: 'face', body: 'E1', face: { role: 'endCap', feature: 'E1', copy: [] } } })).toEqual({ what: { kind: 'face', body: 'E1', face: cap } }); // the canonical name
     expect(value(specs, { what: { kind: 'edge', body: 'E1', edge: { a: wall, b: cap } } })).toEqual({ what: { kind: 'edge', body: 'E1', edge: rim } }); // the canonical order
     expect(value(specs, { what: { kind: 'sketchPoint', sketch: 'S1', point: 'origin' } })).toEqual({ what: { kind: 'sketchPoint', sketch: 'S1', point: 'origin' } });

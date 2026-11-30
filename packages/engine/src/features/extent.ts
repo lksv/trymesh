@@ -28,8 +28,8 @@ export const EXTENT_FIELD_SPECS: FieldSpec[] = [
 // (a hole has a mouth), or undefined when it may. The taper is stored only when it is given (also
 // a zero). On another variant than `distance` the key is refused rather than dropped: the size of
 // the far end would depend on the targets or on the plane.
-// The variant `upTo` lists its own fields, so a key it does not know is refused (the older two
-// variants drop such keys).
+// Every variant lists its own fields, so a key it does not know is refused (`symmetric` on a
+// distance was dropped and the body went one way).
 // Every variant may start from a plane (`from`, D66), read as the plane of a sketch is; "through
 // all" from a plane goes forward or backward only.
 export function extentOf(context: ValidationContext, v: unknown, what: string, allows: { throughAll: boolean; upTo: boolean; noTaper?: string; noBoth?: string }): ExtrudeFeature['extent'] {
@@ -38,6 +38,7 @@ export function extentOf(context: ValidationContext, v: unknown, what: string, a
   const type = oneOf(given.type, ['distance', 'throughAll', 'upTo'] as const, `${what}.type`);
   const from: { from?: PlaneRef } = given.from === undefined ? {} : { from: planeRef(context, given.from, `${what}.from`) };
   if (type === 'distance') {
+    onlyFields(given, ['type', 'from', 'start', 'distance', 'taper'], what, 'the extent distance');
     const start = fields.number(given.start, 'extent/start', EXTENT_START, `${what}.start`);
     const distance = fields.number(given.distance, 'extent/distance', EXTENT_DISTANCE, `${what}.distance`);
     if (given.taper === undefined) return { type: 'distance', ...from, start, distance };
@@ -53,6 +54,7 @@ export function extentOf(context: ValidationContext, v: unknown, what: string, a
     return given.gap === undefined ? { type, ...from, plane, start } : { type, ...from, plane, start, gap: fields.number(given.gap, 'extent/gap', EXTENT_GAP, `${what}.gap`) };
   }
   if (!allows.throughAll) fail(`${what}.type: throughAll is only for the operation cut`);
+  onlyFields(given, ['type', 'from', 'side'], what, 'the extent throughAll');
   const side = oneOf(given.side, ['forward', 'backward', 'both'] as const, `${what}.side`);
   if (side === 'both' && allows.noBoth !== undefined) fail(`${what}.side: ${allows.noBoth}`);
   if (side === 'both' && from.from) fail(`${what}.side: through all from a plane goes forward or backward: both sides of a start are all of the targets`);

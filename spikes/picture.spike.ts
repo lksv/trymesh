@@ -20,8 +20,11 @@
 // time by replacements of its text. Part 1 of the implementation of D85 edited the lines they
 // replaced, and retired them: they measured packages/mcp/src/picture/raster.ts as it stood at
 // 1ed7b8d, and their record is in spike.md ("Round 2"). Git has them.
-// Since part 2 of D85 the rasteriser draws a colour from its own floor (`shadeFloor`); test 9
-// still draws D82's one floor, which `SHADE_FLOOR` keeps as the highest floor (0.88).
+// Since part 2 of D85 the rasteriser draws a colour from its own floor (`shadeFloor`) and a cut
+// at 0.6 of its colour: test 8, titled as D82's rasteriser beside the prototype, draws with
+// `rasterPicture` as it now is, so its `d82-*` pictures have D85's shade (the silhouettes, the
+// times and the areas it measures do not depend on the shade; the sizes of its PNG a little). Test 9 still draws D82's one floor,
+// which `SHADE_FLOOR` keeps as the highest floor (0.88).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';

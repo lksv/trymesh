@@ -163,9 +163,11 @@ export const PALETTE: readonly { color: number; name: string }[] = [
 ];
 // The cut of a body is its colour this much darker (D85; 0.7 in D82): under the darkest a face
 // is drawn (`LOWEST_SHADE`) by 0.15, as D82's 0.7 was under its one floor of 0.88 by 0.18, so
-// that no face of a body has the colour of its cut. The app's picture fills a cut with it too.
-const SHADE = 0.6;
-const shaded =(color: number): number => (Math.round(((color >> 16) & 255) * SHADE) << 16) | (Math.round(((color >> 8) & 255) * SHADE) << 8) | Math.round((color & 255) * SHADE);
+// that no face of a body of the palette has the colour of its cut (a test holds every entry to
+// it). A very dark colour of a model can still have a face near its cut, as under D82: black is
+// its own cut. The app's picture fills a cut with it too.
+export const CUT_SHADE = 0.6;
+const shaded = (color: number): number => (Math.round(((color >> 16) & 255) * CUT_SHADE) << 16) | (Math.round(((color >> 8) & 255) * CUT_SHADE) << 8) | Math.round((color & 255) * CUT_SHADE);
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 // The name of a colour of the model (D73): by its hue, saturation and lightness, so that colours
 // a reader tells apart get names that differ. The nearest colour of the palette by RGB, as before,
@@ -226,7 +228,10 @@ const apart = (a: number, b: number): number => {
 // - "Every factor" is every colour the factors give: a byte c changes at the factors (k + 0.5) / c,
 //   and between two such factors the colour is one. So the stretches between them are walked
 //   from 1 down, not a scan by steps, which passes colours named otherwise in a stretch a few
-//   ten-thousandths wide (#00b6d9, teal, is blue about 0.7168).
+//   ten-thousandths wide (#00b6d9, teal, is blue about 0.7168). The colour at each such factor and
+//   at the double just below it is asked too, as the rasteriser rounds it: where two bytes change
+//   at one factor, one can round up and the other down there, a colour of neither stretch
+//   (#4b18e1, purple, is blue at exactly 0.82; #21e6a5 is green at 0.9848484848484848).
 // - The hundredth found is then asked as the rasteriser computes it (`Math.round(c · floor)`): it
 //   is the factor of every face turned from the light, and a hundredth on a change of a byte is
 //   rounded in a double (75 · 0.82 is 61.49999999999999). Where it fails, the next one is taken
@@ -244,18 +249,40 @@ export function shadeFloor(color: number): number {
     }
   }
   const ends = [1, ...[...changes].sort((a, b) => b - a), LOWEST_SHADE];
-  // from 1 down, the first stretch whose colour does not fit; the floor is at its upper end
-  let lowest = LOWEST_SHADE;
-  for (let i = 0; i + 1 < ends.length; i++) {
+  // From 1 down: each change of a byte and the double below it, then the stretch under it. At the
+  // first colour that does not fit, the floor has to lie above that factor, or for a stretch at
+  // its upper end, whose own colour was asked before it.
+  const highest = Math.round(HIGHEST_FLOOR * 100);
+  let hundredths = Math.round(LOWEST_SHADE * 100);
+  const above = (factor: number, strictly: boolean): number => {
+    let n = Math.ceil(factor * 100 - 1e-9);
+    while (strictly ? n / 100 <= factor : n / 100 < factor) n++;
+    return n;
+  };
+  walk: for (let i = 0; i + 1 < ends.length; i++) {
+    if (i > 0) {
+      for (const factor of [ends[i], below(ends[i])]) {
+        if (!fits(timesOf(color, factor))) {
+          hundredths = Math.max(hundredths, above(factor, true));
+          break walk;
+        }
+      }
+    }
     if (!fits(timesOf(color, (ends[i] + ends[i + 1]) / 2))) {
-      lowest = ends[i];
+      hundredths = Math.max(hundredths, above(ends[i], false));
       break;
     }
   }
-  const highest = Math.round(HIGHEST_FLOOR * 100);
-  let hundredths = Math.max(Math.round(LOWEST_SHADE * 100), Math.ceil(lowest * 100 - 1e-9));
   while (hundredths < highest && !fits(timesOf(color, hundredths / 100))) hundredths++;
   return Math.min(hundredths, highest) / 100;
+}
+// The largest double under a positive number.
+const bits = new Float64Array(1);
+const word = new BigInt64Array(bits.buffer);
+function below(value: number): number {
+  bits[0] = value;
+  word[0] -= 1n;
+  return bits[0];
 }
 
 // What a request draws: the bodies asked for (all without `bodies`) in the order of the state,

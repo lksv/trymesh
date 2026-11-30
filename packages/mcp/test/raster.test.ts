@@ -4,7 +4,7 @@
 // other, never with bytes pinned in a test.
 import type { Command, Engine, Solid, Vec3 } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND, EDGE_COLOR, type Fill, LINE_APART, LOWEST_SHADE, type LineSet, PALETTE, type PictureModel, THREAD_COLOR, cameraOf, colorName, fittedCamera, pictureModel, shadeFloor } from '../src/picture';
+import { BACKGROUND, CUT_SHADE, EDGE_COLOR, type Fill, LINE_APART, LOWEST_SHADE, type LineSet, PALETTE, type PictureModel, THREAD_COLOR, cameraOf, colorName, fittedCamera, pictureModel, shadeFloor } from '../src/picture';
 import { SHADE_FLOOR, detailAllowance, rasterPicture } from '../src/picture/raster';
 import { VIEWS, imageRequest } from '../src/view-image';
 import { newEngine } from './kit';
@@ -68,20 +68,36 @@ const factorOf = (value: number[], color: number): number | undefined => {
   const high = Math.min(...value.map((v, k) => (v + 0.5) / base[k]));
   return low < high && times(color, (low + high) / 2).join() === value.join() ? (low + high) / 2 : undefined;
 };
+// The largest double under a positive number.
+const below = (value: number): number => {
+  const word = new BigInt64Array(Float64Array.of(value).buffer);
+  word[0] -= 1n;
+  return new Float64Array(word.buffer)[0];
+};
 // Every colour the factors from `floor` to 1 give, by the bytes, written apart from the rule: the
-// colour at the floor as the rasteriser computes it, the colour itself, and one colour between
-// each two factors at which a byte changes ((k + 0.5) / c).
+// colour at the floor as the rasteriser computes it, the colour itself, one colour between each
+// two factors at which a byte changes ((k + 0.5) / c), and the colours at each such factor and at
+// the double under it, where two bytes that change at one factor can round apart (review).
 function shadesFrom(color: number, floor: number): number[] {
   const changes = rgbOf(color).flatMap((c) => Array.from({ length: c }, (_, k) => (k + 0.5) / c)).filter((f) => f > floor && f < 1);
   const ends = [...new Set([1, ...changes, floor])].sort((a, b) => b - a);
   const out = [colorOf(times(color, floor)), color];
   for (let i = 0; i + 1 < ends.length; i++) out.push(colorOf(times(color, (ends[i] + ends[i + 1]) / 2)));
+  for (const at of changes) for (const factor of [at, below(at)]) if (factor >= floor) out.push(colorOf(times(color, factor)));
   return out;
 }
 // What the floor of a colour promises of every shade of it: its own name, and the colours of the lines kept apart.
 const fits = (shade: number, color: number): boolean => colorName(shade) === colorName(color) && apart(shade, EDGE_COLOR) >= LINE_APART && apart(shade, THREAD_COLOR) >= LINE_APART;
-// The cut of a body is 0.6 of its colour (`picture.test.ts` holds `pictureModel` to it).
-const CUT = 0.6;
+// The colour of the cut of each entry of the palette, as `pictureModel` gives it (`cutColor`):
+// ten bodies of the palette, every one cut.
+const CUTS: number[] = (() => {
+  const empty: Solid = { positions: new Float32Array(), triangles: new Uint32Array(), faceIds: new Uint32Array() };
+  const bodies = Object.fromEntries(PALETTE.map((_, i) => [`b${i}`, { solid: empty, edges: [], bounds: { min: [0, -1, 0], max: [0, 1, 0] } }]));
+  const frame = { origin: [0, 0, 0], x: [1, 0, 0], y: [0, 0, 1], normal: [0, -1, 0] };
+  const regions = PALETTE.map((_, i) => ({ body: `b${i}`, loops: [[0, 0, 1, 0, 1, 1]] }));
+  const { bodies: legend } = pictureModel({ state: { evaluation: { bodies } }, camera: 'current', width: 800, height: 600, cut: { frame, regions } } as never);
+  return legend.map((entry) => Number.parseInt((entry.cutColor ?? '#000000').slice(1), 16));
+})();
 const model = (bodies: PictureModel['bodies'], extra: Partial<PictureModel> = {}): PictureModel => ({ bodies, lines: [], fills: [], ...extra });
 
 describe('the floor of the shade of a colour (D85)', () => {
@@ -116,6 +132,20 @@ describe('the floor of the shade of a colour (D85)', () => {
       }
     }
     expect(checked).toBeGreaterThan(100);
+    // where two bytes change at one factor one can round up and the other down there, a colour of
+    // neither stretch about it (review): #4b18e1, purple, is blue at exactly 0.82, and #21e6a5 is
+    // green at 0.9848484848484848, above 0.88, so it is drawn from 0.88 as by D82; the floor lies
+    // above both
+    expect(colorName(0x4b18e1)).toBe('purple');
+    expect(colorName(colorOf(times(0x4b18e1, 0.82)))).toBe('blue');
+    expect(shadeFloor(0x4b18e1)).toBe(0.83);
+    expect(colorName(0x21e6a5)).toBe('teal');
+    expect(colorName(colorOf(times(0x21e6a5, 0.9848484848484848)))).toBe('green');
+    expect(shadeFloor(0x21e6a5)).toBe(SHADE_FLOOR);
+    for (const shade of shadesFrom(0x4b18e1, 0.83)) expect(fits(shade, 0x4b18e1), `#${shade.toString(16)}`).toBe(true);
+    // and the enumeration of the test sees what a walk of the stretches alone missed
+    expect(shadesFrom(0x4b18e1, 0.75).every((shade) => fits(shade, 0x4b18e1))).toBe(false);
+    expect(shadesFrom(0x21e6a5, 0.79).every((shade) => fits(shade, 0x21e6a5))).toBe(false);
   });
 
   it('colours of a model: one that loses its name sooner is drawn from 0.88 and no higher; #00b6d9 from 0.78; a dark slate from 0.81, a navy from 0.88, a mid grey and black from the lowest shade', () => {
@@ -183,11 +213,13 @@ describe('the floor of the shade of a colour (D85)', () => {
     expect(at(45, 5)[0]).toBeGreaterThan(at(25, 5)[0]);
   });
 
-  it('no face of a body is drawn in the colour of its cut; a cut beside a wall turned from the light, seen askew, differs from it by more than 20 of 255', () => {
-    for (const entry of PALETTE) {
-      const cut = colorOf(times(entry.color, CUT));
-      expect(shadesFrom(entry.color, shadeFloor(entry.color)), entry.name).not.toContain(cut);
-    }
+  it('no face of a body of the palette is drawn in the colour of its cut; a cut beside a wall turned from the light, seen askew, differs from it by more than 20 of 255', () => {
+    // the cut lies under every shade of a face (calls.ts, c), and is that factor of its colour
+    expect(CUT_SHADE).toBeLessThan(LOWEST_SHADE);
+    PALETTE.forEach((entry, i) => {
+      expect(CUTS[i], entry.name).toBe(colorOf(times(entry.color, CUT_SHADE)));
+      expect(shadesFrom(entry.color, shadeFloor(entry.color)), entry.name).not.toContain(CUTS[i]);
+    });
     // a box with x > 0 cut away, seen from below at the front right: the fill in the plane x = 0
     // and, beside it along the edge at z = −5, the bottom face, turned from the light
     const solid = box([-5, -5, -5], [5, 5, 5]);
@@ -201,8 +233,8 @@ describe('the floor of the shade of a colour (D85)', () => {
       return Math.floor(axis === 0 ? 200 + d / cam.scale : 150 - d / cam.scale);
     });
     const frame = { origin: [0, 0, 0], x: [0, 1, 0], y: [0, 0, 1], normal: [1, 0, 0] } as never;
-    for (const entry of PALETTE) {
-      const cut = colorOf(times(entry.color, CUT));
+    for (const [i, entry] of PALETTE.entries()) {
+      const cut = CUTS[i];
       const { rgb } = rasterPicture(model([{ solid, color: entry.color }], { clip: { origin: [0, 0, 0], normal: [1, 0, 0] }, fills: [{ frame, loops: [[-5, -5, 5, -5, 5, 5, -5, 5]], color: cut, opacity: 1 }] }), view, 400, 300);
       const [fill, wall] = [pixel(rgb, 400, ...(project([0, 0, -3]) as [number, number])), pixel(rgb, 400, ...(project([-2.5, 0, -5]) as [number, number]))];
       expect(colorOf(fill), entry.name).toBe(cut);

@@ -1,12 +1,13 @@
 // The picture of a model drawn without a renderer (D82): a z-buffer over the triangles of the
 // bodies, for the server, which has no app to draw with. A parallel view, as the app's: the camera
-// of a named view fitted to the bodies (`fittedCamera`), the light hanging on the camera, the
-// edges and the outlines of a cut as lines, the cut through the triangles sample by sample and its
-// regions filled. Two by two samples per pixel, averaged.
+// of a named view fitted to the bodies or held at a point (`cameraOf`, D85), the light hanging on
+// the camera, the edges and the outlines of a cut as lines, the cut through the triangles sample
+// by sample and its regions filled. Two by two samples per pixel, averaged.
 //
 // This module has no dependency on Node or on a browser.
 import type { Vec3 } from '@trymesh/engine';
-import { fittedCamera, keptSide } from './camera';
+import type { ViewCamera } from '../view-image';
+import { cameraOf, keptSide } from './camera';
 import { BACKGROUND, type Fill, type LineSet, type PictureModel } from './model';
 import { placePoint } from './pose';
 
@@ -22,18 +23,28 @@ const LIGHT = { right: 0.4, up: 0.7, back: 1 };
 const SAMPLES = 2; // per pixel, in each direction
 const LINE_REACH = 1; // a line covers its sample and one on every side: three samples, 1.5 pixels
 // Of the size of the model (the diagonal of its box): how far behind the faces about it a line, or
-// a fill behind a face, may lie and still be drawn.
+// a fill behind a face, may lie and still be drawn, in a fitted view. A detail has its own rule
+// (`detailAllowance`).
 const ALLOWANCE = 0.001;
 // Of the size of the model: how much nearer a face must be than what a sample holds to be drawn
 // over it. Above the rounding of a depth (stored in 32 bits), far below any gap that is modelled.
 const SAME_DEPTH = 1e-6;
 
+// The allowance of a line (and of a fill behind a face) in a detail (D85), in millimetres of
+// depth, from the size of the model and the scale of the picture (mm per pixel): one pixel, two
+// samples, as a depth, not more than the thousandth of the size of the model a fitted view allows
+// and not less than its millionth, the rounding of a depth. A thousandth of a model is a few
+// samples of depth in a fitted view and hundreds in a detail, where it would show a line that lies
+// well behind a face of the thin things a detail is asked for. A fitted view keeps `ALLOWANCE`, so
+// no picture without a detail changes.
+export const detailAllowance = (size: number, scale: number): number => Math.min(ALLOWANCE * size, Math.max(scale, SAME_DEPTH * size));
+
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const rgbOf = (color: number): [number, number, number] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 
-// The picture of `model` from the camera of a named view at `width` × `height` pixels: the rows of
-// the picture from the top, three bytes (red, green, blue) per pixel, and the scale in millimetres
-// per pixel.
+// The picture of `model` from the camera of a request at `width` × `height` pixels (`cameraOf`: a
+// named view fitted to the bodies of the model, or a detail of it): the rows of the picture from
+// the top, three bytes (red, green, blue) per pixel, and the scale in millimetres per pixel.
 // - A point lands at x = width/2 + (p − center)·right / scale, y = height/2 − (p − center)·up /
 //   scale, with the depth (p − center)·back: larger is nearer.
 // - A face is drawn where it is nearer than what a sample holds, by more than a millionth of the
@@ -44,15 +55,22 @@ const rgbOf = (color: number): [number, number, number] => [(color >> 16) & 255,
 // - The cut (`clip`): a sample on the side that is cut away is skipped, so the cut goes through
 //   the triangles. The fills of its regions lie in the plane, win over a face at the same depth and
 //   are drawn in their colour as given, not lit; a plane seen edge on is not filled.
-// - A line is drawn three samples wide where its depth, plus a thousandth of the size of the
-//   model, is not behind the farthest of the nine samples about it: so an edge on its two faces
-//   shows whatever their slope. Lines write no depth; `onTop` lines are not tested. A hidden
-//   line can show where a face is steep to the view, within about a sample and a half of depth
-//   along that face, and as a short stub where a hidden curve meets a round silhouette (the
-//   background counts as farthest; leaving it out would hide the outline edges of round bodies).
-//   Known limits.
-export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec3 }, width: number, height: number): { rgb: Uint8Array; scale: number } {
-  const fitted = fittedCamera(camera.from, camera.up, model.bodies, width, height);
+// - A line is drawn three samples wide where its depth, plus the allowance (a thousandth of the
+//   size of the model; in a detail `detailAllowance`), is not behind the farthest of the nine
+//   samples about it: so an edge on its two faces shows whatever their slope. Lines write no
+//   depth; `onTop` lines are not tested. A hidden line can show where a face is steep to the
+//   view, within about a sample and a half of depth along that face, and as a short stub where a
+//   hidden curve meets a round silhouette (the background counts as farthest; leaving it out
+//   would hide the outline edges of round bodies). Known limits. A neighbour outside the picture
+//   is left out of the nine (D85): a detail has bodies at its border, where counting it as the
+//   background showed every hidden line that crosses the border as a tick.
+// - Of the walk of a segment only the steps that can land within the reach of the picture are
+//   walked (D85): the walk is that of the whole segment, entered and left by the index of a step,
+//   so the samples drawn are those of the whole walk, at any span of a detail in about the same
+//   time. A triangle that a cut removes whole (all three corners on the side cut away) is not
+//   walked. Neither changes a pixel.
+export function rasterPicture(model: PictureModel, camera: ViewCamera, width: number, height: number): { rgb: Uint8Array; scale: number } {
+  const fitted = cameraOf(camera, model.bodies, width, height);
   const { right, up, back, center, scale } = fitted;
   const W = width * SAMPLES;
   const H = height * SAMPLES;
@@ -107,7 +125,7 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
   });
   // the size of the model: the diagonal of its box (nothing to draw: of the picture)
   const size = low[0] <= high[0] ? Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]) : Math.hypot(width, height) * scale;
-  const allowance = ALLOWANCE * size;
+  const allowance = camera.detail ? detailAllowance(size, scale) : ALLOWANCE * size;
   // A face is drawn over what a sample holds only when it is nearer by more than this: at the same
   // depth (two bodies with faces in one plane) the one drawn first stays, not bands of both.
   const tie = SAME_DEPTH * size;
@@ -169,6 +187,8 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
     const y0 = Math.max(0, Math.floor(Math.min(ay, by, qy) - 0.5));
     const y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, qy) - 0.5));
     const [sa, sb, sc] = side ? [side[a], side[b], side[c]] : [0, 0, 0];
+    // cut away whole: every sample of it would be thrown away below (D85)
+    if (side && sa < 0 && sb < 0 && sc < 0) return;
     for (let j = y0; j <= y1; j++) {
       const py = j + 0.5;
       for (let i = x0; i <= x1; i++) {
@@ -199,17 +219,37 @@ export function rasterPicture(model: PictureModel, camera: { from: Vec3; up: Vec
       project(s[k], s[k + 1], s[k + 2], ends, 0);
       project(s[k + 3], s[k + 4], s[k + 5], ends, 3);
       const steps = Math.max(1, Math.ceil(Math.max(Math.abs(ends[3] - ends[0]), Math.abs(ends[4] - ends[1]))));
-      for (let step = 0; step <= steps; step++) {
+      // The steps that can land within the reach of the picture: where the segment is inside
+      // the picture grown by the reach, a step more on each side for the rounding. In a detail
+      // a segment can be millions of samples long on the screen and cross the picture in a few
+      // thousand; the steps walked are those of the whole walk, so the samples are the same.
+      let [t0, t1] = [0, 1];
+      for (const [from, to, extent] of [[ends[0], ends[3], W], [ends[1], ends[4], H]]) {
+        const [low, high] = [-reach, extent + reach];
+        if (from === to) {
+          if (!(from >= low && from <= high)) t1 = -1;
+          continue;
+        }
+        const [p, q] = [(low - from) / (to - from), (high - from) / (to - from)];
+        t0 = Math.max(t0, Math.min(p, q));
+        t1 = Math.min(t1, Math.max(p, q));
+      }
+      if (!(t1 >= t0)) continue;
+      const first = Math.max(0, Math.floor(t0 * steps) - 1);
+      const last = Math.min(steps, Math.ceil(t1 * steps) + 1);
+      for (let step = first; step <= last; step++) {
         const t = step / steps;
         const i = Math.floor(ends[0] + t * (ends[3] - ends[0]));
         const j = Math.floor(ends[1] + t * (ends[4] - ends[1]));
         if (i < -reach || j < -reach || i > W - 1 + reach || j > H - 1 + reach) continue;
         const d = ends[2] + t * (ends[5] - ends[2]);
         if (!set.onTop) {
+          // the neighbours inside the picture; outside it nothing is known to be behind the line
           let farthest = Infinity;
           for (let dj = -reach; dj <= reach; dj++) for (let di = -reach; di <= reach; di++) {
             const [x, y] = [i + di, j + dj];
-            farthest = x < 0 || y < 0 || x >= W || y >= H ? -Infinity : Math.min(farthest, depth[y * W + x]);
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            farthest = Math.min(farthest, depth[y * W + x]);
           }
           if (d + allowance < farthest) continue;
         }

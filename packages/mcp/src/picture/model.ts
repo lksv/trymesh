@@ -5,7 +5,8 @@
 //
 // This module has no dependency on Node or on a browser: the server and the app share it.
 import type { Frame, Id, RigidTransform, Solid, ThreadResult, Vec2, Vec3 } from '@trymesh/engine';
-import type { ImageRequest, RenderedImage } from '../view-image';
+import type { ImageRequest, RenderedImage, ViewCamera } from '../view-image';
+import { reachedBy } from './camera';
 import { type Pose, placedCorners, placedSegments, poseOf } from './pose';
 
 // ---------------------------------------------------------------- the types of a picture
@@ -41,8 +42,9 @@ export interface PictureModel {
   clip?: HalfSpace;
 }
 // The camera of a picture: a direction it looks from and what is up, fitted to the bodies of
-// the picture; or the camera of the user as it stands.
-export type PictureCamera = { from: Vec3; up: Vec3 } | 'current';
+// the picture or held at a point with a span (`detail`, D85); or the camera of the user as it
+// stands. The camera of a request (`ViewCamera`), as a view is asked to draw with it.
+export type PictureCamera = ViewCamera | 'current';
 export interface Picture {
   base64: string; // PNG
   scale: number; // mm per pixel
@@ -196,6 +198,13 @@ export function colorName(color: number): string {
 // - A body is drawn where `pose` puts it (D49), with its edges and its box: by default the pose of
 //   the mechanism of the state, as the view draws it in the model mode. The cut of a section is in
 //   the pose already (the query answers there).
+// - With a detail (D85) the model is that of the whole request: nothing is left out for the
+//   frame, so the size of the model, by which the rasteriser's tolerances go, and the bodies the
+//   camera is placed by stay those of the fitted view. Only what the answer lists goes by the
+//   frame: `bodies` and `cutAway` name the bodies of the request whose box it reaches
+//   (`reachedBy`), and `sharedWith` only bodies listed. The box of a body with a cosmetic thread
+//   is grown by a hundredth of the radius of its largest thread: the helix of a thread on a pin is
+//   drawn that far outside its body.
 export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.state.evaluation.mechanism)): { model: PictureModel; bodies: RenderedImage['bodies']; cutAway: Id[] } {
   const all = Object.keys(request.state.evaluation.bodies);
   const asked = request.bodies ? all.filter((id) => request.bodies?.includes(id)) : all;
@@ -261,13 +270,28 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
     ...(clip ? { clip } : {}),
   };
   const cut = new Set(regions.map((region) => region.body));
+  // what the frame of a detail reaches; every body without one
+  const camera = request.camera;
+  const helixReach = new Map<Id, number>();
+  for (const thread of request.state.evaluation.threads ?? []) {
+    if (thread.modelled) continue;
+    for (const body of thread.bodies) helixReach.set(body, Math.max(helixReach.get(body) ?? 0, 0.01 * thread.radius));
+  }
+  const inFrame = (id: Id): boolean => {
+    if (camera === 'current' || !camera.detail) return true;
+    const { min, max } = request.state.evaluation.bodies[id].bounds;
+    const grow = helixReach.get(id) ?? 0;
+    const box = { min: min.map((value) => value - grow) as Vec3, max: max.map((value) => value + grow) as Vec3 };
+    return reachedBy(camera, request.width, request.height, placedCorners(box, pose(id).transform));
+  };
+  const listed = drawn.filter(inFrame);
   // bodies drawn in one colour cannot be told apart in the picture: the legend says so (D73,
   // review). One colour by name, as the palette leaves out colours by name: #ff0000 and #fe0101
   // are both red to whoever reads the legend
-  const sharing = (id: Id): Id[] => drawn.filter((other) => other !== id && colorOf(other).name === colorOf(id).name);
+  const sharing = (id: Id): Id[] => listed.filter((other) => other !== id && colorOf(other).name === colorOf(id).name);
   return {
     model,
-    bodies: drawn.map((id) => ({
+    bodies: listed.map((id) => ({
       body: id,
       color: hex(colorOf(id).color),
       colorName: colorOf(id).name,
@@ -275,6 +299,6 @@ export function pictureModel(request: ImageRequest, pose: Pose = poseOf(request.
       ...(request.colors === 'model' ? { colorFrom: own(id) === undefined ? ('palette' as const) : ('model' as const) } : {}),
       ...(sharing(id).length ? { sharedWith: sharing(id) } : {}),
     })),
-    cutAway,
+    cutAway: cutAway.filter(inFrame),
   };
 }

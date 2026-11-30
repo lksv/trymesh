@@ -19,12 +19,12 @@ import { connect, newEngine } from './kit';
 // (`withoutApp`) is run with them in the server's host below, and its package tests it in full
 // (`view_image`: view-image.test.ts).
 const FIXTURES: { [N in HostOperationName]: HostOperationArgs<N> } = {
-  view_image: { view: 'top', bodies: ['disc'], section: { plane: { kind: 'base', plane: 'XY' }, offset: 5, flip: true }, width: 640, height: 480, colors: 'model' },
+  view_image: { view: 'top', bodies: ['disc'], section: { plane: { kind: 'base', plane: 'XY' }, offset: 5, flip: true }, width: 640, height: 480, colors: 'model', detail: { at: [0, 0, 5], span: 10 } },
   get_selection: {},
 };
 // Every argument of every operation and whether a caller may leave it out, as the type says.
 const ARGUMENTS: { [N in HostOperationName]: { [K in keyof Required<HostOperationArgs<N>>]: {} extends Pick<HostOperationArgs<N>, K> ? 'optional' : 'required' } } = {
-  view_image: { view: 'optional', bodies: 'optional', section: 'optional', width: 'optional', height: 'optional', colors: 'optional' },
+  view_image: { view: 'optional', bodies: 'optional', section: 'optional', width: 'optional', height: 'optional', colors: 'optional', detail: 'optional' },
   get_selection: {},
 };
 const ENTRIES = Object.entries(HOST_OPERATIONS as Record<string, AnyHostOperation>);

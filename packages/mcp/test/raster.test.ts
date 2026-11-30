@@ -1,10 +1,12 @@
 // The rasteriser of the server's picture (D82): the floor of the shade against the names of the
-// palette, the faces, the edges, the cut and its fill, a transform. Pixels are compared, never the
-// bytes of a whole picture.
-import type { Solid, Vec3 } from '@trymesh/engine';
+// palette, the faces, the edges, the cut and its fill, a transform; and a detail (D85). Pixels are
+// compared, and the bytes of two pictures with each other, never with bytes pinned in a test.
+import type { Command, Engine, Solid, Vec3 } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND, EDGE_COLOR, type Fill, type LineSet, PALETTE, type PictureModel, colorName, fittedCamera } from '../src/picture';
-import { SHADE_FLOOR, rasterPicture } from '../src/picture/raster';
+import { BACKGROUND, EDGE_COLOR, type Fill, type LineSet, PALETTE, type PictureModel, cameraOf, colorName, fittedCamera, pictureModel } from '../src/picture';
+import { SHADE_FLOOR, detailAllowance, rasterPicture } from '../src/picture/raster';
+import { VIEWS, imageRequest } from '../src/view-image';
+import { newEngine } from './kit';
 
 const rgbOf = (color: number): number[] => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 const times = (color: number, factor: number): number[] => rgbOf(color).map((value) => Math.round(value * factor));
@@ -259,5 +261,273 @@ describe('the cut', () => {
     // without the fill the inside of the body shows through the cut, lit from its other side
     const open = rasterPicture(model([{ solid, color: PALETTE[2].color }], { clip }), RIGHT, 100, 100);
     expect(pixel(open.rgb, 100, 50, 50)).not.toEqual(rgbOf(BACKGROUND));
+  });
+});
+
+// ---------------------------------------------------------------- a detail (D85)
+
+describe('a detail (D85)', () => {
+  const ISO = VIEWS.iso;
+  const detail = (view: { from: Vec3; up: Vec3 }, at: Vec3, span: number) => ({ from: view.from as Vec3, up: view.up as Vec3, detail: { at, span } });
+  const same = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((value, i) => value === b[i]);
+  const count = (rgb: Uint8Array, color: number[]): number => {
+    let n = 0;
+    for (let i = 0; i < rgb.length; i += 3) if (rgb[i] === color[0] && rgb[i + 1] === color[1] && rgb[i + 2] === color[2]) n++;
+    return n;
+  };
+  const edge = rgbOf(EDGE_COLOR);
+  const background = rgbOf(BACKGROUND);
+
+  it('a corner in the middle of the picture, and an edge of 1 mm 100 pixels long at 0.01 mm a pixel', () => {
+    // a bar 1 × 1 × 10 from the top, its corner (10, 10, 10) in the middle of 400 × 300 pixels showing 4 mm across
+    const solid = box([9, 9, 0], [10, 10, 10]);
+    const color = PALETTE[0].color;
+    const { rgb, scale } = rasterPicture(model([{ solid, color }]), detail(TOP, [10, 10, 10], 4), 400, 300);
+    expect(scale).toBe(4 / 400);
+    const face = times(color, shadeOf([0, 0, 1]));
+    // the corner is the corner of the pixels 199 and 200 across, 149 and 150 down: the bar lies left of it and below it
+    expect(pixel(rgb, 400, 199, 150)).toEqual(face);
+    expect(pixel(rgb, 400, 200, 150)).toEqual(background);
+    expect(pixel(rgb, 400, 199, 149)).toEqual(background);
+    // its top is 1 mm wide: 100 pixels of a row, 100 of a column
+    let across = 0;
+    let down = 0;
+    for (let x = 0; x < 400; x++) if (pixel(rgb, 400, x, 200).join() === face.join()) across++;
+    for (let y = 0; y < 300; y++) if (pixel(rgb, 400, 150, y).join() === face.join()) down++;
+    expect([across, down]).toEqual([100, 100]);
+    for (let x = 0; x < 400; x++) if (pixel(rgb, 400, x, 200).join() === face.join()) expect(x).toBeGreaterThanOrEqual(100);
+  });
+
+  it('the hidden edges of a box stay hidden at a tenth and a hundredth of the model; a line a tenth of a millimetre under a face is hidden in a detail and shown in the fitted view', () => {
+    // from iso the corner (−5, 5, 0) is the one turned away: its three edges are behind the box
+    const solid = box([-5, -5, 0], [5, 5, 10]);
+    const size = Math.hypot(10, 10, 10);
+    const hidden: LineSet = { segments: [-5, 5, 0, 5, 5, 0, -5, 5, 0, -5, -5, 0, -5, 5, 0, -5, 5, 10], color: EDGE_COLOR, width: 1.5 };
+    const drawn = model([{ solid, color: PALETTE[0].color }], { lines: [hidden] });
+    for (const span of [size / 10, size / 100]) {
+      const { rgb } = rasterPicture(drawn, detail(ISO, [-5, 5, 0], span), 800, 600);
+      expect(count(rgb, edge), `a span of ${span}`).toBe(0);
+    }
+    // (the fitted view shows a few pixels of them where they meet the silhouette: a known limit of D82)
+    // a plate 200 × 200 × 10 from the top and a line 0.1 mm under its top face: D82's allowance is
+    // a thousandth of the size of the model, 0.28 mm, so the fitted view shows the line; a detail
+    // 10 mm across 800 pixels allows a pixel, 0.0125 mm, and hides it
+    const plate = box([-100, -100, 0], [100, 100, 10]);
+    const under: LineSet = { segments: [-50, 0.3, 9.9, 50, 0.3, 9.9], color: EDGE_COLOR, width: 1.5 };
+    const both = model([{ solid: plate, color: PALETTE[0].color }], { lines: [under] });
+    expect(detailAllowance(Math.hypot(200, 200, 10), 10 / 800)).toBe(10 / 800);
+    expect(count(rasterPicture(both, TOP, 800, 600).rgb, edge)).toBeGreaterThan(100);
+    expect(count(rasterPicture(both, detail(TOP, [0, 0, 10], 10), 800, 600).rgb, edge)).toBe(0);
+    // the same line just above the face is drawn in the detail
+    const over: LineSet = { ...under, segments: [-50, 0.3, 10.001, 50, 0.3, 10.001] };
+    expect(count(rasterPicture(model([{ solid: plate, color: PALETTE[0].color }], { lines: [over] }), detail(TOP, [0, 0, 10], 10), 800, 600).rgb, edge)).toBeGreaterThan(100);
+  });
+
+  it('two bodies with faces in one plane, seen askew in a detail on that plane: one colour over the face, and the same bytes with the point 90 mm behind it', () => {
+    // the internal reviewer's, codex's and agy's case: the tops of two boxes share the plane z = 5 over x from −4 to 4
+    const [first, second] = [box([-10, -5, 0], [4, 5, 5]), box([-4, -5, 0], [10, 5, 5])];
+    const drawn = model([{ solid: first, color: PALETTE[0].color }, { solid: second, color: PALETTE[1].color }], { lines: [boxEdges([-10, -5, 0], [4, 5, 5]), boxEdges([-4, -5, 0], [10, 5, 5])] });
+    const back = fittedCamera(ISO.from as Vec3, ISO.up as Vec3, drawn.bodies, 800, 600).back;
+    const at: Vec3 = [0.3, -0.2, 5];
+    const behind: Vec3 = [at[0] - 90 * back[0], at[1] - 90 * back[1], at[2] - 90 * back[2]];
+    for (const span of [2, 0.2, 0.02]) {
+      const near = rasterPicture(drawn, detail(ISO, at, span), 800, 600).rgb;
+      // the top face from iso is lit otherwise than from the top: its colour is that of the middle
+      // pixel, a shade of the body drawn first
+      const top = pixel(near, 800, 400, 300);
+      expect(count(near, top), `a span of ${span}: one colour over the face`).toBe(800 * 600);
+      expect(rgbOf(PALETTE[0].color).every((value, k) => top[k] <= value && top[k] >= Math.floor(value * SHADE_FLOOR))).toBe(true);
+      expect(same(near, rasterPicture(drawn, detail(ISO, behind, span), 800, 600).rgb), `a span of ${span}: the point behind`).toBe(true);
+    }
+  });
+
+  it('the size of the model does not move with the frame: a detail of two small bodies far from a large one is drawn with the tie and the allowance of all three', () => {
+    // the two share the plane z = 2 about x = 501, half a metre from a plate of a metre
+    const [a, b, large] = [box([500, 0, 0], [502, 2, 2]), box([501, 0, 0], [503, 2, 2]), box([-500, -500, -10], [-400, -400, 0])];
+    const corners: Solid = { positions: Float32Array.from([-500, -500, -10, -400, -400, 0]), triangles: new Uint32Array(), faceIds: new Uint32Array() };
+    const lines = [boxEdges([500, 0, 0], [502, 2, 2]), boxEdges([501, 0, 0], [503, 2, 2])];
+    const camera = detail(ISO, [501.5, 1, 2], 0.5);
+    const whole = rasterPicture(model([{ solid: a, color: PALETTE[0].color }, { solid: b, color: PALETTE[1].color }, { solid: large, color: PALETTE[2].color }], { lines }), camera, 800, 600).rgb;
+    // the large plate drawn as its corners alone: the same box, so the same size of the model and
+    // the same camera, and nothing of it to draw
+    const bare = rasterPicture(model([{ solid: a, color: PALETTE[0].color }, { solid: b, color: PALETTE[1].color }, { solid: corners, color: PALETTE[2].color }], { lines }), camera, 800, 600).rgb;
+    expect(same(whole, bare)).toBe(true);
+    // and the face the two share is one colour, that of the body drawn first
+    const top = pixel(whole, 800, 400, 300);
+    expect(count(whole, top)).toBe(800 * 600);
+    expect(top[2]).toBeGreaterThan(top[0]); // blue, the first body
+  });
+
+  it('a hidden line that crosses the border of a detail leaves no pixel on it', () => {
+    // a line 2 mm under the top of a block, across the whole picture and far beyond it
+    const solid = box([-50, -50, 0], [50, 50, 10]);
+    const under: LineSet = { segments: [-40, -3, 8, 40, 3.5, 8, 0.2, -40, 8, -0.3, 40, 8], color: EDGE_COLOR, width: 1.5 };
+    for (const view of [TOP, ISO]) {
+      const { rgb } = rasterPicture(model([{ solid, color: PALETTE[3].color }], { lines: [under] }), detail(view as { from: Vec3; up: Vec3 }, [0, 0, 10], 5), 640, 480);
+      expect(count(rgb, edge)).toBe(0);
+      // no pixel of the border differs from the face beside it
+      for (let x = 0; x < 640; x++) for (const y of [0, 479]) expect(pixel(rgb, 640, x, y)).toEqual(pixel(rgb, 640, 320, 240));
+      for (let y = 0; y < 480; y++) for (const x of [0, 639]) expect(pixel(rgb, 640, x, y)).toEqual(pixel(rgb, 640, 320, 240));
+    }
+  });
+
+  it('a segment that only passes by the picture draws nothing; long slanted segments draw what the whole walk draws; a detail at the smallest span of long edges is quick', () => {
+    // The walk of D82 as the oracle: every step of the whole segment, three samples wide, with
+    // nothing to hide a line (no bodies), averaged by the pixel as the rasteriser averages.
+    const whole = (segments: number[], camera: { from: Vec3; up: Vec3; detail: { at: Vec3; span: number } }, width: number, height: number): Uint8Array => {
+      const { right, up, center, scale } = cameraOf(camera, [], width, height);
+      const [W, H] = [2 * width, 2 * height];
+      const perMm = 2 / scale;
+      const cx = center[0] * right[0] + center[1] * right[1] + center[2] * right[2];
+      const cy = center[0] * up[0] + center[1] * up[1] + center[2] * up[2];
+      const lit = new Uint8Array(W * H);
+      for (let k = 0; k + 5 < segments.length; k += 6) {
+        const [x0, y0, x1, y1] = [0, 3].flatMap((o) => [W / 2 + (segments[k + o] * right[0] + segments[k + o + 1] * right[1] + segments[k + o + 2] * right[2] - cx) * perMm, H / 2 - (segments[k + o] * up[0] + segments[k + o + 1] * up[1] + segments[k + o + 2] * up[2] - cy) * perMm]);
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+        for (let step = 0; step <= steps; step++) {
+          const t = step / steps;
+          const [i, j] = [Math.floor(x0 + t * (x1 - x0)), Math.floor(y0 + t * (y1 - y0))];
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (i + di >= 0 && j + dj >= 0 && i + di < W && j + dj < H) lit[(j + dj) * W + i + di] = 1;
+        }
+      }
+      const rgb = new Uint8Array(3 * width * height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          for (let c = 0; c < 3; c++) {
+            let sum = 0;
+            for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) sum += lit[(2 * y + j) * W + 2 * x + i] ? edge[c] : background[c];
+            rgb[3 * (y * width + x) + c] = Math.round(sum / 4);
+          }
+        }
+      }
+      return rgb;
+    };
+    // a segment 3 pixels right of a detail, along its height and far beyond it: nothing
+    const camera = detail(TOP, [0, 0, 0], 8);
+    const by: LineSet = { segments: [4 + 3 * (8 / 400), -100, 0, 4 + 3 * (8 / 400), 100, 0], color: EDGE_COLOR, width: 1.5 };
+    expect(count(rasterPicture(model([], { lines: [by] }), camera, 400, 300).rgb, background)).toBe(400 * 300);
+    // a fan of 60 slanted segments 400 mm long through a picture 2 mm across, from iso: 320 000 steps each
+    const fan: number[] = [];
+    for (let k = 0; k < 60; k++) {
+      const angle = (k * Math.PI) / 60 + 0.013;
+      const [dx, dy, dz] = [Math.cos(angle), Math.sin(angle) * 0.8, Math.sin(angle) * 0.6];
+      const [ox, oy, oz] = [0.01 * (k % 7) - 0.03, 0.013 * (k % 5) - 0.02, 0.011 * (k % 3)];
+      fan.push(ox - 200 * dx, oy - 200 * dy, oz - 200 * dz, ox + 200 * dx, oy + 200 * dy, oz + 200 * dz);
+    }
+    const close = detail(ISO, [0, 0, 0], 2);
+    const drawn = rasterPicture(model([], { lines: [{ segments: fan, color: EDGE_COLOR, width: 1.5 }] }), close, 640, 480).rgb;
+    expect(count(drawn, edge)).toBeGreaterThan(1000);
+    expect(same(drawn, whole(fan, close, 640, 480))).toBe(true);
+    // the twelve edges of a box of 2 m at the smallest span: the whole walk is about 300 million
+    // steps a picture; the steps that can land in it a few thousand (1 ms measured)
+    const large = boxEdges([-1000, -1000, -1000], [1000, 1000, 1000]);
+    const started = performance.now();
+    const corner = rasterPicture(model([], { lines: [large] }), detail(ISO, [1000, -1000, 1000], 0.1), 800, 600).rgb;
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(count(corner, edge)).toBeGreaterThan(1000);
+  });
+
+  it('a section in a detail, straight on and from iso, of a posed body too, with the offset and with the flip: the fill meets the faces it bounds', () => {
+    // a block 40 × 40 × 40 on the origin (`block`), and a small one far off (`stand`), on which the
+    // block turns about Z (the joint `turn`)
+    const engine = newEngine();
+    const sketch = (id: string): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'sketch', plane: { kind: 'base', plane: 'XY' }, points: {}, radii: {}, curves: {}, constraints: {}, external: {}, solved: { inputs: '', external: {} } } });
+    const rectangle = (into: string, id: string, [x0, y0]: number[], [x1, y1]: number[]): Command[] => [
+      ...[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y], k): Command => ({ type: 'addPoint', sketch: into, id: `${id}p${k}`, x, y })),
+      ...[0, 1, 2, 3].map((k): Command => ({ type: 'addCurve', sketch: into, id: `${id}${k + 1}`, curve: { type: 'line', a: `${id}p${k}`, b: `${id}p${(k + 1) % 4}` } })),
+    ];
+    const extrude = (id: string, from: string, prefix: string): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: from, regions: [{ outerLoop: [1, 2, 3, 4].map((k) => `${prefix}${k}`) }] }, extent: { type: 'distance', start: 0, distance: 40 }, operation: 'new' } });
+    const done = engine.execute({
+      type: 'batch',
+      commands: [
+        sketch('s'),
+        ...rectangle('s', 'r', [-20, -20], [20, 20]),
+        extrude('block', 's', 'r'),
+        sketch('t'),
+        ...rectangle('t', 'q', [100, 0], [104, 4]),
+        extrude('stand', 't', 'q'),
+        { type: 'setLink', id: 'base', bodies: ['stand'] },
+        { type: 'setLink', id: 'arm', bodies: ['block'] },
+        { type: 'setJoint', id: 'turn', joint: { type: 'revolute', parent: 'base', child: 'arm', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 0 } },
+      ],
+    });
+    if (!done.ok) throw new Error(done.error.message);
+    const XZ = { kind: 'base', plane: 'XZ' } as const;
+    // A pixel is the fill, a shade of the block, the background, or something else (a line, a
+    // blend at a rim). Along every row the fill and what lies beside it at the rim are at most
+    // three pixels of something else apart (the outline is a pixel and a half wide): nothing of
+    // the background or of another face stands between them.
+    const shade = (value: number[], color: number): boolean => {
+      const base = rgbOf(color);
+      const low = Math.max(...value.map((v, k) => (v - 0.5) / base[k]));
+      const high = Math.min(...value.map((v, k) => (v + 0.5) / base[k]));
+      return low < high && times(color, (low + high) / 2).join() === value.join();
+    };
+    const check = (label: string, args: Record<string, unknown>, after: Command | undefined, beside: 'face' | 'background') => {
+      const state = after ? (engine.preview(after) as { ok: true; state: ReturnType<Engine['getState']> }).state : engine.getState();
+      const request = imageRequest({ engine }, { width: 400, height: 300, ...args } as never, state);
+      if ('ok' in request) throw new Error(request.error.message);
+      const { model: drawn } = pictureModel(request);
+      const camera = request.camera as { from: Vec3; up: Vec3 };
+      const { rgb } = rasterPicture(drawn, camera, 400, 300);
+      const fill = rgbOf(drawn.fills.find((entry) => request.cut?.regions[drawn.fills.indexOf(entry)]?.body === 'block')?.color ?? -1);
+      const color = drawn.bodies[0].color;
+      const kind = (x: number, y: number): 'fill' | 'face' | 'background' | 'other' => {
+        const value = pixel(rgb, 400, x, y);
+        if (value.join() === fill.join()) return 'fill';
+        if (value.join() === background.join()) return 'background';
+        return shade(value, color) ? 'face' : 'other';
+      };
+      let rows = 0;
+      for (let y = 0; y < 300; y++) {
+        const kinds = Array.from({ length: 400 }, (_, x) => kind(x, y));
+        const last = kinds.lastIndexOf('fill');
+        if (last < 0) continue;
+        rows++;
+        let x = last + 1;
+        while (x < 400 && kinds[x] === 'other') x++;
+        expect(x - last - 1, `${label}, row ${y}: pixels between the fill and what is beside it`).toBeLessThanOrEqual(3);
+        expect(kinds[x], `${label}, row ${y}`).toBe(beside);
+        expect(kinds.slice(0, last).includes('background') || kinds.slice(0, last).includes('face'), `${label}, row ${y}: the fill is whole`).toBe(false);
+      }
+      expect(rows, label).toBe(300);
+    };
+    // y = 1 is cut, what lies at y < 1 is cut away: the fill x from −20 to 20, z from 0 to 40;
+    // its rim at x = 20 has the face +X beside it from iso and the background straight on
+    for (const span of [1, 0.3, 0.1]) {
+      check(`iso, ${span}`, { view: 'iso', section: { plane: XZ, offset: -1 }, detail: { at: [20, 1, 20], span } }, undefined, 'face');
+      check(`front, ${span}`, { view: 'front', section: { plane: XZ, offset: -1 }, detail: { at: [20, 1, 20], span } }, undefined, 'background');
+      // flipped: y > 1 cut away, seen from the back, where +X is on the left: the rim the other way round
+      check(`back, flipped, ${span}`, { view: 'back', section: { plane: XZ, offset: -1, flip: true }, detail: { at: [-20, 1, 20], span } }, undefined, 'background');
+    }
+    // the block turned by 0.3 about Z: its face +X meets the plane y = 1 at x = (20 − sin 0.3) / cos 0.3
+    const turned: Command = { type: 'setPose', values: { turn: 0.3 } };
+    const x = (20 - Math.sin(0.3)) / Math.cos(0.3);
+    for (const span of [1, 0.1]) {
+      check(`posed, iso, ${span}`, { view: 'iso', section: { plane: XZ, offset: -1 }, detail: { at: [x, 1, 20], span } }, turned, 'face');
+      check(`posed, front, ${span}`, { view: 'front', section: { plane: XZ, offset: -1 }, detail: { at: [x, 1, 20], span } }, turned, 'background');
+    }
+  });
+
+  it('a triangle that a cut removes whole changes no byte; a face in the plane of the cut is still drawn', () => {
+    const clip = { origin: [0, 0, 0] as Vec3, normal: [1, 0, 0] as Vec3 }; // x > 0 is cut away
+    const solid = box([-5, -5, -5], [5, 5, 5]);
+    // the box and a triangle beyond the plane, nearer the camera from the right than anything kept
+    const extra = mesh([{ corners: [[1, -4, -4], [4, -4, -4], [4, 4, 4], [1, 4, 4]], out: [1, 0, 0] }]);
+    const joined: Solid = {
+      positions: Float32Array.from([...solid.positions, ...extra.positions]),
+      triangles: Uint32Array.from([...solid.triangles, ...Array.from(extra.triangles, (index) => index + solid.positions.length / 3)]),
+      faceIds: new Uint32Array((solid.triangles.length + extra.triangles.length) / 3),
+    };
+    for (const view of [RIGHT, LEFT, ISO]) {
+      const one = rasterPicture(model([{ solid, color: PALETTE[2].color }], { clip }), view as { from: Vec3; up: Vec3 }, 200, 150).rgb;
+      const two = rasterPicture(model([{ solid: joined, color: PALETTE[2].color }], { clip }), view as { from: Vec3; up: Vec3 }, 200, 150).rgb;
+      expect(same(one, two)).toBe(true);
+    }
+    // a box whose face lies in the plane: all three corners of its triangles are on it, not cut away, and drawn
+    const flush = box([-5, -5, -5], [0, 5, 5]);
+    const { rgb } = rasterPicture(model([{ solid: flush, color: PALETTE[2].color }], { clip }), RIGHT, 200, 150);
+    // from the right the light is 0.4 along Y, 0.7 along Z and 1 along X: the face turned to +X
+    expect(pixel(rgb, 200, 100, 75)).toEqual(times(PALETTE[2].color, SHADE_FLOOR + (1 - SHADE_FLOOR) / Math.hypot(1, 0.4, 0.7)));
   });
 });

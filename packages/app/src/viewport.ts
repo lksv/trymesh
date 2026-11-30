@@ -8,7 +8,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { BACKGROUND, type Fill, type HalfSpace, type LineSet, type Picture, type PictureCamera, type PictureModel } from '@trymesh/mcp/picture';
-import { currentScale, fittedCamera, keptSide, topDown } from './camera';
+import { cameraOf, currentScale, keptSide, topDown } from './camera';
 import { stretchInView, toWorld } from './draw';
 
 // The model of a picture and its parts are shared with the picture of the server (D43) and live
@@ -423,8 +423,10 @@ export class Viewport implements View {
         eye.quaternion.copy(this.camera.quaternion);
         scale = currentScale(this.camera.zoom, this.container.clientWidth, this.container.clientHeight, width, height);
       } else {
-        // fitted to the bodies, and turned as the three vectors of the fitted camera say
-        const fitted = fittedCamera(camera.from, camera.up, model.bodies, width, height);
+        // fitted to the bodies or held at the point of a detail (D85), as the server's picture
+        // is, and turned as the three vectors of the camera say; the eye stands where it stands
+        // in a fitted view, so a detail is clipped in depth as the fitted view is
+        const fitted = cameraOf(camera, model.bodies, width, height);
         const back = new THREE.Vector3(...fitted.back);
         eye.position.set(...fitted.center).addScaledVector(back, DISTANCE);
         eye.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...fitted.right), new THREE.Vector3(...fitted.up), back));

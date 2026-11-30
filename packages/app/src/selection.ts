@@ -3,7 +3,7 @@
 // take. The view picks as it does for a click (host.pick, the ray, the hit on a body); what is
 // computed of it here (the point on an edge, the normal of a face, the nearest entity of a sketch)
 // is plain geometry with no dependency on the renderer.
-import { type EngineState, type Id, type MechanismResult, type RigidTransform, type Solid, type Vec2, type Vec3, bodyOwner, faceKey, poseNote } from '@trymesh/engine';
+import { type EngineState, type FaceName, type Id, type MechanismResult, type RigidTransform, type Solid, type Vec2, type Vec3, bodyOwner, faceKey, poseNote } from '@trymesh/engine';
 import { SPOT_REACH, type SelectedPick, type SelectionSpot, type SketchEntity, type SpotHit } from '@trymesh/mcp/get-selection';
 import { toWorld } from './draw';
 import { PICK_REACH, type ViewPick } from './host';
@@ -156,13 +156,17 @@ export function spotAt(host: SpotHost, view: Pick<View, 'pickBody' | 'projector'
   return { point: found.point, hit: found.hit, ...(note ? { pose: note.pose } : {}), modelled };
 }
 
-// Whether a spot names a thing a form previews (a body, a face or an edge of the feature `id`,
-// which the document does not have yet).
+// Whether a spot names a thing a form previews (of the feature `id`, which the document does not
+// have yet): its body, a face it made or copied (the copy tag of a pattern, or of a combine with a
+// clearance, on a body of the document too), an edge of such a face, or the plane it is (the
+// reviews of 2026-11-30: a plane and the copies were not said to be previews).
 export function namesFeature(spot: SelectionSpot, id: Id): boolean {
   const hit = spot.hit;
-  if (!hit || !('body' in hit)) return false;
+  if (!hit) return false;
+  if ('plane' in hit) return hit.plane.kind === 'plane' && hit.plane.feature === id;
   if (bodyOwner(hit.body).feature === id) return true;
-  return 'face' in hit ? hit.face.feature === id : hit.edge.a.feature === id || hit.edge.b.feature === id;
+  const made = (face: FaceName): boolean => face.feature === id || (face.copy ?? []).some((tag) => tag.pattern === id);
+  return 'face' in hit ? made(hit.face) : made(hit.edge.a) || made(hit.edge.b);
 }
 
 // Whether what a spot names is still in a state: the body with the face or the edge, the plane,

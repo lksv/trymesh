@@ -14,10 +14,10 @@ import { jointPicksFace, takeMechanismSelection, type MechanismPanel } from '../
 import { CONTROLS, type Form } from '../src/queries/controls';
 import { FEATURE_UI } from '../src/features/index';
 import type { DraftMode } from '../src/features/draft';
-import type { Command, EngineState, PatternFeature, SketchFeature, SketchOutline } from '@trymesh/engine';
+import type { Command, EngineState, FaceName, PatternFeature, SketchFeature, SketchOutline, Vec3 } from '@trymesh/engine';
 import type { AppSelection } from '@trymesh/mcp/get-selection';
 import { callTool } from '@trymesh/mcp';
-import { type SpotHost, spotAt } from '../src/selection';
+import { type SpotHost, namesFeature, spotAt } from '../src/selection';
 import type { SketchContext } from '../src/sketch-mode';
 import type { PanelHost } from '../src/host';
 import { emptyDocument, emptySketch, entryInput } from '@trymesh/engine';
@@ -868,5 +868,47 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
       bridgeUrl.value = '';
       await bridge.close();
     }
+  });
+});
+
+describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
+  const DISTANCE = 'Distance (mm or an expression; negative = against the normal)';
+  const at = (x: number, y: number, z = 0) => client([x, y, z]);
+  const selection = (h: Harness): AppSelection => (h.app as { selection(): AppSelection }).selection();
+
+  // carbon 24: the pointer over the preview of a form never said `preview`
+  it('the pointer over the preview of a new feature says so, as the click does', async () => {
+    const h = (harness = await startApp());
+    h.press('toolbar', 'Sketch');
+    h.press('panel', 'XY');
+    h.press('toolbar', 'Rectangle');
+    h.click(at(0, 0));
+    h.click(at(40, 30));
+    h.press('toolbar', 'Finish sketch');
+    h.press('toolbar', 'Extrude');
+    h.type(h.field(DISTANCE), '20');
+    h.timers();
+    h.move(at(20, 15, 20)); // the top of the preview
+    const s = selection(h);
+    expect(s.mode).toMatchObject({ kind: 'form', type: 'extrude', editing: false });
+    expect(s.pointer).toMatchObject({ hit: { body: 'e1', face: { feature: 'e1', role: 'endCap' } }, preview: true });
+    h.press('panel', 'OK');
+    expect(selection(h).pointer?.preview).toBeUndefined();
+  });
+
+  // carbon 24: a plane a form previews, and a face or an edge a pattern or a combine copies onto a
+  // body of the document, were not said to be previews
+  it('a plane and the copies of the previewed feature are named by it', () => {
+    const plane = { point: [0, 0, 5] as Vec3, hit: { plane: { kind: 'plane' as const, feature: 'p1' }, normal: [0, 0, 1] as Vec3 } };
+    expect(namesFeature(plane, 'p1')).toBe(true);
+    expect(namesFeature(plane, 'p2')).toBe(false);
+    expect(namesFeature({ ...plane, hit: { plane: { kind: 'base', plane: 'XY' }, normal: [0, 0, 1] } }, 'p1')).toBe(false);
+    const copied = { feature: 'h1', role: 'holeWall', copy: [{ pattern: 'pat1', index: 2 }] } as unknown as FaceName;
+    const top = { feature: 'e1', role: 'endCap' } as unknown as FaceName;
+    const face = { point: [0, 0, 0] as Vec3, hit: { body: 'e1', face: copied, planar: false, normal: [1, 0, 0] as Vec3 } };
+    expect(namesFeature(face, 'pat1')).toBe(true);
+    expect(namesFeature(face, 'pat2')).toBe(false);
+    expect(namesFeature({ point: [0, 0, 0], hit: { body: 'e1', edge: { a: top, b: copied }, kind: 'circle' } }, 'pat1')).toBe(true);
+    expect(namesFeature({ point: [0, 0, 0], hit: { body: 'e1', face: top, planar: true, normal: [0, 0, 1] } }, 'pat1')).toBe(false);
   });
 });

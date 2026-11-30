@@ -56,8 +56,9 @@ export interface SketchEntity {
 //   that move the model, with their values): `point` and the normal of the face are where the view
 //   drew them, and `modelled` gives both as modelled, in the coordinates the commands take. Not
 //   for a plane, which a pose does not move.
-// - `preview`: the hit names the feature a form previews (its body, face or edge), which the
-//   document does not have until the form is confirmed.
+// - `preview`: the hit names the feature a form previews (its body, a face it made or copied, an
+//   edge of such a face, or its plane), which the document does not have until the form is
+//   confirmed; of the click and of the pointer alike.
 // - `stale`: something the click named (its body, face, edge, plane, sketch or the nearest entity)
 //   is no longer in the document (an undo, a removal, another document): only the point is left,
 //   and the mark is removed from the view.
@@ -110,9 +111,12 @@ declare module './host' {
 
 export const GET_SELECTION_ARGS = {} as const satisfies ArgSpecs;
 
-// Numbers of the answer to six decimal places, as the tool query rounds them.
+// Numbers of the answer to six decimal places, as the tool query rounds them; from 2^53 / 1e6 on a
+// double has no millionths left to cut and the number stays as it is (`round` of tools.ts, not
+// imported: tools.ts reaches this module through api.ts and the registry of operations).
 function rounded(value: unknown): Json {
   if (typeof value === 'number') {
+    if (Math.abs(value) >= 2 ** 53 / 1e6) return value;
     const r = Math.round(value * 1e6) / 1e6;
     return r === 0 ? 0 : r;
   }

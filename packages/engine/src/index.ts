@@ -74,7 +74,7 @@ export { argText, checkArgs, specProblems } from './query/check';
 export { SCHEMA_PENDING, SCHEMA_VERSION, UPGRADES, type UpgradeStep } from './schema';
 export { DOCUMENT_SECTIONS, SECTION_INFO, type SectionName, namedBySections, takenOver } from './sections/index';
 export type { SectionFieldSpec, SectionInfo } from './sections/spec';
-export { DENSITY, MASS, bodyPropertiesWithoutBody, partName, printedBodies } from './sections/body-properties';
+export { DENSITY, MASS, TEXT_LIMIT, bodyPropertiesWithoutBody, partName, printedBodies } from './sections/body-properties';
 export { type Carried, JOINT_DRIVE_FIELDS, JOINT_FIELDS, LIMIT_TOLERANCE, type PoseNote, blockingJoints, carriedBy, poseNote, poseOfBody } from './sections/mechanism';
 export { MECHANISM_ARGS, type MechanismAnswer } from './query/mechanism';
 export { PARTS_LIST_ARGS, type HardwareRow, type HoleCount, type PartRow, type PartsList, type PartsSum, holeCounts } from './query/parts-list';

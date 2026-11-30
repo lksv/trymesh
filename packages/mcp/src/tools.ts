@@ -70,6 +70,8 @@ import {
   printedBodies,
   sketchTool,
   takenOver,
+  MESH_LIMITS,
+  TEXT_LIMIT,
 } from '@trymesh/engine';
 import { apiLookup } from './api';
 
@@ -123,7 +125,12 @@ export type ToolAnswer = { kind: 'data'; data: Json } | { kind: 'files'; layout:
 // An error of a call: a wrong argument, an unknown sketch. It goes back to the caller as text.
 export class ToolError extends Error {}
 
-const round = (value: number): number => Math.round(value * 1e6) / 1e6 + 0;
+// A number to six decimal places, as the tools give numbers to the AI. From 2^53 / 1e6 (about 9e9)
+// on a double has no millionths left to cut, so the number stays as it is: multiplying and dividing
+// would only change its last bit, and from about 1.8e302 the product would be Infinity, which JSON
+// writes as null (codex 39, and its review).
+const ROUND_LIMIT = 2 ** 53 / 1e6;
+export const round = (value: number): number => (Math.abs(value) >= ROUND_LIMIT ? value : Math.round(value * 1e6) / 1e6 + 0);
 // The result of a query as a tool prints it: numbers to six decimal places, as the tools round
 // geometry. A key the query lists in `significant` gets that many significant digits instead, for
 // values that are small on purpose (a volume above a small threshold must not round to zero).
@@ -1010,6 +1017,27 @@ const holdsText = (holds: Record<string, number>): string =>
     .map(([kind, count]) => `${count} ${HELD[kind][count === 1 ? 0 : 1]}`)
     .join(', ');
 
+// Whether an addMesh passes the checks the engine makes before it decodes the mesh (codex 37: an
+// addMesh with an empty mesh was counted as a change and ended a form in the app), as `addMesh`
+// and `entry` of sections/meshes.ts make them: no field the command or the mesh does not have
+// (D86); an ID a new entry may have (`newId`: a text, not empty, without `/`, not `origin`, no
+// property every object has) that the section does not have yet; a name that is none or a name
+// by `label` (not empty, without spaces at its ends, at most TEXT_LIMIT characters); `positions`
+// and `triangles` texts, not empty (no mesh is empty), the triangles within the limit of a stored
+// mesh. Only data the engine refuses once decoded pass here and are counted as a change.
+function addMeshShape(command: Extract<Command, { type: 'addMesh' }>, meshes: Document['meshes']): boolean {
+  const only = (o: object, fields: string[]): boolean => Object.entries(o).every(([key, value]) => fields.includes(key) || value === undefined);
+  const { id, mesh } = command as { id: unknown; mesh: unknown };
+  if (!only(command, ['type', 'id', 'mesh'])) return false;
+  if (typeof id !== 'string' || id === '' || id.includes('/') || id === 'origin' || id in Object.prototype || Object.prototype.hasOwnProperty.call(meshes, id)) return false;
+  if (typeof mesh !== 'object' || mesh === null || Array.isArray(mesh)) return false;
+  const o = mesh as Record<string, unknown>;
+  if (!only(o, ['name', 'positions', 'triangles'])) return false;
+  const label = (v: unknown): boolean => typeof v === 'string' && v !== '' && v === v.trim() && v.length <= TEXT_LIMIT;
+  if (o.name !== undefined && !label(o.name)) return false;
+  return typeof o.positions === 'string' && o.positions !== '' && typeof o.triangles === 'string' && o.triangles !== '' && o.triangles.length <= 16 * MESH_LIMITS.triangles;
+}
+
 // Whether the call of a tool from MUTATING would change the document now. The app asks before the
 // call, to cancel an operation in progress only when the document really changes.
 export function changesDocument(engine: Engine, name: string, args: Record<string, unknown>): boolean {
@@ -1025,10 +1053,11 @@ export function changesDocument(engine: Engine, name: string, args: Record<strin
   const content = (feature: Feature): string => JSON.stringify(feature.type === 'sketch' ? { ...feature, solved: undefined } : feature);
   const changes = (command: Command): boolean => {
     // a stored mesh is decided without a preview, which would check megabytes once more before the
-    // command does: added under a free ID, removed when the section has it and nothing places it
-    // (a command the engine then refuses is counted as a change)
+    // command does: added when it passes what the engine checks before it decodes the mesh (data
+    // the engine refuses once decoded are counted as a change), removed when the section has it
+    // and nothing places it
     const { meshes, features } = state.document;
-    if (command.type === 'addMesh') return typeof command.id === 'string' && !Object.prototype.hasOwnProperty.call(meshes, command.id);
+    if (command.type === 'addMesh') return addMeshShape(command, meshes);
     if (command.type === 'removeMesh') return typeof command.id === 'string' && Object.prototype.hasOwnProperty.call(meshes, command.id) && !features.some((f) => f.type === 'mesh' && f.mesh === command.id);
     const result = engine.preview(command);
     if (!result.ok) return false;

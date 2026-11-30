@@ -3,12 +3,13 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, sy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch } from '@trymesh/engine';
-import { apiLookup, engineTypes } from '../src/api';
+import { type Command, type Engine, type SketchFeature, type SketchResult, emptySketch, storedMesh } from '@trymesh/engine';
+import { apiLookup, commandTypes, engineTypes } from '../src/api';
 import { startBridge } from '../src/bridge';
 import { type BridgeStatus, connectBridge } from '../src/bridge-client';
 import { writeExport, writeWhole } from '../src/export-writer';
-import { DOCUMENT_REPLACED, callTool, openEndAdvice } from '../src/tools';
+import { getSelection } from '../src/get-selection';
+import { DOCUMENT_REPLACED, callTool, changesDocument, openEndAdvice, round } from '../src/tools';
 import { connect, newEngine } from './kit';
 
 // The disk of the tests of the files of the server (the last block): a write or a read of a path
@@ -574,6 +575,163 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
       expect(names(s.engine.save())).toEqual(['a=1', 'b=3']);
     } finally {
       await s.close();
+    }
+  });
+});
+
+describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
+  // codex 39: a number was rounded by multiplying it by a million first; from about 1.8e302 the
+  // product was Infinity, which JSON writes as null
+  it('a number too large to round is given as it is, not as null', async () => {
+    const engine = newEngine();
+    expect(callTool(engine, 'execute', { command: { type: 'setParameter', name: 'big', expr: '1e305' } }).ok).toBe(true);
+    const answer = (name: string): any => JSON.parse(JSON.stringify((callTool(engine, name) as { result: unknown }).result));
+    expect(answer('get_model').parameters).toEqual({ big: 1e305 });
+    expect(answer('get_parameters').parameters).toMatchObject([{ name: 'big', expr: '1e305', value: 1e305 }]);
+    // the one function of the tools, which the report of import_mesh is rounded by as well
+    expect([round(1e305), round(-1e305), round(1.23456789), round(-1e-9)]).toEqual([1e305, -1e305, 1.234568, 0]);
+    expect(Object.is(round(-1e-9), 0)).toBe(true);
+    // from 2^53 / 1e6 on there are no millionths to cut: multiplying and dividing changed the last bit
+    expect([round(24921627181.829174), round(-24921627181.829174), round(9e9 + 0.1234567)]).toEqual([24921627181.829174, -24921627181.829174, 9000000000.123457]);
+    // get_selection rounds the answer of the app the same way
+    const selection = { mode: { kind: 'model' }, click: { point: [1e305, 0.1234567, 24921627181.829174] } };
+    const outcome = await getSelection.run({ selection: { selection: () => selection } } as never, {} as never, engine.getState(), [] as never);
+    expect(outcome).toEqual({ ok: true, result: { kind: 'data', data: { mode: { kind: 'model' }, click: { point: [1e305, 0.123457, 24921627181.829174] } } } });
+  });
+
+  // carbon 15: the line of insert said its bodies were `<id>/<number>` after its summary said `<feature>/<its ID there>`
+  it('describe_api says what a body made by a feature is called without contradicting the summary', () => {
+    const text = apiLookup({ section: 'features' });
+    if (!text.ok) throw new Error(text.error);
+    const line = (type: string): string => text.text.split('\n').find((row) => row.startsWith(`- ${type} (`)) ?? '';
+    expect(line('insert')).toContain('A body is `<feature>/<its ID there>`');
+    expect(line('insert')).not.toContain('<number>');
+    expect(line('insert')).toContain('May create bodies with the IDs `<id>/<local name>`, the local name as its summary says.');
+    expect(line('pattern')).toContain('the copies are new bodies `<pattern>/<number>`');
+    expect(line('pattern')).toContain('May create bodies with the IDs `<id>/<local name>`');
+  });
+
+  // review P3.2: the union Command was read up to `batch`, so a command added after it was missing
+  // from describe_api { command }; the table is typed, so a command without its row does not compile
+  it('describe_api finds every command of the union, also one after batch', async () => {
+    const ALL: { [K in Command['type']]: true } = {
+      addFeature: true, removeFeature: true, moveFeature: true, renameFeature: true, setSuppressed: true, updateFeature: true, setField: true,
+      setParameter: true, renameParameter: true, removeParameter: true, setCheck: true, renameCheck: true, removeCheck: true, setSketchPlane: true,
+      addPoint: true, addCurve: true, removeEntity: true, setConstruction: true, setCurvePoint: true, addConstraint: true, removeConstraint: true,
+      setConstraintValue: true, dragPoint: true, addExternal: true, updateExternal: true, removeExternal: true, setBodyProperties: true,
+      setBodyMaterial: true, removeBodyProperties: true, setLink: true, removeLink: true, setJoint: true, removeJoint: true, setPose: true,
+      addMesh: true, removeMesh: true, addDocument: true, replaceDocument: true, removeDocument: true, batch: true,
+    };
+    expect([...commandTypes()].sort()).toEqual(Object.keys(ALL).sort());
+    // the same types with batch no longer the last member: the union is read up to its end
+    const end = "  | { type: 'removeDocument'; id: Id }\n  // composite\n  | { type: 'batch'; commands: Command[] };";
+    expect(engineTypes()).toContain(end);
+    const moved = engineTypes().replace(end, "  // composite\n  | { type: 'batch'; commands: Command[] }\n  | { type: 'removeDocument'; id: Id };");
+    vi.resetModules();
+    vi.doMock('../../engine/src/types.ts?raw', () => ({ default: moved }));
+    try {
+      const api = await import('../src/api');
+      expect(api.commandTypes().sort()).toEqual(Object.keys(ALL).sort());
+      expect(api.apiLookup({ command: 'removeDocument' })).toMatchObject({ ok: true, text: expect.stringContaining("{ type: 'removeDocument'; id: Id };") });
+    } finally {
+      vi.doUnmock('../../engine/src/types.ts?raw');
+      vi.resetModules();
+    }
+  });
+
+  // codex 37: an addMesh with an empty mesh was counted as a change, and the app ended its form for
+  // a command the engine then refused
+  it('changesDocument judges a bare addMesh by the checks the engine makes before it decodes the mesh', () => {
+    // a tetrahedron, each face turned outwards: a closed solid the engine takes
+    const tetra = storedMesh({ positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10]), triangles: new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]) });
+    const mesh = { positions: tetra.positions, triangles: tetra.triangles };
+    // the same data cut short: texts of base64 the engine refuses only once it has decoded them
+    const broken = { positions: tetra.positions.slice(0, 8), triangles: tetra.triangles };
+    // Each row on a fresh engine (with the stored mesh `taken`): what changesDocument answers before
+    // the call against what execute then does. They may differ only where the engine refuses data
+    // once decoded (`decoded`), which changesDocument does not decode on purpose: it would check
+    // megabytes once more before the command does. Any other difference is a rule of the engine
+    // that addMeshShape no longer mirrors; one where changesDocument says false and the command
+    // changes the document is the worse kind (the app would keep a form open over a changed model).
+    const ROWS: { row: string; command: Record<string, unknown>; decoded?: true }[] = [
+      { row: 'a valid mesh', command: { id: 'm', mesh } },
+      { row: 'the name undefined', command: { id: 'm', mesh: { ...mesh, name: undefined } } },
+      { row: "the name 'ok'", command: { id: 'm', mesh: { ...mesh, name: 'ok' } } },
+      { row: "the name ' x'", command: { id: 'm', mesh: { ...mesh, name: ' x' } } },
+      { row: 'the name empty', command: { id: 'm', mesh: { ...mesh, name: '' } } },
+      { row: 'a name of 200 characters', command: { id: 'm', mesh: { ...mesh, name: 'n'.repeat(200) } } },
+      { row: 'a name of 201 characters', command: { id: 'm', mesh: { ...mesh, name: 'n'.repeat(201) } } },
+      { row: 'the name null', command: { id: 'm', mesh: { ...mesh, name: null } } },
+      { row: 'the name a number', command: { id: 'm', mesh: { ...mesh, name: 3 } } },
+      { row: 'an extra key of the command, undefined', command: { id: 'm', mesh, extra: undefined } },
+      { row: 'an extra key of the command', command: { id: 'm', mesh, extra: 1 } },
+      { row: 'an extra key of the mesh, undefined', command: { id: 'm', mesh: { ...mesh, colour: undefined } } },
+      { row: 'an extra key of the mesh', command: { id: 'm', mesh: { ...mesh, colour: 'red' } } },
+      { row: 'the ID constructor', command: { id: 'constructor', mesh } },
+      { row: 'the ID __proto__', command: { id: '__proto__', mesh } },
+      { row: 'the ID origin', command: { id: 'origin', mesh } },
+      { row: 'the ID a/b', command: { id: 'a/b', mesh } },
+      { row: 'the ID empty', command: { id: '', mesh } },
+      { row: 'the ID a number', command: { id: 3, mesh } },
+      { row: 'the ID taken', command: { id: 'taken', mesh } },
+      { row: 'the mesh empty', command: { id: 'm', mesh: {} } },
+      { row: 'the positions empty', command: { id: 'm', mesh: { ...mesh, positions: '' } } },
+      { row: 'the triangles empty', command: { id: 'm', mesh: { ...mesh, triangles: '' } } },
+      { row: 'the positions missing', command: { id: 'm', mesh: { triangles: mesh.triangles } } },
+      { row: 'the mesh a list', command: { id: 'm', mesh: [] } },
+      { row: 'the data cut short', command: { id: 'm', mesh: broken }, decoded: true },
+    ];
+    const seen = ROWS.map(({ row, command, decoded }) => {
+      const fresh = (): Engine => {
+        const engine = newEngine();
+        expect(engine.execute({ type: 'addMesh', id: 'taken', mesh }).ok).toBe(true);
+        return engine;
+      };
+      const full = { type: 'addMesh', ...command } as unknown as Command;
+      const said = changesDocument(fresh(), 'execute', { command: full });
+      const done = fresh().execute(full).ok;
+      return { row, said, done: decoded ? !done : done };
+    });
+    expect(seen.filter((r) => r.said !== r.done)).toEqual([]);
+    // the rows counted as a change: those that change the document, and the data refused once
+    // decoded, the known limit
+    expect(seen.filter((r) => r.said).map((r) => r.row)).toEqual(['a valid mesh', 'the name undefined', "the name 'ok'", 'a name of 200 characters', 'an extra key of the command, undefined', 'an extra key of the mesh, undefined', 'the data cut short']);
+  });
+
+  // carbon 27: import_mesh stored the mesh under the name given, but the feature of `next` was named by the file
+  it('import_mesh names the feature of next by the name given, else by the stem of the file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'trymesh-review-mesh-'));
+    const s = await connect();
+    try {
+      const maker = newEngine();
+      const box = maker.execute({
+        type: 'batch',
+        commands: [
+          { type: 'addFeature', feature: { ...emptySketch('s', 's', { kind: 'base', plane: 'XY' }) } },
+          { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 5 },
+          { type: 'addFeature', feature: { id: 'd', name: 'd', suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start: 0, distance: 10 }, operation: 'new' } },
+        ],
+      });
+      expect(box.ok).toBe(true);
+      const file = join(dir, 'raw_vendor_export_rev9.stl');
+      await writeFile(file, maker.exportMesh('stl', ['d']));
+      const named = await s.call('import_mesh', { path: file, name: 'NEMA 17 Stepper' });
+      expect(named.error).toBeUndefined();
+      expect(s.engine.getState().document.meshes[named.mesh].name).toBe('NEMA 17 Stepper');
+      expect(named.next.command.commands[0].feature).toMatchObject({ id: 'raw_vendor_export_rev9', name: 'NEMA 17 Stepper' });
+      const plain = await s.call('import_mesh', { path: file });
+      expect(plain.next.command.commands[0].feature).toMatchObject({ id: 'raw_vendor_export_rev9_2', name: 'raw_vendor_export_rev9' });
+      // a name with spaces at its ends is trimmed, as the name of a file is, for the stored mesh and the feature alike
+      const padded = await s.call('import_mesh', { path: file, name: '  Motor ' });
+      expect(padded.error).toBeUndefined();
+      expect([s.engine.getState().document.meshes[padded.mesh].name, padded.next.command.commands[0].feature.name]).toEqual(['Motor', 'Motor']);
+      // one that is empty without them is an error of the call, and nothing is stored
+      const meshes = Object.keys(s.engine.getState().document.meshes).length;
+      expect(await s.call('import_mesh', { path: file, name: '   ' })).toEqual({ error: expect.stringMatching(/argument "name": the name is empty/) });
+      expect(Object.keys(s.engine.getState().document.meshes).length).toBe(meshes);
+    } finally {
+      await s.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 });

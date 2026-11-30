@@ -81,7 +81,7 @@ The docs are living documents kept good enough to repeat the implementation from
 | File | Content |
 |---|---|
 | `docs/requirements.md` | What the PoC must do, validation scenarios |
-| `docs/decisions.md` | Overview table of decisions D1 to D87 and the short ones in full (D38 to D72 and D76 link to the designs of the packages of D36, D85 to its design in `docs/decisions/`), with reasons and alternatives |
+| `docs/decisions.md` | Overview table of decisions D1 to D88 and the short ones in full (D38 to D72 and D76 link to the designs of the packages of D36, D85 to its design in `docs/decisions/`), with reasons and alternatives |
 | `docs/decisions/` | Decisions too long for the overview: `D35-robot-joint.md`, and `D36-order-after-d35.md`, the order of work ahead, and `D85-picture-detail/`, the design of the view of a detail and the shade of the server's picture (with its contract and spike record) |
 | `docs/d36/` | Plan of the work of D36: work packages, map of dependencies and shared places, the design of each package, and the reviews over the whole set (`cross-review.md`, for step 6 `6-cross-review.md`) |
 | `docs/gridfinity/` | The designs of the eight medium findings of the Gridfinity session of 2026-11-26 (D77 to D84), their reviews, and the README with the state |

@@ -5,7 +5,7 @@ import { readDocumentFile } from '../src/features/insert';
 import { importFile } from '../src/features/mesh';
 import { openOutline } from '../src/panels/outline-draft';
 import type { SketchHost, SketchMode } from '../src/sketch-mode';
-import { FIRST_DIRECTION, SECOND_DIRECTION, axisRows } from '../src/axis-picker';
+import { FIRST_DIRECTION, SECOND_DIRECTION, axisFaceText, axisRows } from '../src/axis-picker';
 import { entryEntities, unlistedLabel } from '../src/references';
 import { fullTurn } from '../src/sketch-tools/pattern';
 import { selected } from '../src/panels/args';
@@ -14,13 +14,17 @@ import { jointPicksFace, takeMechanismSelection, type MechanismPanel } from '../
 import { CONTROLS, type Form } from '../src/queries/controls';
 import { FEATURE_UI } from '../src/features/index';
 import type { DraftMode } from '../src/features/draft';
-import type { Command, EngineState, PatternFeature, SketchFeature, SketchOutline } from '@trymesh/engine';
+import type { Command, EngineState, FaceName, PatternFeature, SketchFeature, SketchOutline } from '@trymesh/engine';
 import type { AppSelection } from '@trymesh/mcp/get-selection';
 import { callTool } from '@trymesh/mcp';
 import { type SpotHost, spotAt } from '../src/selection';
 import type { SketchContext } from '../src/sketch-mode';
 import type { PanelHost } from '../src/host';
-import { emptyDocument, emptySketch, entryInput } from '@trymesh/engine';
+import { PATTERN_COUNT, emptyDocument, emptySketch, entryInput } from '@trymesh/engine';
+import { planeText } from '../src/features/plane';
+import { expressionProblem, fieldProblem, fieldText, parseField } from '../src/fields';
+import { COLOR } from '../src/draw';
+import { faceLabel } from '../src/issue-text';
 import { SKETCH_TOOL_UI, type SketchPlaceTool } from '../src/sketch-tools';
 import { type Harness, client, outside, startApp } from './app-kit';
 
@@ -110,7 +114,8 @@ describe('the inserted document: the review of D62', () => {
 });
 
 describe('the axis of a round face in the app (D60)', () => {
-  const host = { featureNames: (id: string) => ({ e: 'Boss' })[id], bodyName: (id: string) => `body ${id}`, nameOf: (id: string) => id } as unknown as PanelHost;
+  const featureNames = (id: string): string | undefined => ({ e: 'Boss' })[id];
+  const host = { featureNames, faceLabel: (name: FaceName) => faceLabel(name, featureNames), bodyName: (id: string) => `body ${id}`, nameOf: (id: string) => id } as unknown as PanelHost;
   const options = (rows: HTMLElement[]): string[] => Array.from(rows[0].querySelectorAll('option')).map((option) => option.value);
   const PIN = { kind: 'face', body: 'b', face: { feature: 'e', role: 'side', curve: 'k' } } as const;
 
@@ -154,6 +159,7 @@ describe('the axis of a round face in the app: the review of D60', () => {
     view: () => ({ evaluation: { faceSurfaces: [{ kind: 'cylinder' }, { kind: 'sphere' }], bodies: {} } }),
     say: (text: string) => void said.push(text),
     featureNames: (id: string) => ({ e: 'Boss', n: 'Pins' })[id],
+    faceLabel: (name: FaceName) => faceLabel(name, (id) => ({ e: 'Boss', n: 'Pins' })[id]),
     bodyName: (id: string) => `body ${id}`,
     nameOf: (id: string) => id,
   } as unknown as PanelHost;
@@ -868,5 +874,194 @@ describe('the reviews of 2026-11-30: a document replaced under a file being read
       bridgeUrl.value = '';
       await bridge.close();
     }
+  });
+});
+
+describe('the reviews of 2026-11-30: the forms and the display of the app', () => {
+  const status = (h: Harness): string => h.document.getElementById('status')?.textContent ?? '';
+  const exec = (h: Harness, ...commands: Command[]): void => {
+    const result = h.engine.execute({ type: 'batch', commands });
+    if (!result.ok) throw new Error(result.error.message);
+  };
+  const disc = (id: string, start: number): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start, distance: 10 }, operation: 'new' } });
+  const sketch: Command[] = [
+    { type: 'addFeature', feature: emptySketch('s', 's', { kind: 'base', plane: 'XY' }) },
+    { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 5 },
+  ];
+  const checkbox = (h: Harness, text: string): HTMLInputElement => {
+    const label = Array.from(h.document.querySelectorAll<HTMLLabelElement>('#panel label.check')).find((candidate) => candidate.textContent === text);
+    if (!label) throw new Error(`no checkbox "${text}"`);
+    return label.querySelector('input') as HTMLInputElement;
+  };
+  const boxes = (h: Harness): string[] => Array.from(h.document.querySelectorAll<HTMLLabelElement>('#panel label.check')).map((label) => `${(label.querySelector('input') as HTMLInputElement).checked ? '[x]' : '[ ]'} ${label.textContent}`);
+
+  // X38
+  it('the insert form lists a chosen body a revision dropped, so that it can be unticked', async () => {
+    const h = (harness = await startApp());
+    const box = (id: string, start: number) => ({ id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['c'] }] }, extent: { type: 'distance', start, distance: 2 }, operation: 'new' });
+    const s = { ...emptySketch('s', 'S', { kind: 'base', plane: 'XY' }), curves: { c: { type: 'circle', center: 'origin' } }, radii: { c: 5 } };
+    const both = { ...emptyDocument(), features: [s, box('One', 0), box('Two', 10)] };
+    exec(h, { type: 'addDocument', id: 'a', document: both as never }, { type: 'addFeature', feature: { id: 'I', name: 'Part', suppressed: false, type: 'insert', document: 'a', placement: { frame: { kind: 'base', plane: 'XY' } }, bodies: ['Two'] } as never });
+    exec(h, { type: 'replaceDocument', id: 'a', document: { ...both, features: [s, box('One', 0)] } as never });
+    expect(h.engine.getState().evaluation.features.I.bodies).toEqual([]);
+    h.row('Part').dispatchEvent(new (h.document.defaultView as unknown as typeof globalThis).MouseEvent('dblclick'));
+    expect(boxes(h)).toEqual(['[ ] One', '[x] Two (missing)']);
+    checkbox(h, 'Two (missing)').click();
+    expect(boxes(h)).toEqual(['[ ] One']);
+    // the one body there ticked: every body, no list, and with one body nothing to choose
+    checkbox(h, 'One').click();
+    expect(boxes(h)).toEqual([]);
+    h.press('panel', 'OK');
+    expect(h.engine.getState().document.features.find((f) => f.id === 'I')).not.toHaveProperty('bodies');
+    expect(h.engine.getState().evaluation.features.I.bodies).toEqual(['I/One']);
+  });
+
+  // X06
+  it('Combine opens with one body and a pattern of it, and takes every copy of the pattern as the tool', async () => {
+    const h = (harness = await startApp());
+    h.press('toolbar', 'Combine');
+    expect(status(h)).toBe('A combine needs two bodies, or a body and a pattern of a body. Create them first.');
+    exec(h, ...sketch, disc('e', 0));
+    h.press('toolbar', 'Combine');
+    expect(status(h)).toBe('A combine needs two bodies, or a body and a pattern of a body. Create them first.');
+    // a count of 1: the pattern makes no copy yet, and a combine over its copies follows a later count
+    exec(h, { type: 'addFeature', feature: { id: 'P', name: 'P', suppressed: false, type: 'pattern', source: { type: 'body', body: 'e' }, transform: { type: 'linear', direction: { kind: 'base', axis: 'X' }, count: 1, span: { type: 'spacing', spacing: 20 } } } as never });
+    h.press('toolbar', 'Combine');
+    expect(h.document.querySelector('#panel h2:last-of-type')?.textContent).toBe('New combine');
+    h.choose('Target', 'e');
+    checkbox(h, 'All copies of P (0 now)').click();
+    h.press('panel', 'OK');
+    const combine = h.engine.getState().document.features.find((f) => f.type === 'combine');
+    expect(combine).toMatchObject({ target: 'e', tools: [{ copiesOf: 'P' }] });
+    expect(h.engine.getState().evaluation.features[combine?.id as string].status).not.toBe('error');
+  });
+
+  // X36
+  it('a joint renamed in its form keeps the numbers nobody typed, its expressions too; another unit reads the field', async () => {
+    const h = (harness = await startApp());
+    exec(
+      h,
+      { type: 'setParameter', name: 'reach', expr: '0.0000123456789' },
+      ...sketch,
+      disc('e', 0),
+      disc('f', 20),
+      { type: 'setLink', id: 'A', bodies: ['e'] },
+      { type: 'setLink', id: 'B', bodies: ['f'] },
+      { type: 'setJoint', id: 'J', joint: { type: 'prismatic', parent: 'A', child: 'B', axis: { kind: 'base', axis: 'Z' }, lower: 0, upper: 'reach', value: 0.0000004, effort: 0.00000012 } as never },
+    );
+    const joint = () => h.engine.getState().document.mechanism.joints.J as unknown as Record<string, unknown>;
+    const edit = () => (h.document.querySelector('#panel .mech-joint button') as HTMLButtonElement).click();
+    edit();
+    // the field of the form (the first of the label is the field of the pose in the tree)
+    const travel = (): HTMLInputElement => h.field('Travel (mm or an expression)', 1) as HTMLInputElement;
+    expect(travel().value).toBe('0');
+    h.type(h.field('Name (empty: the ID)'), 'Renamed');
+    h.press('panel', 'OK');
+    expect(joint()).toMatchObject({ name: 'Renamed', value: 0.0000004, upper: 0.0000123456789, effort: 0.00000012, expressions: { upper: 'reach' } });
+    // a number typed is read as typed
+    edit();
+    h.type(travel(), '0.000001');
+    h.press('panel', 'OK');
+    expect(joint()).toMatchObject({ value: 0.000001 });
+    // a slide made a revolute joint: the value 0 its field shows now is degrees, not the millimetres stored
+    exec(h, { type: 'setPose', values: { J: 0.0000004 } });
+    edit();
+    h.choose('Kind', 'revolute');
+    expect((h.field('Angle (° or an expression in radians)') as HTMLInputElement).value).toBe('0');
+    h.press('panel', 'OK');
+    expect(joint()).toMatchObject({ type: 'revolute', value: 0 });
+  });
+
+  // C13
+  it('before the first feature the view draws no thread of the model', async () => {
+    const h = (harness = await startApp());
+    exec(
+      h,
+      { type: 'addFeature', feature: { id: 'p', name: 'Plane', suppressed: false, type: 'plane', base: { kind: 'base', plane: 'XY' }, offset: 5 } as never },
+      ...sketch,
+      disc('e', 0),
+      { type: 'addFeature', feature: { id: 'm10', name: 'm10', suppressed: false, type: 'thread', body: 'e', faces: [{ feature: 'e', role: 'side', curve: 'k' }], modelled: false, diameter: 10, pitch: 1.5, hand: 'right', direction: 'backward', label: 'M10' } as never },
+    );
+    expect(h.engine.getState().evaluation.threads.length).toBeGreaterThan(0);
+    expect((h.app as unknown as PanelHost).stateBefore(0).evaluation.threads).toEqual([]);
+    // the plane at the start of the timeline edited with an offset the engine refuses: the view shows the state before it
+    h.row('Plane').dispatchEvent(new (h.document.defaultView as unknown as typeof globalThis).MouseEvent('dblclick'));
+    h.type(h.field('Offset along the normal (mm or an expression)'), 'no_such_parameter');
+    h.timers();
+    expect(h.view.scene.bodies).toEqual([]);
+    expect(h.view.scene.lines.filter((set) => set.color === COLOR.thread && set.segments.length > 0)).toEqual([]);
+  });
+
+  // C14
+  it('a face of a pocket is named as one wherever a panel or a form names a face', async () => {
+    const h = (harness = await startApp());
+    exec(h, ...sketch, disc('e', 0), disc('t', 5), { type: 'addFeature', feature: { id: 'c', name: 'Pocket', suppressed: false, type: 'combine', operation: 'difference', target: 'e', tools: ['t'], keepTools: true, clearance: 0.2 } as never });
+    const host = h.app as unknown as PanelHost;
+    const pocket: FaceName = { feature: 't', role: 'side', curve: 'k', copy: [{ pattern: 'c', index: 1 }] };
+    const label = 't – side, in the pocket of tool 1 of Pocket';
+    expect(host.faceLabel(pocket)).toBe(label);
+    expect(axisFaceText(host, 'e', pocket)).toBe(`the face ${label} of e`);
+    expect(planeText(host, { kind: 'face', body: 'e', face: pocket })).toBe(`face ${label} (e)`);
+    expect(axisRows(host, { kind: 'face', body: 'e', face: pocket }, [], () => undefined, '').map((row) => row.textContent)).toContain(`Face: ${label} (e)`);
+  });
+
+  // C20
+  it('a number too large to be finite is no number in a field, and a count of a pattern tool is a whole number from 1', async () => {
+    expect(parseField('1e500', 'mm')).toBe('1e500');
+    expect(parseField('-1e500', 'rad')).toBe('-1e500');
+    expect(fieldText('1e500', 'mm')).toBe('1e500');
+    expect(expressionProblem('1e500', 'number', [])).toBe('1e500 is not a finite number');
+    expect(expressionProblem('2 * 1e500', 'number', [])).toBe('1e500 is not a finite number');
+    expect(expressionProblem('x1e500 * 2', 'number', ['x1e500'])).toBeUndefined();
+    expect(fieldProblem('2.5', 'count', [], PATTERN_COUNT)).toBe('Count: the value 2.5 is not an integer');
+    expect(fieldProblem('0', 'count', [], PATTERN_COUNT)).toMatch(/^Count: /);
+    expect(fieldProblem('3', 'count', [], PATTERN_COUNT)).toBeUndefined();
+    expect(fieldProblem('', 'count', [], PATTERN_COUNT)).toBeUndefined();
+    // in the sketch: the distance of Offset and the count of Linear pattern refuse such a number and show the one they keep
+    const h = (harness = await startApp());
+    h.press('toolbar', 'Sketch');
+    h.press('panel', 'XY');
+    h.press('toolbar', 'Offset');
+    const distance = h.field('Distance') as HTMLInputElement;
+    h.type(distance, '1e500');
+    expect(distance.classList.contains('invalid')).toBe(true);
+    h.type(distance, '1e500', true);
+    expect((h.field('Distance') as HTMLInputElement).value).toBe('2');
+    h.press('toolbar', 'Linear pattern');
+    for (const typed of ['2.5', '0', '1e500']) {
+      const count = h.field('Count') as HTMLInputElement;
+      h.type(count, typed);
+      expect(count.classList.contains('invalid')).toBe(true);
+      h.type(count, typed, true);
+      expect((h.field('Count') as HTMLInputElement).value).toBe('3');
+    }
+    h.type(h.field('Count'), '4', true);
+    expect((h.field('Count') as HTMLInputElement).value).toBe('4');
+    // the count in the form of an entry is marked as well (the engine refuses it when it is sent)
+    const id = h.engine.getState().document.features[0].id;
+    exec(h, { type: 'addPoint', sketch: id, id: 'q', x: 5, y: 5 }, { type: 'addExternal', sketch: id, id: 'p1', ref: { type: 'pattern', sources: ['q'], transform: { type: 'linear', direction: 'origin/x', count: 3, span: { type: 'spacing', spacing: 10 } } } as never });
+    h.press('toolbar', 'Select');
+    Array.from(h.document.querySelectorAll<HTMLElement>('#panel .constraint .name')).find((name) => name.textContent?.startsWith('Linear pattern'))?.click();
+    const entryCount = h.field('Count') as HTMLInputElement;
+    h.type(entryCount, '2.5');
+    expect([entryCount.classList.contains('invalid'), entryCount.title]).toEqual([true, 'Count: the value 2.5 is not an integer']);
+  });
+
+  // C26
+  it('"Suppressed when" marks an unknown name while it is typed', async () => {
+    const h = (harness = await startApp());
+    exec(h, { type: 'setParameter', name: 'lip', expr: '1' }, ...sketch, disc('e', 0));
+    h.row('e').click();
+    const input = h.document.querySelector('#panel input.expr') as HTMLInputElement;
+    h.type(input, 'lip_typo == 0');
+    expect([input.classList.contains('invalid'), input.title]).toEqual([true, 'unknown name "lip_typo"']);
+    h.type(input, 'lip == 0');
+    expect(input.classList.contains('invalid')).toBe(false);
+  });
+
+  // R-P3.3
+  it('the page says its language is English', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toMatch(/<html lang="en">/);
   });
 });

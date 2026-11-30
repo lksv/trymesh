@@ -4,7 +4,7 @@
 import { type Command, type Expr, type ExternalRef, type Id, type Input, type SketchDiagnosis, type SketchFeature, type Unit, CONSTRAINTS, CURVE_POINTS, type Constraint, type CurvePointName, atPath, constraintPath, entityIndex, entryInput, isDimension, isOriginAxis, kindOf, nearestCurvePoint, withPath } from '@trymesh/engine';
 import { h, markProblem } from '../dom';
 import { hoverRow } from '../hover';
-import { expressionProblem, fieldText, parseField, valueText } from '../fields';
+import { expressionProblem, fieldProblem, fieldText, parseField, valueText } from '../fields';
 import { CURVE_POINT_LABELS, type DimensionVariant, GEOMETRIC_KINDS, dimensionFor, geometricFor, normalizeAngle, repointSelection } from '../sketch-commands';
 import { duplicateTwins, explanationText, freeSummary, markOf } from '../sketch-diagnosis';
 import { type SketchHost, type SketchMode, addConstraints, contactsOf, deleteSelection, explain, setTool, toolOptions } from '../sketch-mode';
@@ -381,10 +381,8 @@ function entryForm(host: SketchHost, m: SketchMode, feature: SketchFeature, id: 
           className: 'value',
           value: typeof value === 'number' || typeof value === 'string' ? fieldText(value as number | Expr, unit) : '',
           title: 'a number, or an expression',
-          oninput: () => {
-            const parsed = parseField(field.value, unit);
-            markProblem(field, typeof parsed === 'string' ? expressionProblem(parsed, 'number', names) : undefined);
-          },
+          // a number out of the spec of its field (a count of 2.5) is marked, as an expression in error is
+          oninput: () => markProblem(field, fieldProblem(field.value, unit, names, c.spec)),
           onchange: () => {
             const parsed = parseField(field.value, unit);
             if (parsed === undefined) return host.renderPanel();

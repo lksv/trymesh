@@ -74,11 +74,13 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
 // sends the text; an emptied field removes the condition and keeps the state the feature has, except
 // while the condition is in error: the last valid value then takes over, and a note says so.
 function suppressedWhen(host: PanelHost, id: string, suppressed: boolean, condition: string | undefined, result: FeatureResult | undefined): HTMLElement[] {
+  // an unknown name refuses the command, so it is marked while the condition is typed
+  const names = host.doc.parameters.map((p) => p.name);
   const input = h('input', {
     className: 'expr',
     value: condition ?? '',
     placeholder: 'condition, e.g. lip == 0',
-    oninput: () => markProblem(input, input.value.trim() === '' ? undefined : expressionProblem(input.value, 'check')),
+    oninput: () => markProblem(input, input.value.trim() === '' ? undefined : expressionProblem(input.value, 'check', names)),
     onchange: () => {
       const text = input.value.trim();
       if (text === (condition ?? '')) return;

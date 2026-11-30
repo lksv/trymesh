@@ -8,9 +8,9 @@
 // its members. The engine checks the whole when the query is asked.
 import { type ArgKind, type ArgPath, type EngineState, type FaceName, type Id, type SketchFeature, type Unit, checkNumber, faceKey } from '@trymesh/engine';
 import { h, markProblem } from '../dom';
-import { fieldText, parseField, unitLabel } from '../fields';
+import { fieldText, infiniteProblem, parseField, unitLabel } from '../fields';
 import type { PanelHost } from '../host';
-import { angleProblem, faceLabel } from '../issue-text';
+import { angleProblem } from '../issue-text';
 import { entryHas, omittedNotes, unlistedLabel } from '../references';
 import { lineIds, lineLabel } from '../sketch-commands';
 import { sketchView } from '../sketch-view';
@@ -66,7 +66,7 @@ function linesOf(feature: SketchFeature | undefined, current: unknown): (readonl
   const lines = feature ? lineIds(feature).map((id) => [id, lineLabel(id)] as const) : [];
   return feature && typeof current === 'string' && !lines.some(([id]) => id === current) && entryHas(feature, current) ? [...lines, [current, unlistedLabel(feature, current)] as const] : lines;
 }
-const faceText = (form: Form, name: FaceName): string => `${faceLabel(name, form.host.featureNames)} · ${faceKey(name)}`;
+const faceText = (form: Form, name: FaceName): string => `${form.host.faceLabel(name)} · ${faceKey(name)}`;
 const facesOf = (form: Form, body: unknown): [string, string][] => {
   const data = typeof body === 'string' ? form.state.evaluation.bodies[body] : undefined;
   return (data?.faces ?? []).map((face) => form.state.evaluation.faceNames[face.id]).map((name) => [JSON.stringify(name), faceText(form, name)]);
@@ -91,7 +91,7 @@ function numberField(unit: Unit, value: unknown, placeholder: number | undefined
   const read = (): { value?: number; problem?: string } => {
     const parsed = parseField(input.value, unit);
     if (parsed === undefined) return {};
-    if (typeof parsed === 'string') return { problem: 'a number is expected (a query takes no expression)' };
+    if (typeof parsed === 'string') return { problem: infiniteProblem(parsed) ?? 'a number is expected (a query takes no expression)' };
     return { value: parsed, problem: check(parsed) };
   };
   const input: HTMLInputElement = h('input', {

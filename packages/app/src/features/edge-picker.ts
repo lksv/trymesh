@@ -7,7 +7,6 @@ import { type ChamferFeature, type Command, type EdgeName, type FaceName, type F
 import { fmt, h } from '../dom';
 import { COLOR } from '../draw';
 import type { PanelHost } from '../host';
-import { edgeLabel } from '../issue-text';
 import { shownValue } from '../labels';
 import { type DraftMode, type FeatureForm, type FeatureUi, draftButtons, draftChanged, draftField, editDraft, startDraft } from './draft';
 
@@ -61,7 +60,6 @@ function kindOf(host: PanelHost, index: number, body: Id, edge: EdgeName): strin
 function blendPanel(m: BlendMode, host: PanelHost): HTMLElement[] {
   const kind = m.draft.type;
   const spec = SIZE[kind];
-  const typeOf = (id: Id) => host.feature(id)?.type;
   const arm = () => {
     m.extra.picking = !m.extra.picking;
     host.say(m.extra.picking ? spec.edges : `${m.draft.edges.length} edge${m.draft.edges.length === 1 ? '' : 's'} picked.`);
@@ -82,7 +80,7 @@ function blendPanel(m: BlendMode, host: PanelHost): HTMLElement[] {
       'ol',
       { className: 'edges' },
       ...edges.map((edge, i) =>
-        h('li', {}, `${edgeLabel(edge, host.featureNames, typeOf)} (${KINDS[kindOf(host, m.index, m.draft.body, edge) ?? ''] ?? 'not on the body'}) `, h('small', {}, `${faceKey(edge.a)} × ${faceKey(edge.b)} `), h('button', { textContent: 'Remove', title: 'Take the edge out of the list', onclick: () => remove(i) })),
+        h('li', {}, `${host.faceLabel(edge.a)} × ${host.faceLabel(edge.b)} (${KINDS[kindOf(host, m.index, m.draft.body, edge) ?? ''] ?? 'not on the body'}) `, h('small', {}, `${faceKey(edge.a)} × ${faceKey(edge.b)} `), h('button', { textContent: 'Remove', title: 'Take the edge out of the list', onclick: () => remove(i) })),
       ),
     ),
     m.draft.edges.length === 0 ? h('p', { className: 'hint' }, 'No edge picked yet.') : null,

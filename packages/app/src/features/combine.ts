@@ -82,7 +82,7 @@ function combinePanel(m: CombineMode, host: PanelHost): HTMLElement[] {
         .map((body) =>
           h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: tools.includes(body), onchange: () => set({ tools: tools.includes(body) ? tools.filter((tool) => tool !== body) : [...tools, body] }) }), bodies.includes(body) ? host.bodyName(body) : `${body} (missing)`),
         ),
-      listed.length < 2 ? h('p', { className: 'hint' }, 'A combine needs a second body before this place of the timeline.') : null,
+      listed.length < 2 && patterns.length === 0 ? h('p', { className: 'hint' }, 'A combine needs a second body, or a pattern of a body, before this place of the timeline.') : null,
     ),
     h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: keepTools, onchange: () => set({ keepTools: !keepTools }) }), 'Keep the tools (unticked: the tool bodies leave the model)'),
     operation === 'difference'
@@ -99,7 +99,9 @@ const form: FeatureForm<CombineFeature, Extra> = {
   // there is one; the tools are ticked in the form or clicked in the view.
   draft(host, at) {
     const bodies = bodiesBefore(host, at.index);
-    if (bodies.length < 2) return { problem: 'A combine needs two bodies. Create them first.' };
+    // one body and a pattern of it is enough: every copy of the pattern is a tool, also while the
+    // pattern makes none yet (a count of 1 switches its copies off, D83)
+    if (bodies.length === 0 || (bodies.length === 1 && patternsBefore(host, at.index).length === 0)) return { problem: 'A combine needs two bodies, or a body and a pattern of a body. Create them first.' };
     const picked = host.selected && host.selected.kind !== 'plane' && bodies.includes(host.selected.body) ? host.selected.body : '';
     const id = host.newId('c');
     return {

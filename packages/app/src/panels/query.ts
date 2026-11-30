@@ -5,7 +5,6 @@ import { type AnyQuery, type ArgPath, type FaceName, type Id, QUERIES, type Quer
 import { h } from '../dom';
 import { plainNumber, resultText } from '../fields';
 import type { Note, PanelHost, ViewPick } from '../host';
-import { faceLabel } from '../issue-text';
 import { holdsPose } from '../pose';
 import { QUERY_VIEWS, type SceneAdditions, type ViewPanel } from '../queries/index';
 import { argRows, isRecord, nextToArm, takeInto } from './args';
@@ -93,7 +92,7 @@ function viewPanel(panel: QueryPanel, host: PanelHost, answer: NonNullable<OpenQ
   return {
     state: host.view(),
     bodyName: (body) => host.bodyName(body),
-    faceLabel: (name) => faceLabel(name, host.featureNames),
+    faceLabel: (name) => host.faceLabel(name),
     number: resultText,
     picked: answer.picked,
     pick: (row) => {
@@ -207,7 +206,7 @@ function tree(value: unknown, key: string, entry: AnyQuery, host: PanelHost, nam
     return [h('div', { className: 'tree' }, h('p', { className: 'answer' }, `${key} (${value.length})`), ...rows, value.length > LONG ? h('p', { className: 'hint' }, `… and ${value.length - LONG} more`) : null)];
   }
   if (isRecord(value)) {
-    if (typeof value.feature === 'string' && typeof value.role === 'string') return [line(`${faceLabel(value as unknown as FaceName, host.featureNames)} · ${faceKey(value as unknown as FaceName)}`)];
+    if (typeof value.feature === 'string' && typeof value.role === 'string') return [line(`${host.faceLabel(value as unknown as FaceName)} · ${faceKey(value as unknown as FaceName)}`)];
     return [h('div', { className: 'tree' }, h('p', { className: 'answer' }, key), ...Object.entries(value).flatMap(([name, item]) => tree(item, name, entry, host)))];
   }
   return [];

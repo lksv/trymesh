@@ -35,6 +35,11 @@ interface JointForm {
   child: Id;
   axis: AxisRef;
   numbers: Partial<Record<NumberPath, string>>;
+  // The numbers of a joint being changed as it has them (a number in engine units, or the
+  // expression), with the text the form showed and its unit. A field still showing that text is
+  // sent as stored: the text is rounded to six decimal places, and read back it would change a
+  // value nobody touched (renaming a joint moved a slide of 0.0000004 mm to zero).
+  stored?: Partial<Record<NumberPath, { text: string; unit: Unit; value: number | Expr }>>;
   picking?: boolean; // the next click in the view takes a round face for the axis (D60)
 }
 // What the panel keeps between two renders; the app holds it. `preview`: the state of the pose
@@ -300,14 +305,18 @@ function openJoint(host: PanelHost, panel: MechanismPanel, id?: Id): void {
   const section = host.doc.mechanism;
   const joint = id === undefined ? undefined : section.joints[id];
   if (joint && id !== undefined) {
-    const unit = unitOf(joint.type);
-    const numbers = Object.fromEntries(JOINT_FIELDS[joint.type].map(({ path }) => [path, fieldText(joint.expressions?.[path as NumberPath] ?? (joint as unknown as Record<string, number>)[path], unit)]));
+    const numbers: JointForm['numbers'] = {};
+    const kept: NonNullable<JointForm['stored']> = {};
+    const keep = (path: NumberPath, unit: Unit): void => {
+      const value = joint.expressions?.[path] ?? (joint as unknown as Record<string, number | undefined>)[path];
+      if (value === undefined) return;
+      numbers[path] = fieldText(value, unit);
+      kept[path] = { text: numbers[path], unit, value };
+    };
+    for (const { path } of JOINT_FIELDS[joint.type]) keep(path as NumberPath, unitOf(joint.type));
     // the drive fields the joint states, each in its own unit
-    for (const { path, spec } of JOINT_DRIVE_FIELDS[joint.type]) {
-      const stored = joint.expressions?.[path as NumberPath] ?? (joint as unknown as Record<string, number | undefined>)[path];
-      if (stored !== undefined) numbers[path] = fieldText(stored, spec.unit);
-    }
-    panel.form = { kind: 'joint', editing: true, id, name: joint.name ?? '', type: joint.type, parent: joint.parent, child: joint.child, axis: 'axis' in joint ? joint.axis : { kind: 'base', axis: 'Z' }, numbers };
+    for (const { path, spec } of JOINT_DRIVE_FIELDS[joint.type]) keep(path as NumberPath, spec.unit);
+    panel.form = { kind: 'joint', editing: true, id, name: joint.name ?? '', type: joint.type, parent: joint.parent, child: joint.child, axis: 'axis' in joint ? joint.axis : { kind: 'base', axis: 'Z' }, numbers, stored: kept };
   } else {
     // the parent: the first link; the child: the first other link that hangs on no joint yet
     const links = Object.keys(section.links);
@@ -426,15 +435,21 @@ function confirmJoint(host: PanelHost, panel: MechanismPanel, form: JointForm): 
   if (!form.editing && own(host.doc.mechanism.joints, form.id)) return host.say(`The mechanism has a joint "${form.id}" already: give the new joint another ID, or edit that one.`, true);
   if (form.editing && !own(host.doc.mechanism.joints, form.id)) return host.say(`The joint "${form.id}" is no longer in the mechanism; cancel the form.`, true);
   const unit = unitOf(form.type);
+  // a field whose text is what the form showed of the stored number, in the same unit: that number
+  const read = (path: NumberPath, unit: Unit): number | Expr | undefined => {
+    const text = form.numbers[path] ?? '';
+    const kept = form.stored?.[path];
+    return kept !== undefined && kept.text === text && kept.unit === unit ? kept.value : parseField(text, unit);
+  };
   const numbers: Partial<Record<NumberPath, number | Expr>> = {};
   for (const { path, spec } of JOINT_FIELDS[form.type]) {
-    const parsed = parseField(form.numbers[path as NumberPath] ?? '', unit);
+    const parsed = read(path as NumberPath, unit);
     if (parsed === undefined) return host.say(`${spec.title}: fill in a number or an expression.`, true);
     numbers[path as NumberPath] = parsed;
   }
   const drive: Partial<Record<NumberPath, number | Expr | null>> = {};
   for (const { path, spec } of JOINT_DRIVE_FIELDS[form.type]) {
-    const parsed = parseField(form.numbers[path as NumberPath] ?? '', spec.unit);
+    const parsed = read(path as NumberPath, spec.unit);
     if (parsed !== undefined) drive[path as NumberPath] = parsed;
     else if (form.editing) drive[path as NumberPath] = null;
   }

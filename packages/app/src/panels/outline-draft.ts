@@ -97,8 +97,10 @@ export function outlineDraftPanel(host: SketchHost, m: SketchMode, feature: Sket
     const chosen = new Set(draft.options.layers ?? layers.map(([name]) => name));
     // A group asked for holds every group in it (the engine's rule): a layer each place of which lies
     // in a chosen group, or in one so held, is read whatever its own box says, so its box shows it
-    // checked and cannot be unchecked. `parents` comes from the engine (SVG); `''` is a place
-    // outside any named group, which nothing holds.
+    // checked and cannot be unchecked. A layer only some of whose places lie in such a group keeps
+    // its box (its other places are its own choice); while it is unchecked a note beside it says that
+    // its part inside that group is read with the group. `parents` comes from the engine (SVG); `''`
+    // is a place outside any named group, which nothing holds.
     const parents = about.parents ?? {};
     const held = (name: string, path: Set<string> = new Set()): boolean => {
       if (!Object.hasOwn(parents, name) || path.has(name)) return false;
@@ -118,7 +120,9 @@ export function outlineDraftPanel(host: SketchHost, m: SketchMode, feature: Sket
           if (!all && chosen.size === 0) draft.options.layers = [name];
           again();
         } });
-        return h('label', { className: 'check' }, box, `${name} (${Object.entries(types).map(([type, n]) => `${n} ${type}`).join(', ')})`);
+        const around = !holds && !chosen.has(name) && Object.hasOwn(parents, name) ? parents[name].filter((parent) => parent !== '' && (chosen.has(parent) || held(parent))) : [];
+        const note = around.length ? h('span', { className: 'hint' }, ` (its part inside ${around.join(', ')} is read with ${around.length > 1 ? 'them' : 'it'})`) : undefined;
+        return h('label', { className: 'check' }, box, `${name} (${Object.entries(types).map(([type, n]) => `${n} ${type}`).join(', ')})`, note);
       }),
     );
     const skipped = Object.entries(about.skipped);

@@ -937,4 +937,21 @@ describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
     await pick(h, 'bare.svg', raw.slice(text.indexOf('<svg')));
     expect(panelText(h)).toContain('unreadable: svg: the file is not UTF-8');
   });
+
+  // X42, the review of the fix: a layer with one place inside a checked group and another outside
+  // any was shown free and unchecked while its part inside the group was read
+  it('a layer only partly inside a checked group keeps its box and says that its part inside is read with the group', async () => {
+    const h = await inSketch();
+    await pick(h, 'partly.svg', svg('<g id="Parent"><line x2="10"/><g id="Child"><circle r="1"/></g></g><g id="Child"><circle cx="50" r="2"/></g><g id="Other"><circle cx="80" r="3"/></g>'));
+    const label = (): string => Array.from(h.document.querySelectorAll<HTMLLabelElement>('#panel label.check')).find((l) => l.textContent?.startsWith('Child'))?.textContent ?? '';
+    // all checked: no note, and the box is free (its place outside Parent is its own choice)
+    expect([layerBox(h, 'Child').checked, layerBox(h, 'Child').disabled, label()]).toEqual([true, false, 'Child (2 circle)']);
+    flip(h, layerBox(h, 'Child'));
+    expect([layerBox(h, 'Child').checked, layerBox(h, 'Child').disabled]).toEqual([false, false]);
+    expect(label()).toBe('Child (2 circle) (its part inside Parent is read with it)');
+    expect(panelText(h)).toContain('1 line, 2 circles');
+    // without Parent the note goes
+    flip(h, layerBox(h, 'Parent'));
+    expect(label()).toBe('Child (2 circle)');
+  });
 });

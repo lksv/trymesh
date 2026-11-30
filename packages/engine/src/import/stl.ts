@@ -5,7 +5,9 @@
 //   first, because a binary file may begin with the word `solid`.
 // - ASCII: otherwise, when the text begins with `solid` after white space and holds a `vertex`. Every
 //   `vertex x y z` is a corner, three to a triangle; several `solid` blocks are read as one mesh. The
-//   rest of the line of `solid` and of `endsolid` is the name, never read as corners.
+//   name after `solid` and `endsolid` runs to the end of its line, or to a word `facet` followed by
+//   `normal` on that line, whichever comes first (a file written on one line keeps its facets,
+//   `solid my facet model` its name); it is never read as corners.
 // - Anything else is not an STL file; the message gives the length of the file and the length its
 //   count would need, so a binary file cut short says so.
 // - The normals and the attributes are not read: a triangle faces the way its corners run.
@@ -66,13 +68,35 @@ function ascii(bytes: Uint8Array, scale: number): Float32Array | undefined {
   while (at < n && bytes[at] <= 32) at++;
   // `solid` in any case of letters, as `vertex`
   if (!SOLID.every((code, i) => (bytes[at + i] | 32) === code)) return undefined;
+  // A word of the line `at` is on, lower case, or undefined at the end of the line.
+  const onLine = (): string | undefined => {
+    while (at < n && bytes[at] <= 32 && bytes[at] !== 10 && bytes[at] !== 13) at++;
+    if (at >= n || bytes[at] === 10 || bytes[at] === 13) return undefined;
+    const start = at;
+    while (at < n && bytes[at] > 32) at++;
+    return at - start > 64 ? '' : String.fromCharCode(...bytes.subarray(start, at)).toLowerCase();
+  };
+  // Passes over the name of a solid: to the end of the line, or to `facet normal` on it.
+  const name = (): void => {
+    for (;;) {
+      const start = at;
+      const word = onLine();
+      if (word === undefined) return;
+      if (word !== 'facet') continue;
+      const after = at;
+      if (onLine() === 'normal') {
+        at = start;
+        return;
+      }
+      at = after; // `facet` alone is a word of the name; the word after it is looked at again
+    }
+  };
   const corners: number[] = [];
   for (let word = next(); word !== undefined; word = next()) {
     const keyword = word.toLowerCase();
-    // the rest of the line of `solid` and `endsolid` is the name of the solid, any words in it
-    // (`solid my vertex model`), not a corner
+    // the name of the solid, any words in it (`solid my vertex model`), is no corner
     if (keyword === 'solid' || keyword === 'endsolid') {
-      while (at < n && bytes[at] !== 10 && bytes[at] !== 13) at++;
+      name();
       continue;
     }
     if (keyword !== 'vertex') continue;

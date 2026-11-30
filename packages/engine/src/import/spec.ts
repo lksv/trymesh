@@ -66,7 +66,7 @@ export const IMPORT_FORMATS_ARE_VALID: [InvalidSpecs] extends [never] ? true : {
 //   `unitFrom`: where that came from (`option`, `file`, or `default`: the file does not say).
 // - `layers`: every layer of the file with the number of its entities, read or not, by type.
 // - `parents` (SVG, whose layers are groups and nest): for a group that lies in another named group,
-//   the innermost named groups it lies in, one per place of it, `''` for a place outside any named
+//   the distinct innermost named groups it lies in, `''` when a place of it lies outside any named
 //   group. A group asked for holds every group in it, so a layer is read whole when each of its
 //   parents is asked for or is itself so held. A group that holds no shape of its own is listed here
 //   and not in `layers`. Absent when no group lies in another, and for DXF.

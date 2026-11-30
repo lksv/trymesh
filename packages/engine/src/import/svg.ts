@@ -15,9 +15,11 @@
 //   with `px`, `mm`, `cm`, `in`, `pt`, `pc` at 96 user units per inch.
 // - `transform` (translate, rotate, scale, skewX, skewY, matrix) on any element, the root too;
 //   lines and splines take any of them with an inverse, a circle or an arc only a similarity.
-// - `switch`: its first direct child that draws, the others passed over.
-// - The text: UTF-8, UTF-16 with a byte order mark, or the encoding of the XML declaration; any
-//   other is refused, never read with its letters replaced.
+// - `switch`: its first direct child that draws and whose conditions pass for a viewer with no
+//   extensions and the English language; the others passed over and counted in `about.skipped`.
+// - The text: UTF-8 (tried first, so it wins over a declaration), UTF-16 with a byte order mark, or
+//   the encoding of the XML declaration; any other, and UTF-16 without its mark, is refused, never
+//   read with its letters replaced.
 // - Millimetres from the option `unit`, or `width`, `height` and the `viewBox` of the root. The y of
 //   SVG points down: every place is read as (x, −y).
 // - Everything left out is counted in `about.skipped`; a group that lies in another named group is
@@ -338,9 +340,13 @@ function svgArc(p: Vec2, q: Vec2, radius: number, large: boolean, sweep: boolean
 
 // The text of the file. XML is UTF-8 unless a byte order mark or the XML declaration says otherwise;
 // a file that is not UTF-8 and says nothing is refused, never read with its letters replaced (two
-// layers `Vrstva_č` and `Vrstva_ř` in windows-1250 were one layer `Vrstva_�`). The declaration is
-// read in ASCII, which every encoding it can name shares. An encoding the platform does not decode,
-// or bytes that are not of the one named, are refused with what to do.
+// layers `Vrstva_č` and `Vrstva_ř` in windows-1250 were one layer `Vrstva_�`). UTF-8 is tried
+// first and wins over the declaration: a file of another encoding whose bytes happen to be valid
+// UTF-8 is read as UTF-8 (text of a single-byte encoding with letters beyond ASCII almost never
+// is). The declaration is read in ASCII, which every encoding it can name shares. UTF-16 is read
+// only after its byte order mark; without one (`3C 00`, `00 3C` at the start, or a declaration of
+// UTF-16 over other bytes) it is refused by name. An encoding the platform does not decode, or bytes
+// that are not of the one named, are refused with what to do.
 const DECLARED = /^<\?xml\s[^>]*?\bencoding\s*=\s*["']([A-Za-z][A-Za-z0-9._-]*)["']/;
 function decodeSvg(bytes: Uint8Array): string {
   const advice = 'save it as UTF-8';
@@ -352,11 +358,15 @@ function decodeSvg(bytes: Uint8Array): string {
       throw unreadable(`the file begins with the byte order mark of ${mark === 'utf-16le' ? 'UTF-16LE' : 'UTF-16BE'} and is not in it; ${advice}`);
     }
   }
+  const noMark = `the file is UTF-16 without a byte order mark, which is not read; ${advice} (or as UTF-16 with its byte order mark)`;
+  // `<` as UTF-16: a zero byte beside it, which UTF-8 would take as a character of its own
+  if ((bytes[0] === 0x3c && bytes[1] === 0) || (bytes[0] === 0 && bytes[1] === 0x3c)) throw unreadable(noMark);
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
     // not UTF-8: the encoding of the declaration, if it names one
   }
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) throw unreadable(`the file begins with the byte order mark of UTF-8 and is not UTF-8; ${advice}`);
   const named = new TextDecoder('windows-1252').decode(bytes.subarray(0, 200)).match(DECLARED)?.[1];
   if (named === undefined) throw unreadable(`the file is not UTF-8 and its XML declaration names no other encoding; ${advice}`);
   let decoder: TextDecoder;
@@ -366,6 +376,8 @@ function decodeSvg(bytes: Uint8Array): string {
     throw unreadable(`the XML declaration names the encoding "${shown(named)}", which is not read; ${advice}`);
   }
   if (decoder.encoding === 'utf-8') throw unreadable(`the file is not UTF-8, though its XML declaration says it is; ${advice}`);
+  // a declaration read in ASCII is no UTF-16, and UTF-16 with its mark was read above
+  if (decoder.encoding.startsWith('utf-16')) throw unreadable(noMark);
   try {
     return decoder.decode(bytes);
   } catch {
@@ -378,6 +390,19 @@ const LISTED = new Set(['text', 'image', 'use', 'tspan', 'textPath', 'foreignObj
 const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
 // what a `switch` chooses among: the elements that draw (SVG 1.1, 5.8.2), not `desc` or `title`
 const RENDERED = new Set([...SHAPES, 'g', 'svg', 'switch', 'a', 'text', 'image', 'use', 'foreignObject']);
+// The conditions of a child of a `switch` (SVG 1.1, 5.8.4), as a viewer with no extensions and the
+// English language evaluates them: `requiredExtensions` fails whatever it lists (an empty one fails
+// too), `systemLanguage` passes when one of its tags is `en` or begins with `en-` (an empty one
+// fails), `requiredFeatures` is not tested (SVG 2 dropped it: it passes). So the Illustrator pattern,
+// a `foreignObject` that requires its extension and then the drawing, reads the drawing.
+function passes(a: Record<string, string>): boolean {
+  if (a.requiredExtensions !== undefined) return false;
+  if (a.systemLanguage === undefined) return true;
+  return a.systemLanguage.split(',').some((tag) => {
+    const lower = tag.trim().toLowerCase();
+    return lower === 'en' || lower.startsWith('en-');
+  });
+}
 
 export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS>): ReadOutline {
   if (bytes.length > OUTLINE_LIMITS.bytes) throw new ImportFailure('tooLarge', `the file has ${bytes.length} bytes, more than ${OUTLINE_LIMITS.bytes}`);
@@ -453,18 +478,24 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
     if (!root) throw unreadable(`not an SVG file: the first element is <${shown(tag.name)}>, not <svg> (at character ${tag.at})`);
     if (!top) continue;
     const label = a.id !== undefined ? `<${shown(tagName)} id="${shown(a.id)}">` : `the <${shown(tagName)}> at character ${tag.at}`;
-    // A `switch` renders its first direct child that draws and none of the others (the conditions of
-    // a child, `systemLanguage` and the rest, are not tested: the first is taken, as a viewer does
-    // when they hold). The others are passed over with their content, like `defs`.
-    const branch = top.chose !== undefined && RENDERED.has(tagName);
-    const hidden = top.skipped || SKIPPED_CONTENT.has(tagName) || (branch && top.chose === true);
-    if (hidden) {
+    if (top.skipped || SKIPPED_CONTENT.has(tagName)) {
       if (tag.open) stack.push({ ...top, skipped: true, chose: undefined });
       continue;
     }
-    if (branch) top.chose = true;
-    const matrix = times(top.matrix, transformOf(a.transform, label));
     const name = a['inkscape:label'] ?? a.id;
+    // A `switch` renders its first direct child that draws and whose conditions pass (`passes`), and
+    // none of the others. They are passed over with their content, like `defs`, and counted, so
+    // nothing of a file goes without a word: when the layer around them is read, or one of them is
+    // a group asked for.
+    if (top.chose !== undefined && RENDERED.has(tagName)) {
+      if (top.chose || !passes(a)) {
+        if (top.selected || (top.layer === '' && asked?.includes('')) || (tagName === 'g' && name !== undefined && asked?.includes(name))) skip('switch (branch not taken)');
+        if (tag.open) stack.push({ ...top, skipped: true, chose: undefined });
+        continue;
+      }
+      top.chose = true;
+    }
+    const matrix = times(top.matrix, transformOf(a.transform, label));
     const named = tagName === 'g' && name !== undefined;
     const layer = named ? name : top.layer;
     if (named && name !== top.layer) {
@@ -649,7 +680,7 @@ export function readSvg(bytes: Uint8Array, options: RunArgsOf<typeof SVG_OPTIONS
 export const svg: OutlineFormatSpec<typeof SVG_OPTIONS> = {
   title: 'SVG',
   summary:
-    'SVG 1.1 as a drawing program writes it: path (M, L, H, V, Z, C, S, Q, T and A with equal radii, absolute and relative), rect (round corners whose rx and ry, each clamped to half its side, are equal; a radius of 0 is a sharp corner), circle, ellipse with equal radii, line, polyline, polygon, under any transform (a circle or an arc only under one that keeps it round). The y of SVG points down, so a place is read as (x, −y). Millimetres from width, height and viewBox of the root, or the option unit. A transform on the root is read as one on a group around the drawing, and a switch takes its first child that draws. Layers are the groups an element is in, by inkscape:label or id; a group asked for takes every group in it, and about.parents of the report says which group a nested layer lies in. Text, images, use, a nested svg, elliptical arcs and lengths in % or em are left out and listed; CSS, fills and strokes are not read (a filled shape is its outline, a hidden one is read). The text is UTF-8, UTF-16 with a byte order mark, or in the encoding its XML declaration names; a file in another one is refused. A file that is not well formed is refused.',
+    'SVG 1.1 as a drawing program writes it: path (M, L, H, V, Z, C, S, Q, T and A with equal radii, absolute and relative), rect (round corners whose rx and ry, each clamped to half its side, are equal; a radius of 0 is a sharp corner), circle, ellipse with equal radii, line, polyline, polygon, under any transform (a circle or an arc only under one that keeps it round). The y of SVG points down, so a place is read as (x, −y). Millimetres from width, height and viewBox of the root, or the option unit. A transform on the root is read as one on a group around the drawing, and a switch takes its first child that draws and whose conditions pass for a viewer with no extensions and the English language (requiredExtensions fails, systemLanguage passes for en or en-…, requiredFeatures is not tested); the children passed over are counted in skipped as switch (branch not taken). Layers are the groups an element is in, by inkscape:label or id; a group asked for takes every group in it, and about.parents of the report says which group a nested layer lies in. Text, images, use, a nested svg, elliptical arcs and lengths in % or em are left out and listed; CSS, fills and strokes are not read (a filled shape is its outline, a hidden one is read). The text is UTF-8, UTF-16 with a byte order mark, or in the encoding its XML declaration names; a file in another one is refused. A file that is not well formed is refused.',
   extensions: ['svg'],
   options: SVG_OPTIONS,
   read: readSvg,

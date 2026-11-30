@@ -2009,4 +2009,63 @@ describe('the reviews of 2026-11-30: imports of outlines and meshes', () => {
     // the meaning of the choice stays: `Parent` brings `Child` and `Deep` that lie in it
     expect(svgRead(text, { layers: ['Parent'] }).curves.map((c) => c.layer)).toEqual(['Parent', 'Child', 'Deep']);
   });
+
+  // X21, the review of the fix: the first child was taken whatever its conditions, so the
+  // Illustrator pattern (a foreignObject that requires an extension, then the drawing) read nothing,
+  // and the branches passed over were counted nowhere
+  it('svg: a switch takes the first child whose conditions pass for a viewer with no extensions and English, and counts the others', () => {
+    const kinds = (text: string) => {
+      const read = svgRead(svgText(text));
+      return [read.curves.map((c) => c.curve.type).join(','), { ...read.about.skipped }];
+    };
+    const illustrator = '<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/" x="0" y="0" width="1" height="1"><i:pgfRef xmlns:i="x" xlink:href="#a"/></foreignObject><g><rect width="10" height="5"/><circle r="3"/></g></switch>';
+    expect(kinds(illustrator)).toEqual(['line,line,line,line,circle', { 'switch (branch not taken)': 1 }]);
+    // an empty requiredExtensions fails too; requiredFeatures is not tested
+    expect(kinds('<switch><circle r="1" requiredExtensions=""/><circle r="2" requiredFeatures="http://www.w3.org/TR/SVG11/feature#Shape"/></switch>')).toEqual(['circle', { 'switch (branch not taken)': 1 }]);
+    // languages: de fails, en-GB passes, the default after it is passed over
+    const language = '<switch><line x2="1" systemLanguage="de"/><circle r="2" systemLanguage="fr, en-GB"/><circle r="3"/></switch>';
+    expect(kinds(language)).toEqual(['circle', { 'switch (branch not taken)': 2 }]);
+    expect(svgRead(svgText(language)).curves.map((c) => (c.curve as { radius: number }).radius)).toEqual([2]);
+    expect(kinds('<switch><line x2="1" systemLanguage=""/><line x2="2" systemLanguage="de"/><circle r="3"/></switch>')).toEqual(['circle', { 'switch (branch not taken)': 2 }]);
+    // draw.io: a foreignObject with requiredFeatures first (taken: it is listed), then the text
+    expect(kinds('<switch><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" width="1" height="1"><div xmlns="http://www.w3.org/1999/xhtml">A</div></foreignObject><text>A</text></switch>')).toEqual(['', { foreignObject: 1, 'switch (branch not taken)': 1 }]);
+    // nested: the inner switch passes over its English-less child, the outer one its second child
+    expect(kinds('<switch><switch><circle r="1" systemLanguage="cs"/><line x2="1"/></switch><circle r="5"/></switch>')).toEqual(['line', { 'switch (branch not taken)': 2 }]);
+    // a branch on a layer that is not read is not counted; one that is a group asked for is
+    const layered = '<g id="cut"><switch><circle r="1"/><circle r="2"/></switch></g><switch><circle r="3"/><g id="cut2"><line x2="1"/></g></switch>';
+    expect({ ...svgRead(svgText(layered), { layers: ['cut'] }).about.skipped }).toEqual({ 'switch (branch not taken)': 1 });
+    expect({ ...svgRead(svgText(layered), { layers: ['cut2'] }).about.skipped }).toEqual({ 'switch (branch not taken)': 1 });
+    expect({ ...svgRead(svgText(layered), { layers: ['other'] }).about.skipped }).toEqual({});
+  });
+
+  // X19, the review of the fix: a file on one line lost its facets to the name of the solid
+  it('stl: a solid written on one line keeps its facets; a name with the word facet keeps its name', () => {
+    const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const facets = (end: string) => faces.map((f) => `facet normal 0 0 0${end}outer loop${end}${f.map((i) => `vertex ${corners[i].join(' ')}`).join(end)}${end}endloop${end}endfacet`).join(end);
+    expect(stl.read(textBytes(`solid x ${facets(' ')} endsolid x`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid my vertex model ${facets(' ')} endsolid my vertex model`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid my facet model\n${facets('\n')}\nendsolid my facet vertex model\n`), {}).corners.length).toBe(4 * 9);
+    expect(stl.read(textBytes(`solid facet facet vertex\n${facets('\n')}\nendsolid\n`), {}).corners.length).toBe(4 * 9);
+  });
+
+  // C18, the review of the fix: UTF-16 without a byte order mark was "a < that starts no tag" or
+  // garbage, and a UTF-8 byte order mark before bytes that are not UTF-8 said nothing of it
+  it('svg: UTF-16 without a byte order mark and a UTF-8 mark before other bytes are refused by name', () => {
+    const text = svgText('<circle r="1"/>');
+    const utf16 = (big: boolean, prefix = ''): Uint8Array => {
+      const all = prefix + text;
+      const out = new Uint8Array(2 * all.length);
+      for (let k = 0; k < all.length; k++) out[2 * k + (big ? 1 : 0)] = all.charCodeAt(k);
+      return out;
+    };
+    for (const big of [false, true]) expect(refusedWith(() => svgRead(utf16(big)))).toMatch(/^unreadable: the file is UTF-16 without a byte order mark/);
+    // a declaration of UTF-16 over bytes that are neither UTF-8 nor marked
+    const declared = new Uint8Array([...textBytes('<?xml version="1.0" encoding="UTF-16"?>'), ...textBytes(text)]);
+    declared[declared.length - 3] = 0xe8;
+    expect(refusedWith(() => svgRead(declared))).toMatch(/^unreadable: the file is UTF-16 without a byte order mark/);
+    const marked = new Uint8Array([0xef, 0xbb, 0xbf, ...textBytes('<svg id="Vrstva_X"/>')]);
+    marked[marked.length - 4] = 0xe8;
+    expect(refusedWith(() => svgRead(marked))).toMatch(/^unreadable: the file begins with the byte order mark of UTF-8 and is not UTF-8/);
+  });
 });

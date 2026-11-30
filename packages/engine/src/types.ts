@@ -2455,9 +2455,10 @@ export type Command =
   // One numeric field by its address (see fieldsOf); a number removes the expression, a string sets it.
   | { type: 'setField'; feature: Id; path: FieldPath; value: number | Expr }
   // Parameters and checks (setParameter, renameParameter, removeParameter, setCheck, renameCheck,
-  // removeCheck). Only a syntax error (including a number where a comparison is expected) and a
-  // disallowed name make the command invalid; an unknown name and a cycle are accepted and show up
-  // in the recompute result (otherwise `Zr = Zs + 2 * Zp` could not be created before `Zs`).
+  // removeCheck). Only a syntax error (including a number where a comparison is expected), a
+  // disallowed name and a rename that would make an expression too long make the command invalid;
+  // an unknown name and a cycle are accepted and show up in the recompute result (otherwise
+  // `Zr = Zs + 2 * Zp` could not be created before `Zs`).
   | { type: 'setParameter'; name: string; expr: Expr; index?: number } // creates or changes; index = position in the table
   | { type: 'renameParameter'; name: string; to: string } // rewrites the name in every expression as well; refused when one would get longer than an expression may be
   | { type: 'removeParameter'; name: string } // expressions that use it end up as an error or a warning of their feature

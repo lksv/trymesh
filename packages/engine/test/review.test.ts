@@ -1771,7 +1771,22 @@ describe('the reviews of 2026-11-30: a field nothing knows is refused, not dropp
     refused(withBody, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: { kind: 'face', body: 'E', face: { ...cap, copies: [{ pattern: 'P', index: 2 }] } } } }, 'addFeature.feature.plane.face.copies: a face of the role endCap has no such field');
     refused(withBody, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: { kind: 'face', body: 'E', face: cap, flip: true } } }, 'addFeature.feature.plane.flip: a plane of the kind face has no such field');
     expect(() => faceName({ ...cap, copy: [{ pattern: 'P', index: 2, of: 'E' }] }, 'face')).toThrow('face.copy[0].of: a copy tag has no such field');
-    expect(() => edgeName({ a: cap, b: { feature: 'E', role: 'side', curve: 'l' }, c: 1 }, 'edge')).toThrow('edge.c: an edge has no such field');
+    expect(() => edgeName({ a: cap, b: { feature: 'E', role: 'side', curve: 'l' }, c: 1 }, 'edge')).toThrow('edge.c: an edge has no such field; its fields are a, b');
+    // the names there are go with the refusal: the parts of the role of a face
+    expect(() => faceName({ feature: 'E', role: 'side', curve: 'l', point: 'p1' }, 'face')).toThrow('face.point: a face of the role side has no such field; its fields are feature, role, curve, copy');
+    // an empty list of tags is the face itself, and a key without a value is no field, at any depth
+    expect(faceName({ ...cap, copy: [], copies: undefined }, 'face')).toEqual(cap);
+    expect(run(doc, { type: 'setSketchPlane', sketch: 'S', plane: { kind: 'base', plane: 'XZ', feature: undefined } }).features[0]).toMatchObject({ plane: { kind: 'base', plane: 'XZ' } });
+    expect(run(doc, { type: 'addFeature', feature: extrude({ profile: { type: 'regions', sketch: 'S', regions: [{ outerLoop: loop }], generator: undefined } }) }).features).toHaveLength(2);
+    // a change of an extent of the same variant with a key of another is refused, as before
+    refused(withBody, { type: 'updateFeature', id: 'E', patch: { extent: { side: 'both' } } }, /updateFeature\.patch\.extent\.side: the extent distance has no such field; its fields are type, from, start, distance, taper/);
+    // the second review of D86: a projection of an edge dropped `regions`, the flag of a projection from a sketch
+    const projected = { type: 'edge', body: 'E', edge: { a: cap, b: { feature: 'E', role: 'side', curve: 'l' } }, kind: 'line' };
+    const above = run(withBody, { type: 'addFeature', feature: { id: 'S2', type: 'sketch', plane: { kind: 'face', body: 'E', face: cap } } });
+    refused(above, { type: 'addExternal', sketch: 'S2', id: 'e', ref: { ...projected, regions: true } }, 'addExternal.ref.regions: a projection of an edge has no such field; its fields are type, body, edge, kind');
+    expect((run(above, { type: 'addExternal', sketch: 'S2', id: 'e', ref: projected }).features[2] as SketchFeature).external.e).toMatchObject({ type: 'edge', kind: 'line' });
+    // and a point of a new sketch a third coordinate
+    refused(doc, { type: 'addFeature', feature: { id: 'T', type: 'sketch', plane: XY, points: { p: { x: 0, y: 0, z: 5 } } } }, 'addFeature.feature.points.p.z: a point has no such field; its fields are x, y');
     expect(Object.keys(edgeName({ a: cap, b: { feature: 'E', role: 'side', curve: 'l' } }, 'edge'))).toEqual(['a', 'b']);
     // a region: its holes follow from the outer loop
     refused(doc, { type: 'addFeature', feature: extrude({ profile: { type: 'regions', sketch: 'S', regions: [{ outerLoop: loop, holes: [['x']] }] } }) }, 'addFeature.feature.profile.regions[0].holes: a region has no such field');
@@ -1814,20 +1829,21 @@ describe('the reviews of 2026-11-30: a rename that makes an expression too long,
     const doc = run(emptyDocument(), { type: 'setParameter', name: 'x', expr: '1' }, { type: 'setParameter', name: 'total', expr: uses(85) });
     const rename = (to: string) => ({ type: 'renameParameter', name: 'x', to }) as Command;
     expect(() => applyCommand(doc, rename('plate_thickness'))).toThrow(
-      `renameParameter.to: with "plate_thickness" in place of "x", the expression would have 1359 characters, more than the 1000 an expression may have ("${uses(30)}+…"); give a shorter name, or shorten that expression first`,
+      `renameParameter.to: with "plate_thickness" in place of "x", the expression of the parameter "total" would have 1359 characters, more than the 1000 an expression may have ("${uses(30)}+…"); give a shorter name, or shorten that expression first`,
     );
     // at the limit the rename goes through and the document loads again: 85 × 10 + 84 = 934, and 11 letters give 1019
     const renamed = applyCommand(doc, rename('plate_thic'));
     expect(renamed.parameters[1].expr).toBe(uses(85, 'plate_thic'));
     expect(evaluateParameters(renamed.parameters).total).toMatchObject({ ok: true, value: 85 });
     expect(validateDocument(JSON.parse(JSON.stringify(renamed)))).toEqual(renamed);
-    expect(() => applyCommand(doc, rename('plate_thick'))).toThrow(/the expression would have 1019 characters/);
+    expect(() => applyCommand(doc, rename('plate_thick'))).toThrow(/the expression of the parameter "total" would have 1019 characters/);
+    expect(() => applyCommand(doc, rename('plate_thick'))).toThrow(CommandError);
     // a check, an expression of a feature and one of a section (a limit of a joint) are guarded the same way
     const check = run(emptyDocument(), { type: 'setParameter', name: 'x', expr: '1' }, { type: 'setCheck', name: 'positive', expr: `${uses(85)} > 0` });
-    expect(() => applyCommand(check, rename('plate_thickness'))).toThrow(/^renameParameter\.to: with "plate_thickness" in place of "x", the expression would have 1363 characters/);
+    expect(() => applyCommand(check, rename('plate_thickness'))).toThrow(/^renameParameter\.to: with "plate_thickness" in place of "x", the expression of the check "positive" would have 1363 characters/);
     const feature = run(emptyDocument(), { type: 'setParameter', name: 'x', expr: '1' }, { type: 'addFeature', feature: { id: 'P', type: 'plane', base: { kind: 'base', plane: 'XY' }, offset: uses(85) } });
     expect((feature.features[0] as PlaneFeature).expressions).toEqual({ offset: uses(85) });
-    expect(() => applyCommand(feature, rename('plate_thickness'))).toThrow(/the expression would have 1359 characters/);
+    expect(() => applyCommand(feature, rename('plate_thickness'))).toThrow(/the expression of the field "offset" of the feature "P" would have 1359 characters/);
     expect(applyCommand(feature, rename('t')).features[0].expressions).toEqual({ offset: uses(85, 't') });
     // an expression that is over the limit already (a document of an older build) and does not name the parameter stays as it is
     const long = { ...doc, parameters: [...doc.parameters, { name: 'old', expr: uses(600, '1') }] };
@@ -1848,7 +1864,13 @@ describe('the reviews of 2026-11-30: a rename that makes an expression too long,
       // what the rule is for: a value that is not finite in the branch not taken is no error
       { name: 'guarded', expr: 'if(n > 0, if(L / n > 5, 1, 2), 0)' },
       { name: 'guardedNames', expr: 'if(n > 0, if(L / n > 5, L, n), 7)' },
+      // a parameter that is in error because of the same zero is an error wherever the branch names
+      // it: behind the comparison it was not one, though `if(n > 0, perPiece, 0)` always was
+      { name: 'perPiece', expr: 'L / n' },
+      { name: 'named', expr: 'if(n > 0, perPiece, 0)' },
+      { name: 'namedBehind', expr: 'if(n > 0, if(L / n > 5, perPiece, 2), 0)' },
     ]);
+    expect([result.named, result.namedBehind]).toMatchObject([{ ok: false, error: { code: 'dependsOnError' } }, { ok: false, error: { code: 'dependsOnError' } }]);
     expect(result.unknown).toMatchObject({ ok: false, error: { message: expect.stringContaining('nosuch') } });
     expect(result.inError).toMatchObject({ ok: false, error: { message: expect.stringContaining('bad') } });
     expect(result.deeper).toMatchObject({ ok: false, error: { message: expect.stringContaining('nosuch') } });

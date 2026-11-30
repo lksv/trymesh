@@ -320,6 +320,7 @@ function firstName(node: Node, match: (name: string) => boolean): Extract<Node, 
 // document that held it could be saved and not loaded again (85 uses of `x` renamed to a name of
 // 15 letters; the reviews of 2026-11-30).
 export class RenameTooLong extends Error {
+  readonly limit = MAX_LENGTH;
   constructor(
     readonly expr: Expr,
     readonly length: number,

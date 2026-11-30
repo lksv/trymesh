@@ -84,7 +84,7 @@ export function profileSource(context: ValidationContext, v: unknown, what: stri
   const type = oneOf(profile.type, ['regions', 'generated', 'wall'] as const, `${what}.type`);
   // A field of the other variant is a mistake: a profile of regions with generator parameters would
   // otherwise be accepted as plain regions.
-  for (const key of Object.keys(profile)) if (!PROFILE_FIELDS[type].includes(key)) fail(`${what}.${key}: a profile of the type ${type} has no such field`);
+  onlyFields(profile, PROFILE_FIELDS[type], what, `a profile of the type ${type}`);
   const sketch = string(profile.sketch, `${what}.sketch`);
   context.requireRef({ id: sketch, kind: 'sketch' }, `${what}.sketch`);
   if (type === 'regions') {

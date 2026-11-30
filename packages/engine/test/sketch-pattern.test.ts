@@ -69,7 +69,7 @@ describe('the form of a mirror or pattern (D68)', () => {
     ] as Input<SketchPattern>[]) {
       expect(sketchOf(applyCommand(doc, add('p', ref))).external.p).toEqual(ref);
     }
-    expect(refused(doc, add('p', { type: 'pattern', sources: SQUARE, transform: { type: 'mirror', axis: 'origin/y', count: 2 } as never }))).toBe('addExternal.ref.transform.count: a transform of the type mirror has no such field');
+    expect(refused(doc, add('p', { type: 'pattern', sources: SQUARE, transform: { type: 'mirror', axis: 'origin/y', count: 2 } as never }))).toBe('addExternal.ref.transform.count: a transform of the type mirror has no such field; its fields are type, axis');
     expect(refused(doc, add('p', { type: 'pattern', sources: SQUARE, transform: { type: 'mirror', plane: 'origin/y' } as never }))).toBe('addExternal.ref.transform.plane: a mirror in a sketch is about a line: `axis`, not `plane`');
     expect(refused(doc, add('p', { type: 'pattern', sources: SQUARE, transform: { type: 'circular', axis: 'origin', count: 2, span: { type: 'full' } } as never }))).toBe('addExternal.ref.transform.axis: a circular pattern in a sketch turns about a point: `center`, not `axis`');
     expect(refused(doc, add('p', { type: 'pattern', sources: SQUARE, transform: { type: 'circular', center: 'origin', count: 201, span: { type: 'full' } } }))).toContain('addExternal.ref.transform.count');

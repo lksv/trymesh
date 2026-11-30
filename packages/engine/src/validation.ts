@@ -49,7 +49,9 @@ export function newId(v: unknown, what: string): Id {
 // given a list of features too would otherwise be stored as something else than what was sent.
 export function onlyFields(o: Dict, fields: readonly string[], what: string, owner: string): void {
   // a key without a value is not a field (in-process callers build objects that way; JSON has none)
-  for (const key of Object.keys(o)) if (o[key] !== undefined && !fields.includes(key)) fail(`${what}.${key}: ${owner} has no such field`);
+  // the names there are go with the refusal, so that a caller can correct a name without reading
+  // the description (D73)
+  for (const key of Object.keys(o)) if (o[key] !== undefined && !fields.includes(key)) fail(`${what}.${key}: ${owner} has no such field; its fields are ${fields.join(', ')}`);
 }
 
 // The address of the condition of the suppression in `expressions` (D84): the one key there that

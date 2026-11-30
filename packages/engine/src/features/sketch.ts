@@ -149,6 +149,7 @@ function sketchFeature(o: Dict, what: string, context: ValidationContext): Sketc
     });
   for (const [id, value] of entries(o.points, 'points')) {
     const p = object(value, `${what}.points.${id}`);
+    onlyFields(p, ['x', 'y'], `${what}.points.${id}`, 'a point');
     sketch.points[id] = { x: finite(p.x, `${what}.points.${id}.x`), y: finite(p.y, `${what}.points.${id}.y`) };
   }
   for (const [id, value] of entries(o.external, 'external')) sketch.external[id] = externalRef(context, sketch, id, value, `${what}.external.${id}`);

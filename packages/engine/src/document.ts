@@ -513,7 +513,9 @@ const without = <T>(record: Record<Id, T>, drop: (id: Id, value: T) => boolean):
 // nothing; `indx` for `index` of addFeature put the feature at the end). The type keeps the table
 // whole: a command without its row does not compile, and neither does a row that lacks a field
 // of its command or names one the command does not have.
-const COMMAND_FIELDS: { [K in Command['type']]: { [F in Exclude<keyof Extract<Command, { type: K }>, 'type'>]-?: true } } = {
+// (`KeysOf` takes the keys of every shape of a command, should one type ever have two.)
+type KeysOf<T> = T extends unknown ? keyof T : never;
+const COMMAND_FIELDS: { [K in Command['type']]: { [F in Exclude<KeysOf<Extract<Command, { type: K }>>, 'type'>]-?: true } } = {
   addFeature: { feature: true, index: true },
   removeFeature: { id: true },
   moveFeature: { id: true, index: true },
@@ -706,27 +708,34 @@ export function applyCommand(doc: Document, command: Command): Document {
       const to = parameterName(cmd.to, 'renameParameter.to');
       if (from === to) return doc;
       if (doc.parameters.some((p) => p.name === to)) fail(`renameParameter.to: parameter "${to}" is already in the document`);
-      const renamed = <T extends { expr: Expr }>(entry: T): T => {
-        const expr = renameInExpression(entry.expr, from, to);
+      // whose expression is being rewritten, for the refusal of one that would get too long
+      let where = '';
+      const rewritten = (expr: Expr, whose: string): Expr => {
+        where = whose;
+        return renameInExpression(expr, from, to);
+      };
+      const renamed = <T extends { name: string; expr: Expr }>(entry: T, whose: string): T => {
+        const expr = rewritten(entry.expr, `${whose} "${entry.name}"`);
         return expr === entry.expr ? entry : { ...entry, expr };
       };
       try {
-        return {
-          ...doc,
-          parameters: doc.parameters.map((p, i) => renamed(i === at ? { ...p, name: to } : p)),
-          checks: doc.checks.map(renamed),
-          features: doc.features.map((f) => {
-            if (!f.expressions) return f;
-            const expressions = Object.fromEntries(Object.entries(f.expressions).map(([path, expr]) => [path, renameInExpression(expr, from, to)]));
-            return Object.keys(expressions).every((path) => expressions[path] === f.expressions?.[path]) ? f : { ...f, expressions };
-          }),
-          ...renamedSections(doc, from, to),
-        };
+        const parameters = doc.parameters.map((p, i) => {
+          const entry = renamed(p, 'the parameter');
+          return i === at ? { ...entry, name: to } : entry;
+        });
+        const checks = doc.checks.map((c) => renamed(c, 'the check'));
+        const features = doc.features.map((f) => {
+          if (!f.expressions) return f;
+          const expressions = Object.fromEntries(Object.entries(f.expressions).map(([path, expr]) => [path, rewritten(expr, `the field "${path}" of the feature "${f.id}"`)]));
+          return Object.keys(expressions).every((path) => expressions[path] === f.expressions?.[path]) ? f : { ...f, expressions };
+        });
+        where = 'a field of a section of the document (the properties of a body, a joint of the mechanism)';
+        return { ...doc, parameters, checks, features, ...renamedSections(doc, from, to) };
       } catch (error) {
         // an expression the new name makes longer than an expression may be: nothing is renamed
         if (!(error instanceof RenameTooLong)) throw error;
         const shown = error.expr.length > 60 ? `${error.expr.slice(0, 60)}…` : error.expr;
-        return fail(`renameParameter.to: with "${to}" in place of "${from}", ${error.message} ("${shown}"); give a shorter name, or shorten that expression first`);
+        return fail(`renameParameter.to: with "${to}" in place of "${from}", the expression of ${where} would have ${error.length} characters, more than the ${error.limit} an expression may have ("${shown}"); give a shorter name, or shorten that expression first`);
       }
     }
 

@@ -5,7 +5,7 @@ import { lookup } from '../recompute/services';
 import { analyzeBody, projectEdge } from '../solid';
 import type { EdgeProjection } from '../types';
 import { edgeKey } from '../util';
-import { edgeName, faceRefs, oneOf, requireFace, string } from '../validation';
+import { edgeName, faceRefs, oneOf, onlyFields, requireFace, string } from '../validation';
 import { type ReferenceKindSpec, type ReferenceValues, projected } from './spec';
 
 export const edge: ReferenceKindSpec<EdgeProjection, ReferenceValues['edge']> = {
@@ -15,6 +15,8 @@ export const edge: ReferenceKindSpec<EdgeProjection, ReferenceValues['edge']> = 
     'An edge of a body made before the sketch, projected onto the plane of the sketch: a fixed curve of the sketch, `kind` `line` or `circle` (the edge has to be one). A line has the derived points `<id>/a` and `<id>/b`, a circle `<id>/center`. It is reference geometry: computed before the sketch is solved, so constraints and dimensions of the sketch may name the curve and its points; it bounds no region. The edge is named by its two faces as the query `body` lists it.',
   example: { id: 'pr', ref: { type: 'edge', body: 'box', edge: { a: { feature: 'box', role: 'endCap' }, b: { feature: 'box', role: 'side', curve: 'b1' } }, kind: 'line' } },
   validate: (context, _sketch, _id, o, what) => {
+    // a key of another kind is a mistake: `regions` of a projection from a sketch was dropped (D86)
+    onlyFields(o, ['type', 'body', 'edge', 'kind'], what, 'a projection of an edge');
     const body = string(o.body, `${what}.body`);
     context.requireRef({ id: body, kind: 'body' }, what);
     const edge = edgeName(o.edge, `${what}.edge`);

@@ -5,14 +5,17 @@ import type { FieldSpec, NumberSpec } from '../catalog';
 import { GENERATORS, isFlag } from '../generators';
 import type { GeneratorName, Id, ProfileSource, RegionRef } from '../types';
 import { has } from '../util';
-import { type Dict, type FeatureRef, type ValidationContext, boolean, fail, object, oneOf, string } from '../validation';
+import { type Dict, type FeatureRef, type ValidationContext, boolean, fail, object, oneOf, onlyFields, string } from '../validation';
 
 function regions(v: unknown, what: string): RegionRef[] {
   if (!Array.isArray(v) || v.length === 0) fail(`${what}: a non-empty list of regions is expected`);
   const seen = new Set<string>();
   const out: RegionRef[] = [];
   (v as unknown[]).forEach((r, i) => {
-    const loop = object(r, `${what}[${i}]`).outerLoop;
+    const region = object(r, `${what}[${i}]`);
+    // the holes of a region follow from its outer loop: a key beside it names nothing
+    onlyFields(region, ['outerLoop'], `${what}[${i}]`, 'a region');
+    const loop = region.outerLoop;
     if (!Array.isArray(loop) || loop.length === 0) fail(`${what}[${i}].outerLoop: a non-empty list of curve IDs is expected`);
     const ids = [...new Set((loop as unknown[]).map((id, k) => string(id, `${what}[${i}].outerLoop[${k}]`)))].sort();
     const key = JSON.stringify(ids);
@@ -81,7 +84,7 @@ export function profileSource(context: ValidationContext, v: unknown, what: stri
   const type = oneOf(profile.type, ['regions', 'generated', 'wall'] as const, `${what}.type`);
   // A field of the other variant is a mistake: a profile of regions with generator parameters would
   // otherwise be accepted as plain regions.
-  for (const key of Object.keys(profile)) if (!PROFILE_FIELDS[type].includes(key)) fail(`${what}.${key}: a profile of the type ${type} has no such field`);
+  onlyFields(profile, PROFILE_FIELDS[type], what, `a profile of the type ${type}`);
   const sketch = string(profile.sketch, `${what}.sketch`);
   context.requireRef({ id: sketch, kind: 'sketch' }, `${what}.sketch`);
   if (type === 'regions') {

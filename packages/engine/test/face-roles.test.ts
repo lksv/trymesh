@@ -116,9 +116,10 @@ describe('roles of faces', () => {
   });
 
   it('a face name is validated by the entry of its role', () => {
-    expect(faceName({ feature: 'E1', role: 'side', curve: 'l1', extra: 1 }, 'face')).toEqual({ feature: 'E1', role: 'side', curve: 'l1' });
+    // a field the role does not have is refused, not dropped (D86)
+    expect(() => faceName({ feature: 'E1', role: 'side', curve: 'l1', extra: 1 }, 'face')).toThrow('face.extra: a face of the role side has no such field');
     expect(Object.keys(faceName({ curve: 'l1', role: 'side', feature: 'E1' }, 'face'))).toEqual(['feature', 'role', 'curve']); // the canonical order
-    expect(faceName({ feature: 'E1', role: 'endCap', curve: 'l1' }, 'face')).toEqual({ feature: 'E1', role: 'endCap' }); // a cap has no curve
+    expect(() => faceName({ feature: 'E1', role: 'endCap', curve: 'l1' }, 'face')).toThrow('face.curve: a face of the role endCap has no such field'); // a cap has no curve
     expect(faceName({ feature: 'E1', role: 'endCap', copy: [] }, 'face')).toEqual({ feature: 'E1', role: 'endCap' });
     refused(() => faceName({ feature: 'E1', role: 'side' }, 'face'), /face\.curve: a string is expected/);
     refused(() => faceName({ feature: 'E1', role: 'side', curve: 3 }, 'face'), /face\.curve: a string is expected/);

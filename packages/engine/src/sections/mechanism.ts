@@ -175,7 +175,6 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 const known = (record: object, kind: string): string => (Object.keys(record).length ? `; its ${kind} are ${Object.keys(record).join(', ')}` : `; it has no ${kind}`);
 
 function setLink(doc: Document, cmd: Dict): Section {
-  onlyFields(cmd, ['type', 'id', 'name', 'bodies'], 'setLink', 'the command setLink');
   const section = doc.mechanism;
   const id = newId(cmd.id, 'setLink.id');
   const old = has(section.links, id) ? section.links[id] : undefined;
@@ -194,7 +193,6 @@ function setLink(doc: Document, cmd: Dict): Section {
 }
 
 function removeLink(doc: Document, cmd: Dict): Section {
-  onlyFields(cmd, ['type', 'id'], 'removeLink', 'the command removeLink');
   const section = doc.mechanism;
   const id = string(cmd.id, 'removeLink.id');
   if (!has(section.links, id)) fail(`removeLink.id: the mechanism has no link "${id}"${known(section.links, 'links')}`);
@@ -204,7 +202,6 @@ function removeLink(doc: Document, cmd: Dict): Section {
 }
 
 function setJoint(doc: Document, cmd: Dict): Section {
-  onlyFields(cmd, ['type', 'id', 'joint'], 'setJoint', 'the command setJoint');
   const section = doc.mechanism;
   const id = newId(cmd.id, 'setJoint.id');
   const input = object(cmd.joint, 'setJoint.joint');
@@ -249,7 +246,6 @@ function setJoint(doc: Document, cmd: Dict): Section {
 }
 
 function removeJoint(doc: Document, cmd: Dict): Section {
-  onlyFields(cmd, ['type', 'id'], 'removeJoint', 'the command removeJoint');
   const section = doc.mechanism;
   const id = string(cmd.id, 'removeJoint.id');
   if (!has(section.joints, id)) fail(`removeJoint.id: the mechanism has no joint "${id}"${known(section.joints, 'joints')}`);
@@ -257,7 +253,6 @@ function removeJoint(doc: Document, cmd: Dict): Section {
 }
 
 function setPose(doc: Document, cmd: Dict): Section {
-  onlyFields(cmd, ['type', 'values'], 'setPose', 'the command setPose');
   const section = doc.mechanism;
   const values = object(cmd.values, 'setPose.values');
   const environment = evaluateParameters(doc.parameters);

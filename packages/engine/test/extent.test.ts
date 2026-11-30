@@ -78,9 +78,9 @@ describe('extent of an extrusion', () => {
     invalid(all, update('H', { extent: { type: 'distance', distance: 5 } }), /extent\.start/);
     invalid(doc, update('H', { extent: { type: 'throughAll' } } as FeaturePatch), /extent\.side/);
     // a field of the other variant is a mistake, not a silent success
-    invalid(all, update('H', { extent: { distance: 5 } } as FeaturePatch), /extent\.distance: this extrude has no such field/);
-    invalid(doc, update('H', { extent: { side: 'both' } } as FeaturePatch), /extent\.side: this extrude has no such field/);
-    invalid(doc, update('H', { extent: { type: 'throughAll', side: 'both', distance: 5 } } as unknown as FeaturePatch), /extent\.distance: this extrude has no such field/);
+    invalid(all, update('H', { extent: { distance: 5 } } as FeaturePatch), /extent\.distance: the extent throughAll has no such field/);
+    invalid(doc, update('H', { extent: { side: 'both' } } as FeaturePatch), /extent\.side: the extent distance has no such field/);
+    invalid(doc, update('H', { extent: { type: 'throughAll', side: 'both', distance: 5 } } as unknown as FeaturePatch), /extent\.distance: the extent throughAll has no such field/);
   });
 
   it('updateFeature: through all follows the operation', () => {

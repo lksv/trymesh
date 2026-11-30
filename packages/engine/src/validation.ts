@@ -49,7 +49,9 @@ export function newId(v: unknown, what: string): Id {
 // given a list of features too would otherwise be stored as something else than what was sent.
 export function onlyFields(o: Dict, fields: readonly string[], what: string, owner: string): void {
   // a key without a value is not a field (in-process callers build objects that way; JSON has none)
-  for (const key of Object.keys(o)) if (o[key] !== undefined && !fields.includes(key)) fail(`${what}.${key}: ${owner} has no such field`);
+  // the names there are go with the refusal, so that a caller can correct a name without reading
+  // the description (D73)
+  for (const key of Object.keys(o)) if (o[key] !== undefined && !fields.includes(key)) fail(`${what}.${key}: ${owner} has no such field; its fields are ${fields.join(', ')}`);
 }
 
 // The address of the condition of the suppression in `expressions` (D84): the one key there that
@@ -202,11 +204,15 @@ export function faceName(v: unknown, what: string, roles: RoleCatalog = FACE_ROL
       if (!Number.isInteger(parts[part])) fail(`${what}.${part}: a whole number is expected`);
     }
   }
+  // a key the role does not have is a mistake (`copies` for `copy` named the face that was copied,
+  // not its copy), as a field of another variant is
+  onlyFields(o, ['feature', 'role', ...Object.keys(parts), 'copy'], what, `a face of the role ${role}`);
   const name = { feature, role, ...parts } as FaceName;
   if (o.copy === undefined) return name;
   if (!Array.isArray(o.copy)) return fail(`${what}.copy: a list of { pattern, index } is expected`);
   const copy = (o.copy as unknown[]).map((item, i): CopyTag => {
     const tag = object(item, `${what}.copy[${i}]`);
+    onlyFields(tag, ['pattern', 'index'], `${what}.copy[${i}]`, 'a copy tag');
     const index = finite(tag.index, `${what}.copy[${i}].index`);
     if (!Number.isInteger(index) || index < 1) fail(`${what}.copy[${i}].index: the number of a copy is an integer from 1`);
     return { pattern: string(tag.pattern, `${what}.copy[${i}].pattern`), index };
@@ -274,6 +280,7 @@ export const amongCopies = (entries: readonly BodyEntry[], body: Id): boolean =>
 
 export function edgeName(v: unknown, what: string): EdgeName {
   const o = object(v, what);
+  onlyFields(o, ['a', 'b'], what, 'an edge');
   const edge = { a: faceName(o.a, `${what}.a`), b: faceName(o.b, `${what}.b`) };
   if (faceKey(edge.a) === faceKey(edge.b)) fail(`${what}: an edge is the boundary between two different faces`);
   return canonicalEdge(edge);
@@ -336,6 +343,8 @@ export function requireFace(context: RefContext, face: FaceName, what: string): 
 export function planeRef(context: RefContext, v: unknown, what: string): PlaneRef {
   const o = object(v, what);
   const kind = oneOf(o.kind, ['base', 'plane', 'face'] as const, `${what}.kind`);
+  // a key of another kind is a mistake: `offset` on a base plane left the sketch on the base plane
+  onlyFields(o, kind === 'base' ? ['kind', 'plane'] : kind === 'plane' ? ['kind', 'feature'] : ['kind', 'body', 'face'], what, `a plane of the kind ${kind}`);
   if (kind === 'base') return { kind, plane: oneOf(o.plane, ['XY', 'XZ', 'YZ'] as const, `${what}.plane`) };
   if (kind === 'plane') {
     const feature = string(o.feature, `${what}.feature`);

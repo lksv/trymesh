@@ -16,7 +16,7 @@ import type {
   SketchFeature,
 } from './types';
 import { CONSTRAINTS } from './catalog';
-import { type Environment, analyzeExpression, evaluateParameters, parameterNameProblem, renameInExpression } from './expression';
+import { type Environment, RenameTooLong, analyzeExpression, evaluateParameters, parameterNameProblem, renameInExpression } from './expression';
 import { CURVE_POINTS, bodyOwner, constraintOperands, constraintPath, curvePoints, documentIds, duplicateOf, isDimension, isDriving } from './sketch-content';
 import { entityOf, externalRef, kindOf, updateProblem } from './references/index';
 import { schemaHeader, upgradeDocument } from './schema';
@@ -507,11 +507,69 @@ const unsolved = (s: SketchFeature): SketchFeature['solved'] => ({ ...s.solved, 
 const without = <T>(record: Record<Id, T>, drop: (id: Id, value: T) => boolean): Record<Id, T> =>
   Object.fromEntries(Object.entries(record).filter(([id, value]) => !drop(id, value)));
 
+// The fields of every command besides `type` (D86). A key a command does not have is refused, not
+// dropped: it is a typo or a field of another command, and the command would otherwise answer ok
+// having done something else than what was sent (`val` for `value` of setConstraintValue changed
+// nothing; `indx` for `index` of addFeature put the feature at the end). The type keeps the table
+// whole: a command without its row does not compile, and neither does a row that lacks a field
+// of its command or names one the command does not have.
+// (`KeysOf` takes the keys of every shape of a command, should one type ever have two.)
+type KeysOf<T> = T extends unknown ? keyof T : never;
+const COMMAND_FIELDS: { [K in Command['type']]: { [F in Exclude<KeysOf<Extract<Command, { type: K }>>, 'type'>]-?: true } } = {
+  addFeature: { feature: true, index: true },
+  removeFeature: { id: true },
+  moveFeature: { id: true, index: true },
+  renameFeature: { id: true, name: true },
+  setSuppressed: { id: true, suppressed: true },
+  updateFeature: { id: true, patch: true },
+  setField: { feature: true, path: true, value: true },
+  setParameter: { name: true, expr: true, index: true },
+  renameParameter: { name: true, to: true },
+  removeParameter: { name: true },
+  setCheck: { name: true, expr: true, index: true },
+  renameCheck: { name: true, to: true },
+  removeCheck: { name: true },
+  setSketchPlane: { sketch: true, plane: true },
+  addPoint: { sketch: true, id: true, x: true, y: true },
+  addCurve: { sketch: true, id: true, curve: true, radius: true },
+  removeEntity: { sketch: true, id: true },
+  setConstruction: { sketch: true, id: true, construction: true },
+  setCurvePoint: { sketch: true, id: true, point: true, to: true },
+  addConstraint: { sketch: true, id: true, constraint: true },
+  removeConstraint: { sketch: true, id: true },
+  setConstraintValue: { sketch: true, id: true, value: true, driving: true },
+  dragPoint: { sketch: true, point: true, x: true, y: true },
+  addExternal: { sketch: true, id: true, ref: true },
+  updateExternal: { sketch: true, id: true, ref: true },
+  removeExternal: { sketch: true, id: true },
+  setBodyProperties: { body: true, patch: true },
+  setBodyMaterial: { body: true, material: true },
+  removeBodyProperties: { body: true },
+  setLink: { id: true, name: true, bodies: true },
+  removeLink: { id: true },
+  setJoint: { id: true, joint: true },
+  removeJoint: { id: true },
+  setPose: { values: true },
+  addMesh: { id: true, mesh: true },
+  removeMesh: { id: true },
+  addDocument: { id: true, document: true, name: true },
+  replaceDocument: { id: true, document: true, name: true },
+  removeDocument: { id: true },
+  batch: { commands: true },
+};
+
 // Runs a command and returns the new document; the original does not change. An invalid command
 // throws CommandError. The command `dragPoint` does not change the document (the recompute gets the
 // target of the drag), it is only validated.
 export function applyCommand(doc: Document, command: Command): Document {
   const cmd = object(command, 'command') as Dict & { type?: unknown };
+  if (typeof cmd.type === 'string' && has(COMMAND_FIELDS, cmd.type)) {
+    const fields = Object.keys(COMMAND_FIELDS[cmd.type as Command['type']]);
+    // a key without a value is not a field (in-process callers build objects that way; JSON has
+    // none); the names there are go with the refusal, as for a feature (D73)
+    const unknown = Object.keys(cmd).find((key) => key !== 'type' && cmd[key] !== undefined && !fields.includes(key));
+    if (unknown !== undefined) fail(`${cmd.type}.${unknown}: the command ${cmd.type} has no field "${unknown}"; its fields are type, ${fields.join(', ')}`);
+  }
   switch (cmd.type) {
     case 'batch': {
       if (!Array.isArray(cmd.commands)) return fail('batch.commands: a list of commands is expected');
@@ -650,21 +708,35 @@ export function applyCommand(doc: Document, command: Command): Document {
       const to = parameterName(cmd.to, 'renameParameter.to');
       if (from === to) return doc;
       if (doc.parameters.some((p) => p.name === to)) fail(`renameParameter.to: parameter "${to}" is already in the document`);
-      const renamed = <T extends { expr: Expr }>(entry: T): T => {
-        const expr = renameInExpression(entry.expr, from, to);
+      // whose expression is being rewritten, for the refusal of one that would get too long
+      let where = '';
+      const rewritten = (expr: Expr, whose: string): Expr => {
+        where = whose;
+        return renameInExpression(expr, from, to);
+      };
+      const renamed = <T extends { name: string; expr: Expr }>(entry: T, whose: string): T => {
+        const expr = rewritten(entry.expr, `${whose} "${entry.name}"`);
         return expr === entry.expr ? entry : { ...entry, expr };
       };
-      return {
-        ...doc,
-        parameters: doc.parameters.map((p, i) => renamed(i === at ? { ...p, name: to } : p)),
-        checks: doc.checks.map(renamed),
-        features: doc.features.map((f) => {
+      try {
+        const parameters = doc.parameters.map((p, i) => {
+          const entry = renamed(p, 'the parameter');
+          return i === at ? { ...entry, name: to } : entry;
+        });
+        const checks = doc.checks.map((c) => renamed(c, 'the check'));
+        const features = doc.features.map((f) => {
           if (!f.expressions) return f;
-          const expressions = Object.fromEntries(Object.entries(f.expressions).map(([path, expr]) => [path, renameInExpression(expr, from, to)]));
+          const expressions = Object.fromEntries(Object.entries(f.expressions).map(([path, expr]) => [path, rewritten(expr, `the field "${path}" of the feature "${f.id}"`)]));
           return Object.keys(expressions).every((path) => expressions[path] === f.expressions?.[path]) ? f : { ...f, expressions };
-        }),
-        ...renamedSections(doc, from, to),
-      };
+        });
+        where = 'a field of a section of the document (the properties of a body, a joint of the mechanism)';
+        return { ...doc, parameters, checks, features, ...renamedSections(doc, from, to) };
+      } catch (error) {
+        // an expression the new name makes longer than an expression may be: nothing is renamed
+        if (!(error instanceof RenameTooLong)) throw error;
+        const shown = error.expr.length > 60 ? `${error.expr.slice(0, 60)}…` : error.expr;
+        return fail(`renameParameter.to: with "${to}" in place of "${from}", the expression of ${where} would have ${error.length} characters, more than the ${error.limit} an expression may have ("${shown}"); give a shorter name, or shorten that expression first`);
+      }
     }
 
     case 'removeParameter': {
@@ -788,6 +860,8 @@ export function applyCommand(doc: Document, command: Command): Document {
         if (!has(s.constraints, id)) fail(`setConstraintValue: the constraint "${id}" is not in the sketch`);
         const old = s.constraints[id];
         if (!isDimension(old)) return fail(`setConstraintValue: the constraint "${id}" is not a dimension`);
+        // a command with neither changes nothing, and is a typo of one of them more often than meant
+        if (cmd.value === undefined && cmd.driving === undefined) return fail('setConstraintValue: `value`, `driving` or both are expected');
         // Without `value` neither the value nor the expression changes; a number removes the
         // expression, a string sets it. The expression of a reference dimension is dropped in
         // withConstraints.

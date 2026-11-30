@@ -13,7 +13,7 @@ import { MAX_SPLINE_POINTS, MIN_SPLINE_POINTS } from '../spline';
 import { AXES_GEOMETRY, CURVE_KINDS, CURVE_POINTS, constraintOperands, constraintPath, curvePoints, emptySketch, isDriving } from '../sketch-content';
 import type { Constraint, Curve, FeatureResult, Id, Issue, ResultCurve, SketchFeature, SolveInput, SolveResult, StoredValue } from '../types';
 import { ORIGIN, has, isOriginAxis, unreachable } from '../util';
-import { type Dict, type Fields, SUPPRESSED, type ValidationContext, boolean, fail, finite, newId, object, oneOf, plain, planeRef, planeRefs, string } from '../validation';
+import { type Dict, type Fields, SUPPRESSED, type ValidationContext, boolean, fail, finite, newId, object, oneOf, onlyFields, plain, planeRef, planeRefs, string } from '../validation';
 import type { FeatureModule } from './module';
 
 // The texts of the refusals of a spline (D70); `what` is the path of the curve.
@@ -24,6 +24,9 @@ export const SPLINE_REFUSALS = {
 };
 // The refusal of `setCurvePoint` for a spline (D52, D70).
 export const SET_CURVE_POINT_SPLINE = (id: Id): string => `setCurvePoint.id: "${id}" is a spline, which has no named points; to change its control points, remove it and add it again under its ID in one batch`;
+
+// The fields of a curve by its kind, besides `type` and `construction`.
+const CURVE_FIELDS: Record<Curve['type'], readonly string[]> = { line: ['a', 'b'], circle: ['center'], arc: ['center', 'start', 'end'], spline: ['points'] };
 
 // A curve may refer only to the sketch's own points and to the origin.
 export function curve(sketch: SketchFeature, v: unknown, what: string): Curve {
@@ -36,6 +39,8 @@ export function curve(sketch: SketchFeature, v: unknown, what: string): Curve {
   };
   const point = (field: string): Id => pointAt(o[field], `${what}.${field}`);
   const construction = o.construction === undefined ? {} : { construction: boolean(o.construction, `${what}.construction`) };
+  // a key the kind does not have is a mistake: `constructon` made a line that forms regions
+  onlyFields(o, ['type', 'construction', ...CURVE_FIELDS[type]], what, `a curve of the kind ${type}`);
   switch (type) {
     case 'line': {
       const [a, b] = [point('a'), point('b')];
@@ -92,6 +97,7 @@ export function constraint(sketch: SketchFeature, v: unknown, what: string, fiel
   const type = string(o.type, `${what}.type`);
   if (!has(CONSTRAINTS, type)) return fail(`${what}.type: unknown constraint "${type}"`);
   const spec = CONSTRAINTS[type as Constraint['type']];
+  onlyFields(o, ['type', ...spec.operands.map((operand) => operand.field), ...(spec.dimension && spec.values ? ['value', 'driving'] : Object.keys(spec.values ?? {}))], what, `a constraint ${type}`);
   const operands: Record<string, Id> = {};
   const kinds: EntityKind[] = [];
   for (const { field, kinds: accepted } of spec.operands) {
@@ -143,6 +149,7 @@ function sketchFeature(o: Dict, what: string, context: ValidationContext): Sketc
     });
   for (const [id, value] of entries(o.points, 'points')) {
     const p = object(value, `${what}.points.${id}`);
+    onlyFields(p, ['x', 'y'], `${what}.points.${id}`, 'a point');
     sketch.points[id] = { x: finite(p.x, `${what}.points.${id}.x`), y: finite(p.y, `${what}.points.${id}.y`) };
   }
   for (const [id, value] of entries(o.external, 'external')) sketch.external[id] = externalRef(context, sketch, id, value, `${what}.external.${id}`);

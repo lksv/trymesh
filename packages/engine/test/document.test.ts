@@ -120,7 +120,7 @@ describe('commands of the timeline', () => {
     expect(run(doc, update('E2', { operation: 'new', targets: undefined })).features[3]).not.toHaveProperty('targets');
     // an unknown nested field (a typo, a field of another variant) does not end in a success without effect
     for (const patch of [{ extent: { dist: 12 } }, { extent: { end: 5, distance: 3 } }, { profile: { outerLoop: ['x'] } }, { profile: { type: 'regions', sketch: 'S1', regions: [{ outerLoop: ['l1'] }], generator: 'g' } }, { extent: { type: 'distance', start: 0, distance: 5, side: 'both' } }])
-      invalid(doc, update('E2', patch as unknown as FeaturePatch), /updateFeature\.patch\.(extent|profile)\.\w+: (this extrude has no such field|a profile of the type regions has no such field)/);
+      invalid(doc, update('E2', patch as unknown as FeaturePatch), /updateFeature\.patch\.(extent|profile)\.\w+: (this extrude has no such field|a profile of the type regions has no such field|the extent distance has no such field)/);
     // a list is replaced whole
     expect(run(doc, update('E2', { profile: { regions: [{ outerLoop: ['l1'] }] } })).features[3]).toMatchObject({ profile: { regions: [{ outerLoop: ['l1'] }] } });
     // an empty change does not change the feature

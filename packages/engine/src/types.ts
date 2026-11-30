@@ -2423,6 +2423,8 @@ export type NewFeature = Input<Feature> extends infer F
 // `T` with the fields `K` optional.
 export type Loose<T, K extends PropertyKey> = Omit<T, K> & { [P in K & keyof T]?: T[P] };
 
+// A key that is not a field of a command, or of an object inside it (a feature, a curve, a
+// constraint, a plane, a face, an edge, a region, an extent), is refused, never dropped (D86).
 export type Command =
   // timeline
   | { type: 'addFeature'; feature: NewFeature; index?: number } // without an index at the end
@@ -2453,11 +2455,12 @@ export type Command =
   // One numeric field by its address (see fieldsOf); a number removes the expression, a string sets it.
   | { type: 'setField'; feature: Id; path: FieldPath; value: number | Expr }
   // Parameters and checks (setParameter, renameParameter, removeParameter, setCheck, renameCheck,
-  // removeCheck). Only a syntax error (including a number where a comparison is expected) and a
-  // disallowed name make the command invalid; an unknown name and a cycle are accepted and show up
-  // in the recompute result (otherwise `Zr = Zs + 2 * Zp` could not be created before `Zs`).
+  // removeCheck). Only a syntax error (including a number where a comparison is expected), a
+  // disallowed name and a rename that would make an expression too long make the command invalid;
+  // an unknown name and a cycle are accepted and show up in the recompute result (otherwise
+  // `Zr = Zs + 2 * Zp` could not be created before `Zs`).
   | { type: 'setParameter'; name: string; expr: Expr; index?: number } // creates or changes; index = position in the table
-  | { type: 'renameParameter'; name: string; to: string } // rewrites the name in every expression as well
+  | { type: 'renameParameter'; name: string; to: string } // rewrites the name in every expression as well; refused when one would get longer than an expression may be
   | { type: 'removeParameter'; name: string } // expressions that use it end up as an error or a warning of their feature
   | { type: 'setCheck'; name: string; expr: Expr; index?: number }
   | { type: 'renameCheck'; name: string; to: string }
@@ -2492,7 +2495,7 @@ export type Command =
   | { type: 'removeConstraint'; sketch: Id; id: Id }
   // Without `value` neither the value nor the expression changes; a number removes the expression,
   // a string sets it. Switching to a reference dimension removes the expression; an expression given
-  // to a reference dimension is an invalid command.
+  // to a reference dimension is an invalid command. One of `value` and `driving` is given.
   | { type: 'setConstraintValue'; sketch: Id; id: Id; value?: number | Expr; driving?: boolean }
   | { type: 'dragPoint'; sketch: Id; point: Id; x: number; y: number }
   // `ref` in its input form: a numeric field of an entry may be an expression (kept in the sketch's

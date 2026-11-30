@@ -2407,6 +2407,21 @@ describe('the undo stack holds a limited number of steps', () => {
   const valueOf = (engine: ReturnType<typeof createEngine>, name = 'p') => engine.getState().document.parameters.find((parameter) => parameter.name === name)?.expr;
   const pOf = (engine: ReturnType<typeof createEngine>) => valueOf(engine);
 
+  // the edges of the limit: with exactly as many commands as it holds every one is undone, with one
+  // more the first is not
+  it('200 commands are undone to the empty document, 201 to the document after the first', () => {
+    for (const [commands, left] of [[199, undefined], [200, undefined], [201, '1']] as const) {
+      const { engine, run } = mockEngine();
+      for (let i = 1; i <= commands; i++) run(setP(i));
+      let undos = 0;
+      while (engine.getState().canUndo) {
+        engine.undo();
+        undos += 1;
+      }
+      expect([commands, undos, pOf(engine)]).toEqual([commands, Math.min(commands, MAX_UNDO_STEPS), left]);
+    }
+  });
+
   it('250 commands are 200 undos back to the document after the 50th, and redo brings all 200 back', () => {
     expect(MAX_UNDO_STEPS).toBe(200);
     const { engine, run } = mockEngine();

@@ -4,6 +4,7 @@
 // boolean everything that was shifted is returned exactly to its place (restoreShifted).
 import type { BooleanOp, Solid } from '@trymesh/engine';
 import { clean } from './clean';
+import { type BoxGrid, boxGrid, segmentGrid } from './grid';
 import {
   type FittedFace,
   type Tolerances,
@@ -180,6 +181,31 @@ export function prepareTool(op: BooleanOp, a: Solid, b: Solid, t: Tolerances): {
   return { tool: { ...b, positions: moveVertices(b, toolFaces, t.sliver, (id) => shifts.get(id)?.r ?? 0) }, shifts };
 }
 
+// The box of the region in which the test of `bodyPlanesAt` (in `restoreShifted`) accepts a point
+// for the triangle v, with the margin `margin` in place of `onPlane`. The test accepts a point up to
+// `onPlane` off the plane and up to `onPlane` outside each side, so its region is the triangle with
+// every side moved out by that much: the triangle scaled about its incentre by (r + margin) / r, r
+// the inradius. A thin triangle reaches far past its sharp corner that way: the narrowest kept, as
+// wide as the weld, has r of at least a third of the weld, and the region is up to 16 times the
+// triangle. The box is that of the triangle scaled with the margin, grown by the margin across the
+// plane. The restore passes twice `onPlane`, which covers the rounding of the test.
+export function triangleRegionBox([a, b, c]: [V3, V3, V3], margin: number): [V3, V3] {
+  const la = len(sub(b, c));
+  const lb = len(sub(c, a));
+  const lc = len(sub(a, b));
+  const perimeter = la + lb + lc;
+  const centre = mul(add(add(mul(a, la), mul(b, lb)), mul(c, lc)), 1 / perimeter);
+  const scale = 1 + margin / (len(cross(sub(b, a), sub(c, a))) / perimeter);
+  const lo: V3 = [0, 0, 0];
+  const hi: V3 = [0, 0, 0];
+  for (let k = 0; k < 3; k++) {
+    const ends = [a, b, c].map((v) => centre[k] + (v[k] - centre[k]) * scale);
+    lo[k] = Math.min(...ends) - margin;
+    hi[k] = Math.max(...ends) + margin;
+  }
+  return [lo, hi];
+}
+
 interface Plane {
   v: [V3, V3, V3];
   n: V3;
@@ -250,26 +276,64 @@ export function restoreShifted(out: Solid, shifts: Map<number, Shift>, original:
     if (len(sub(a1, a0)) > 0 || len(sub(b1, b0)) > 0) movedEdges.push({ a0, b0, a1, b1 });
   });
 
-  let bodyEdges: [V3, V3][] | null = null;
-  let bodyPlanes: Map<number, Plane[]> | null = null;
+  // Each search below is a pass over a list that keeps its test and its rule of choice (the first
+  // match, the nearest with the first of equal ones), but runs only over the items a grid gives
+  // (grid.ts), in the order of the list. The grid gives every item that comes within `reach` of the
+  // point in every coordinate; an item the test accepts comes within `t.onPlane`, and the margin of
+  // twice that covers the rounding of the test. So the result is the same as a pass over every item,
+  // to the bit, and a search no longer grows with the size of the bodies.
+  const reach = 2 * t.onPlane;
+  const minCell = 4 * reach;
+  // a grid over segments given by their ends (a point is a segment with both ends at it)
+  const gridOf = <T>(items: T[], ends: (item: T) => [V3, V3]): BoxGrid => {
+    const flat = new Float64Array(6 * items.length);
+    items.forEach((item, i) => {
+      const [a, b] = ends(item);
+      flat.set(a, 6 * i);
+      flat.set(b, 6 * i + 3);
+    });
+    return segmentGrid(flat, reach, minCell);
+  };
+  let movedVertexGrid: BoxGrid | null = null;
+  const movedVerticesNear = (p: V3): readonly number[] => (movedVertexGrid ??= gridOf(movedVertices, (v) => [v.now, v.now])).near(p);
+  // the shifted edges by their shifted ends, where the vertices of the result lie
+  let movedEdgeGrid: BoxGrid | null = null;
+  const movedEdgesNear = (p: V3): readonly number[] => (movedEdgeGrid ??= gridOf(movedEdges, (e) => [e.a1, e.b1])).near(p);
+
+  let bodyEdges: { edges: [V3, V3][]; grid: BoxGrid } | null = null;
+  // The triangles of the body that are not narrower than the weld, in the order of the mesh, their
+  // face numbers, and a grid over the region in which each accepts a point (below).
+  let bodyPlanes: { planes: Plane[]; faces: number[]; grid: BoxGrid } | null = null;
   // triangles of the body (with a face from ids) in which the point p lies
   const bodyPlanesAt = (p: V3, ids: number[]): Plane[] => {
     if (!bodyPlanes) {
-      bodyPlanes = new Map();
+      const planes: Plane[] = [];
+      const faces: number[] = [];
       for (let k = 0; k < triangleCount(body); k++) {
         const v = corners(body, k);
         const normal = cross(sub(v[1], v[0]), sub(v[2], v[0]));
         if (triWidth(v, normal) < t.weld) continue;
         const n = unit(normal);
-        const id = body.faceIds[k];
-        const list = bodyPlanes.get(id);
-        if (list) list.push({ v, n, d: dot(n, v[0]) });
-        else bodyPlanes.set(id, [{ v, n, d: dot(n, v[0]) }]);
+        planes.push({ v, n, d: dot(n, v[0]) });
+        faces.push(body.faceIds[k]);
       }
+      // the box of the region the test below accepts, grown by the margin of the search
+      const boxes = new Float64Array(6 * planes.length);
+      planes.forEach(({ v }, i) => {
+        const [lo, hi] = triangleRegionBox(v, reach);
+        boxes.set(lo, 6 * i);
+        boxes.set(hi, 6 * i + 3);
+      });
+      bodyPlanes = { planes, faces, grid: boxGrid(boxes, minCell) };
     }
+    const { planes, faces, grid } = bodyPlanes;
+    const near = grid.near(p);
     const found: Plane[] = [];
+    // by the face numbers in the order given, and within a face by the order of the mesh
     for (const id of ids) {
-      for (const tri of bodyPlanes.get(id) ?? []) {
+      for (const k of near) {
+        if (faces[k] !== id) continue;
+        const tri = planes[k];
         if (Math.abs(dot(tri.n, p) - tri.d) > t.onPlane) continue;
         let inside = true; // inside the triangle (with a margin)?
         for (let q = 0; q < 3 && inside; q++) {
@@ -296,14 +360,21 @@ export function restoreShifted(out: Solid, shifts: Map<number, Shift>, original:
     if (![...ids].some((id) => toolIds.has(id))) continue;
     const p = vertex(out, i);
     let target: V3 | null = null;
-    const moved = movedVertices.find((v) => len(sub(p, v.now)) <= t.onPlane);
+    let moved: (typeof movedVertices)[number] | undefined;
+    for (const k of movedVerticesNear(p)) {
+      if (len(sub(p, movedVertices[k].now)) <= t.onPlane) {
+        moved = movedVertices[k];
+        break;
+      }
+    }
     if (moved) target = moved.was;
     else {
       // The edge of the tool the vertex lies on. It counts only where the edge really moved: next to
       // its unshifted end lie vertices of other edges too, which are not returned.
       let edge: (typeof movedEdges)[number] | null = null;
       let nearest = Infinity;
-      for (const e of movedEdges) {
+      for (const k of movedEdgesNear(p)) {
+        const e = movedEdges[k];
         const s = clamp(param(p, e.a1, e.b1));
         const off = len(sub(p, pointAt(e.a1, e.b1, s)));
         if (off > t.onPlane || off >= nearest) continue;
@@ -334,11 +405,12 @@ export function restoreShifted(out: Solid, shifts: Map<number, Shift>, original:
         if (!bodyEdges) {
           const edges: [V3, V3][] = [];
           eachEdge(body, (a, b) => edges.push([vertex(body, a), vertex(body, b)]));
-          bodyEdges = edges;
+          bodyEdges = { edges, grid: gridOf(edges, (e) => e) };
         }
         let bodyEdge: [V3, V3] | null = null;
         let bodyEdgeOff = Infinity;
-        for (const e of bodyEdges) {
+        for (const k of bodyEdges.grid.near(p)) {
+          const e = bodyEdges.edges[k];
           const off = len(sub(p, pointAt(e[0], e[1], clamp(param(p, e[0], e[1])))));
           if (off <= t.onPlane && off < bodyEdgeOff) {
             bodyEdge = e;

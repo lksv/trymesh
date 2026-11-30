@@ -1,7 +1,8 @@
 // Writes the files of an export to disk, for the tools of the server that export (`export_stl`,
 // `export`). The engine may run in the app, so the files arrive as base64 and are written here.
 //
-// One file (`layout: 'file'`) is written to the caller's path and replaces what is there. A set
+// One file (`layout: 'file'`) is written to the caller's path and replaces what is there, whole or
+// not at all (`writeWhole`). A set
 // (`layout: 'directory'`) goes into the folder the caller named, and its file names were not chosen
 // by the caller one by one, so:
 // - nothing is written unless every file can be: a name longer than the file system allows, two
@@ -13,11 +14,30 @@
 // - a folder this call had to create is taken away again when the export fails.
 // A set knows only files directly in the target folder: a path with a folder is refused before
 // this is called.
-import { lstat, mkdir, mkdtemp, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { lstat, mkdir, mkdtemp, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 // A failure the caller of a tool can do something about; its message is the answer of the tool.
 export class Failure extends Error {}
+
+// Writes a whole file so that a failure on the way leaves what was there: into a file of this call
+// beside the target, moved over the target once all of it is on disk. Written in place, a save that
+// ran out of space after 12 bytes left 12 bytes of the project (the reviews of 2026-11-30). A
+// target that is a link is written through, as writing in place would: the file it leads to is the
+// one replaced. A file that is replaced keeps its mode.
+export async function writeWhole(target: string, data: string | Uint8Array): Promise<void> {
+  const real = await realpath(target).catch(() => target);
+  const mode = (await stat(real).catch(() => undefined))?.mode;
+  const beside = join(dirname(real), `.trymesh-${randomBytes(6).toString('hex')}.tmp`);
+  try {
+    await writeFile(beside, data, mode === undefined ? {} : { mode: mode & 0o777 });
+    await rename(beside, real);
+  } catch (error) {
+    await rm(beside, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
 
 export interface OutFile {
   name: string; // the name of the file in the target folder; not used for one file
@@ -77,7 +97,7 @@ export async function writeExport(target: string, layout: 'file' | 'directory', 
     try {
       for (const file of files) {
         const bytes = Buffer.from(file.base64, 'base64');
-        await writeFile(file.path, bytes);
+        await writeWhole(file.path, bytes);
         written.push({ path: file.path, ...file.about, bytes: bytes.length });
       }
     } catch (error) {

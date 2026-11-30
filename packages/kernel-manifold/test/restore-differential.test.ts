@@ -70,6 +70,9 @@ const { generate, run, randomFrame, rng } = await import('./fuzz');
 const { buildSliver, generateSliver } = await import('./sliver-fuzz');
 const { generateTapered, runTapered } = await import('./taper-fuzz');
 const { IDENTITY, circle, kernel, prism, rect, rotated } = await import('./testkit');
+const { CRAFTED, makeCase, makeRidge } = await import('./restore-crafted');
+const { restoreShifted: restoreByPlace } = await vi.importActual<typeof import('../src/coplanar')>('../src/coplanar');
+const { restoreShiftedReference } = await import('./restore-reference');
 type TestFrame = import('./testkit').TestFrame;
 
 const COUNT = Number(process.env.RESTORE_DIFF_COUNT ?? 150);
@@ -185,6 +188,56 @@ suite('the restore by place gives what the pass over every item gave, to the bit
   });
 });
 
+// Arguments no boolean makes, with ties under every rule of choice (restore-crafted.ts): without them
+// no case here would see the order of the candidates change. Compared before the cleaning only, as
+// the meshes are not solids.
+suite('crafted arguments with ties: the same to the bit', () => {
+  for (const [name, options] of CRAFTED) {
+    // the two large sets cost seconds a case against the reference: one case of the long segments
+    // by default, both in the long run
+    const count = options.nTool > 500 ? (LONG ? 5 : name.startsWith('many long') ? 1 : 0) : Math.max(1, Math.round((40 * COUNT) / 150));
+    it.skipIf(count === 0)(`${name}: ${count} cases`, { timeout: 60_000 + count * 2000 }, async () => {
+      diff.source = `crafted ${name}`;
+      for (let seed = 1; seed <= count; seed++) {
+        const c = makeCase(seed * 7919 + name.length, options);
+        const args = [c.out, c.shifts, c.original, c.shifted, c.body, c.t] as const;
+        diff.raw = true;
+        try {
+          const now = restoreByPlace(...args);
+          const was = restoreShiftedReference(...args);
+          const [x, y] = [now, was].map((m) => new Uint8Array(m.positions.buffer, m.positions.byteOffset, m.positions.byteLength));
+          if (x.length !== y.length || x.some((byte, i) => byte !== y[i])) diff.mismatches.push(`crafted ${name}, seed ${seed}: the positions differ`);
+        } finally {
+          diff.raw = false;
+        }
+        diff.calls.set(diff.source, (diff.calls.get(diff.source) ?? 0) + 1);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      diff.differ += diff.mismatches.length;
+    });
+  }
+  it('a ridge of two mirrored triangles: the tie of the most transverse plane', () => {
+    diff.source = 'crafted ridge';
+    for (let seed = 1; seed <= 16; seed++) {
+      for (const sameFace of [true, false]) {
+        for (const against of [false, true]) {
+          const c = makeRidge(seed, sameFace, against);
+          const args = [c.out, c.shifts, c.original, c.shifted, c.body, c.t] as const;
+          diff.raw = true;
+          try {
+            const [now, was] = [restoreByPlace(...args), restoreShiftedReference(...args)];
+            if (!now.positions.every((x, i) => Object.is(x, was.positions[i]))) diff.mismatches.push(`ridge ${seed}, ${sameFace ? 'one face' : 'two faces'}${against ? ', against' : ''}: the positions differ`);
+          } finally {
+            diff.raw = false;
+          }
+          diff.calls.set(diff.source, (diff.calls.get(diff.source) ?? 0) + 1);
+        }
+      }
+    }
+    diff.differ += diff.mismatches.length;
+  });
+});
+
 // The tests of the adapter once more, every restore they make compared; the slowest of them (the
 // round rims of D77) in the long run only.
 for (const [source, load] of [
@@ -203,6 +256,10 @@ for (const [source, load] of [
   suite(source, async () => {
     beforeEach(() => {
       diff.source = source;
+    });
+    // a mock or an import that stopped applying would compare nothing and pass
+    afterAll(() => {
+      expect(diff.calls.get(source) ?? 0, `the restores of ${source} compared`).toBeGreaterThan(0);
     });
     diff.source = source; // some files make booleans when they are loaded
     await load();

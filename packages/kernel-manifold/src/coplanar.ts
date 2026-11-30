@@ -181,6 +181,31 @@ export function prepareTool(op: BooleanOp, a: Solid, b: Solid, t: Tolerances): {
   return { tool: { ...b, positions: moveVertices(b, toolFaces, t.sliver, (id) => shifts.get(id)?.r ?? 0) }, shifts };
 }
 
+// The box of the region in which the test of `bodyPlanesAt` (in `restoreShifted`) accepts a point
+// for the triangle v, with the margin `margin` in place of `onPlane`. The test accepts a point up to
+// `onPlane` off the plane and up to `onPlane` outside each side, so its region is the triangle with
+// every side moved out by that much: the triangle scaled about its incentre by (r + margin) / r, r
+// the inradius. A thin triangle reaches far past its sharp corner that way: the narrowest kept, as
+// wide as the weld, has r of at least a third of the weld, and the region is up to 16 times the
+// triangle. The box is that of the triangle scaled with the margin, grown by the margin across the
+// plane. The restore passes twice `onPlane`, which covers the rounding of the test.
+export function triangleRegionBox([a, b, c]: [V3, V3, V3], margin: number): [V3, V3] {
+  const la = len(sub(b, c));
+  const lb = len(sub(c, a));
+  const lc = len(sub(a, b));
+  const perimeter = la + lb + lc;
+  const centre = mul(add(add(mul(a, la), mul(b, lb)), mul(c, lc)), 1 / perimeter);
+  const scale = 1 + margin / (len(cross(sub(b, a), sub(c, a))) / perimeter);
+  const lo: V3 = [0, 0, 0];
+  const hi: V3 = [0, 0, 0];
+  for (let k = 0; k < 3; k++) {
+    const ends = [a, b, c].map((v) => centre[k] + (v[k] - centre[k]) * scale);
+    lo[k] = Math.min(...ends) - margin;
+    hi[k] = Math.max(...ends) + margin;
+  }
+  return [lo, hi];
+}
+
 interface Plane {
   v: [V3, V3, V3];
   n: V3;
@@ -292,25 +317,12 @@ export function restoreShifted(out: Solid, shifts: Map<number, Shift>, original:
         planes.push({ v, n, d: dot(n, v[0]) });
         faces.push(body.faceIds[k]);
       }
-      // The test below accepts a point up to `t.onPlane` off the plane and up to `t.onPlane` outside
-      // each side, so its region is the triangle with every side moved out by that much: the triangle
-      // scaled about its incentre by (r + margin) / r, r the inradius. A thin triangle reaches far
-      // past its sharp corner that way: the narrowest kept, as wide as the weld, has r of at least a
-      // third of the weld, and the region is up to 16 times the triangle. The box is that of the
-      // triangle scaled with the margin `reach`, grown by `reach` across the plane.
+      // the box of the region the test below accepts, grown by the margin of the search
       const boxes = new Float64Array(6 * planes.length);
-      planes.forEach(({ v: [a, b, c] }, i) => {
-        const la = len(sub(b, c));
-        const lb = len(sub(c, a));
-        const lc = len(sub(a, b));
-        const perimeter = la + lb + lc;
-        const centre = mul(add(add(mul(a, la), mul(b, lb)), mul(c, lc)), 1 / perimeter);
-        const scale = 1 + reach / (len(cross(sub(b, a), sub(c, a))) / perimeter);
-        for (let k = 0; k < 3; k++) {
-          const ends = [a, b, c].map((v) => centre[k] + (v[k] - centre[k]) * scale);
-          boxes[6 * i + k] = Math.min(...ends) - reach;
-          boxes[6 * i + 3 + k] = Math.max(...ends) + reach;
-        }
+      planes.forEach(({ v }, i) => {
+        const [lo, hi] = triangleRegionBox(v, reach);
+        boxes.set(lo, 6 * i);
+        boxes.set(hi, 6 * i + 3);
       });
       bodyPlanes = { planes, faces, grid: boxGrid(boxes, minCell) };
     }

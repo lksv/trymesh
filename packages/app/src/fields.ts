@@ -13,8 +13,9 @@ export const plainNumber = (value: number): string => String(Math.round(value * 
 // Field text → the value for a command. A bare number is a number (a decimal comma counts as a dot,
 // an angle is in degrees and is converted to radians); anything else is an expression. An empty
 // field means nothing. A number too large to be one (`1e500`) is never a number here: it stays the
-// text, which `expressionProblem` marks and the engine refuses, as it is not finite. Taken as
-// Infinity it passed every check of a form that compares (`> 0`), and the field showed it empty.
+// text, which `expressionProblem` marks and a form does not take; sent as it is, the engine refuses
+// it too, as its value is not finite. Taken as Infinity it passed every check of a form that
+// compares (`> 0`), and the field showed it empty.
 export function parseField(text: string, unit: Unit): number | Expr | undefined {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
@@ -36,11 +37,16 @@ export function fieldText(value: number | Expr, unit: Unit): string {
 }
 
 // A number written in the text that is too large to be a finite number (`1e500`), said; undefined
-// when there is none. A digit after a letter, a digit or an underscore is a part of a name
-// (`x1e500`), not a number.
+// when there is none. The app is stricter here than the engine: the engine refuses only a value
+// that is not finite, so it takes `1/1e500` or `min(1e500, 5)`, but such a number is a slip of the
+// hand, and the app refuses it wherever it is written. A digit after a letter, a digit or an
+// underscore is a part of a name (`x1e500`), not a number. A text that is one number (with a
+// decimal comma too) is said whole.
 const WRITTEN_NUMBER = /(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 export function infiniteProblem(text: string): string | undefined {
-  const written = text.match(WRITTEN_NUMBER)?.find((number) => !Number.isFinite(Number(number)));
+  const trimmed = text.trim();
+  const numbers = NUMBER.test(trimmed) ? [trimmed] : (text.match(WRITTEN_NUMBER) ?? []);
+  const written = numbers.find((number) => !Number.isFinite(Number(number.replace(',', '.'))));
   return written === undefined ? undefined : `${written} is not a finite number`;
 }
 

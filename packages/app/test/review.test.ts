@@ -914,6 +914,21 @@ describe('the reviews of 2026-11-30: the forms and the display of the app', () =
     h.press('panel', 'OK');
     expect(h.engine.getState().document.features.find((f) => f.id === 'I')).not.toHaveProperty('bodies');
     expect(h.engine.getState().evaluation.features.I.bodies).toEqual(['I/One']);
+    // two bodies there and a list of one of them and one gone: ticking the other and unticking it
+    // again keeps the list (dropped, it would bring in every body)
+    const three = { ...emptyDocument(), features: [s, box('One', 0), box('Two', 10), box('Three', 20)] };
+    exec(h, { type: 'addDocument', id: 'b', document: three as never }, { type: 'addFeature', feature: { id: 'J', name: 'Kit', suppressed: false, type: 'insert', document: 'b', placement: { frame: { kind: 'base', plane: 'XY' } }, bodies: ['One', 'Three'] } as never });
+    exec(h, { type: 'replaceDocument', id: 'b', document: { ...three, features: [s, box('One', 0), box('Two', 10)] } as never });
+    h.row('Kit').dispatchEvent(new (h.document.defaultView as unknown as typeof globalThis).MouseEvent('dblclick'));
+    expect(boxes(h)).toEqual(['[x] One', '[ ] Two', '[x] Three (missing)']);
+    checkbox(h, 'Two').click();
+    expect(boxes(h)).toEqual(['[x] One', '[x] Two', '[x] Three (missing)']);
+    checkbox(h, 'Two').click();
+    expect(boxes(h)).toEqual(['[x] One', '[ ] Two', '[x] Three (missing)']);
+    h.press('panel', 'OK');
+    expect(h.engine.getState().document.features.find((f) => f.id === 'J')).toMatchObject({ bodies: ['One', 'Three'] });
+    // the gone body keeps the insertion in error until it is unticked; Two did not come in
+    expect(h.engine.getState().evaluation.features.J).toMatchObject({ status: 'error', bodies: [] });
   });
 
   // X06
@@ -1013,6 +1028,11 @@ describe('the reviews of 2026-11-30: the forms and the display of the app', () =
     expect(expressionProblem('1e500', 'number', [])).toBe('1e500 is not a finite number');
     expect(expressionProblem('2 * 1e500', 'number', [])).toBe('1e500 is not a finite number');
     expect(expressionProblem('x1e500 * 2', 'number', ['x1e500'])).toBeUndefined();
+    // a decimal comma: the number is said whole, not from its digit after the comma
+    expect(parseField(' 1,5e500 ', 'mm')).toBe('1,5e500');
+    expect(expressionProblem('1,5e500', 'number', [])).toBe('1,5e500 is not a finite number');
+    // stricter than the engine, which takes a finite result: the app refuses the number as written
+    expect(expressionProblem('1/1e500', 'number', [])).toBe('1e500 is not a finite number');
     expect(fieldProblem('2.5', 'count', [], PATTERN_COUNT)).toBe('Count: the value 2.5 is not an integer');
     expect(fieldProblem('0', 'count', [], PATTERN_COUNT)).toMatch(/^Count: /);
     expect(fieldProblem('3', 'count', [], PATTERN_COUNT)).toBeUndefined();

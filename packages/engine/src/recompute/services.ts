@@ -81,6 +81,12 @@ export const MESSAGE: Record<IssueCode, string> = {
 // the rim through both afterwards avoids it. The kernel's text stays in front.
 export const FLUSH_RIM_ADVICE = '; if the bodies meet flush at a round edge that separate features made, join first and cut that edge through both afterwards';
 
+// The detail of an emptyResult of a union (a combine) and of an add: joining removes nothing, so an
+// empty union is the weld of the adapter, whose tolerances grow with the largest coordinate
+// (docs/architecture/ports.md, SolidKernel): bodies far from the origin and smaller than it
+// resolves there vanish.
+export const EMPTY_UNION = 'a union removes nothing: the bodies are smaller than the kernel resolves this far from the origin (about a millionth of the largest coordinate), and its weld left nothing of them; make them larger, or build them nearer the origin';
+
 export const issue = (code: IssueCode, refs?: unknown[], detail?: string): Issue => ({ code, message: detail ? `${MESSAGE[code]} (${detail})` : MESSAGE[code], ...(refs ? { refs } : {}) });
 
 // The largest coordinate of a solid: the scale its float32 positions are precise to.
@@ -170,7 +176,7 @@ export function applyTool(recipe: ToolRecipe, model: Model, kernel: SolidKernel,
       const result = kernel.boolean(recipe.operation === 'add' ? 'union' : 'difference', before, tool.solid);
       joining = false;
       // a tool that must not change a target and removed one whole is the error of its mark, not emptyResult
-      if (result.triangles.length === 0) return tool.refuseChange ? { ok: false, code: tool.refuseChange.code, refs: [target], detail: tool.refuseChange.detail } : { ok: false, code: 'emptyResult', refs: [target] };
+      if (result.triangles.length === 0) return tool.refuseChange ? { ok: false, code: tool.refuseChange.code, refs: [target], detail: tool.refuseChange.detail } : { ok: false, code: 'emptyResult', refs: [target], ...(recipe.operation === 'add' ? { detail: EMPTY_UNION } : {}) };
       // No effect: the volume did not change. For a cut, moreover, no face of the tool may be in the
       // result; for an add there may be (a tool inside the body whose face is flush with a face of
       // the body renames it). The change of volume is measured against the smaller of the two

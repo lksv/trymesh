@@ -276,16 +276,15 @@ describe('the polygon tool', () => {
     run(engine, batch(...made.commands));
     for (const step of steps(engine, made)) expect(step).toBeCloseTo(1 / 12, 5);
     expect(solved(engine, 'S').regions).toHaveLength(1);
-    // without the parameters, or with an expression that has no value, it is drawn as clicked
-    const blind = sketchTool('polygon', { sketch: sketchOf(engine, 'S'), result: solved(engine, 'S'), document: engine.getState().document, features: engine.getState().evaluation.features }, { center: free(50, 50), vertex: free(52, 50), sides: 6, size: 'w' }, freshIds(engine.getState().document)) as Made;
-    expect((blind.commands[1] as { x: number }).x).toBeCloseTo(52, 9);
-    const unknown = sketchTool('polygon', context, { center: free(50, 50), vertex: free(52, 50), sides: 6, size: 'nowhere * 2' }, freshIds(engine.getState().document)) as Made;
-    expect((unknown.commands[1] as { x: number }).x).toBeCloseTo(52, 9);
-    // so is a size whose value is not positive: the engine then refuses the dimension, not the tool the polygon
-    const negative = sketchTool('polygon', context, { center: free(50, 50), vertex: free(52, 50), sides: 6, size: 'w - 10' }, freshIds(engine.getState().document)) as Made;
-    expect(negative.ok).toBe(true);
-    expect((negative.commands[1] as { x: number }).x).toBeCloseTo(52, 9);
-    expect(engine.execute(batch(...negative.commands))).toMatchObject({ ok: false, error: { code: 'invalidCommand' } });
+    // without the parameters, or with an expression that has no value or one that is not positive,
+    // the tool refuses it naming `size`, as the rectangle does (C22 of the reviews of 2026-11-30;
+    // it was drawn as clicked, and the engine refused the batch at the dimension)
+    const blind = sketchTool('polygon', { sketch: sketchOf(engine, 'S'), result: solved(engine, 'S'), document: engine.getState().document, features: engine.getState().evaluation.features }, { center: free(50, 50), vertex: free(52, 50), sides: 6, size: 'w' }, freshIds(engine.getState().document));
+    expect(blind).toMatchObject({ ok: false, message: expect.stringMatching(/^size: the expression cannot be evaluated without the values of the parameters/) });
+    const unknown = sketchTool('polygon', context, { center: free(50, 50), vertex: free(52, 50), sides: 6, size: 'nowhere * 2' }, freshIds(engine.getState().document));
+    expect(unknown).toMatchObject({ ok: false, message: expect.stringMatching(/^size: .*nowhere/) });
+    const negative = sketchTool('polygon', context, { center: free(50, 50), vertex: free(52, 50), sides: 6, size: 'w - 10' }, freshIds(engine.getState().document));
+    expect(negative).toMatchObject({ ok: false, message: expect.stringMatching(/^size: .*positive/) });
 
     // a size as drawn that would round to nothing is not rounded
     const small = sketched();
@@ -441,10 +440,9 @@ describe('the polygon tool', () => {
     expect(refused(engine, 'polygon', { ...input, size: -3 })).toMatch(/size: the value must be positive/);
     expect(refused(engine, 'polygon', { ...input, size: ' ' })).toMatch(/size: the expression is empty/);
     expect(refused(engine, 'polygon', { ...input, size: true })).toMatch(/size: a number is expected/);
-    // an expression the engine cannot evaluate is an invalid command of the batch, not of the tool
-    const made = sketchTool('polygon', { sketch: sketchOf(engine, 'S'), result: solved(engine, 'S'), document: engine.getState().document, features: engine.getState().evaluation.features }, { ...input, size: 'missing * 2' }, freshIds(engine.getState().document));
-    expect(made.ok).toBe(true);
-    expect(engine.execute(batch(...(made as Made).commands))).toMatchObject({ ok: false });
+    // an expression is refused by the tool when it cannot be evaluated, naming `size` (C22 of the
+    // reviews of 2026-11-30; it was an invalid command of the batch); here the context has no parameters
+    expect(refused(engine, 'polygon', { ...input, size: 'missing * 2' })).toMatch(/^size: the expression cannot be evaluated without the values of the parameters/);
     expect(Object.keys(sketchOf(engine, 'S').points)).toEqual([]);
   });
 

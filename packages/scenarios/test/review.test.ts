@@ -13,6 +13,7 @@ import { addOutline } from './board-kit';
 import { canonicalEdge } from '../../engine/src/util';
 import { projection } from '../../engine/src/references/projection';
 import { STEPPED, box, chamfer, edge, fillet, profileXZ } from './blend-kit';
+import { box as threadBox, m6, rod as threadRod, rodSide, thread } from './thread-kit';
 
 const kernel56 = await createManifoldKernel();
 
@@ -1960,5 +1961,147 @@ describe('the reviews of 2026-11-30: the offset of an outline in a region with a
       addExtrude('R', S, [['b2', 'rr', 'sp', 't2']], 5),
     );
     expect(drawn(engine, 0.004)).toEqual(['R']);
+  });
+});
+
+describe('the reviews of 2026-11-30: answers and messages of the engine', () => {
+  const sketchOf = (state: EngineState, id: string) => state.document.features.find((f) => f.id === id) as SketchFeature;
+  const contextOf = (state: EngineState, sketch: string) => ({ sketch: sketchOf(state, sketch), result: state.evaluation.features[sketch].sketch, parameters: state.evaluation.parameters, document: state.document, features: state.evaluation.features });
+
+  // C10: two opposite lines measured −0 as their cross product and atan2 gave −π, outside the
+  // interval (−π, π] of the angle: the reference angle made driving with its own value was refused
+  it('a reference angle of opposite lines is π, and driving it with its measured value is taken', () => {
+    const engine = newEngine();
+    const fixedAt = (id: string, x: number, y: number): Command[] => [
+      { type: 'addPoint', sketch: 's', id, x, y },
+      { type: 'addConstraint', sketch: 's', id: `f_${id}`, constraint: { type: 'fixed', point: id, x, y } },
+    ];
+    const line = (id: string, a: string, b: string): Command => ({ type: 'addCurve', sketch: 's', id, curve: { type: 'line', a, b } });
+    run(engine, addSketch('s', XY), batch(...fixedAt('a0', 0, 0), ...fixedAt('a1', -10, 0), ...fixedAt('b0', 0, 0), ...fixedAt('b1', 10, 0), line('l1', 'a0', 'a1'), line('l2', 'b0', 'b1')));
+    run(engine, constrain('s', 'ang', { type: 'angle', a: 'l1', b: 'l2', value: 1, driving: false }));
+    const measured = engine.getState().evaluation.features.s.sketch!.measurements.ang;
+    expect(measured).toBe(Math.PI);
+    expect(engine.execute({ type: 'setConstraintValue', sketch: 's', id: 'ang', driving: true, value: measured }).ok).toBe(true);
+  });
+
+  // C22: the polygon tool did not evaluate a size given as an expression: an unknown name, a
+  // syntax error or a size that is not positive gave a batch that failed only when it was run
+  it('the polygon tool refuses a size whose expression cannot be used, as the rectangle does', () => {
+    const engine = newEngine();
+    run(engine, addSketch('s', XY), { type: 'setParameter', name: 'negative', expr: '-10' }, { type: 'setParameter', name: 'across', expr: '12' });
+    const state = engine.getState();
+    for (const [size, message] of [['no_such_param', /^size: .*no_such_param/], ['1 +', /^size: /], ['negative', /^size: .*positive/]] as const) {
+      const made = sketchTool('polygon', contextOf(state, 's'), { center: { at: [0, 0] }, vertex: { at: [5, 0] }, sides: 6, size }, freshIds(state.document, 'x_'));
+      expect(made).toMatchObject({ ok: false, message: expect.stringMatching(message) });
+    }
+    // a size the parameters give a value to is drawn at that size
+    const made = sketchTool('polygon', contextOf(state, 's'), { center: { at: [0, 0] }, vertex: { at: [5, 0] }, sides: 6, size: 'across' }, freshIds(state.document, 'x_'));
+    if (!made.ok) throw new Error(made.message);
+    const after = run(engine, batch(...made.commands));
+    const sketch = after.evaluation.features.s.sketch!;
+    const [vertex] = made.ids.points;
+    expect(Math.hypot(sketch.points[vertex].x, sketch.points[vertex].y)).toBeCloseTo(6, 6);
+  });
+
+  // C11: a split of a circle keeps its ID on an arc; a thread on its side face then fails (the face
+  // is a part of a cylinder), and the tool listed it nowhere
+  it('a cut of a circle lists a thread on its side face as broken', () => {
+    const engine = newEngine();
+    run(engine, addSketch('s', XY), circle('s', 'k', 0, 0, 5), addExtrude('pin', 's', [['k']], 20));
+    const pinSide = { feature: 'pin', role: 'side', curve: 'k' } as const;
+    run(
+      engine,
+      { type: 'addFeature', feature: { id: 'th1', name: 'th1', suppressed: false, type: 'thread', body: 'pin', faces: [pinSide], modelled: false, diameter: 10, pitch: 1.5, hand: 'right', direction: 'forward' } },
+      { type: 'addFeature', feature: { id: 'ch1', name: 'ch1', suppressed: false, type: 'chamfer', body: 'pin', edges: [{ a: pinSide, b: { feature: 'pin', role: 'endCap' } }], distance: 0.5 } },
+      batch(
+        { type: 'addPoint', sketch: 's', id: 'la', x: -10, y: 0 },
+        { type: 'addPoint', sketch: 's', id: 'lb', x: 10, y: 0 },
+        { type: 'addCurve', sketch: 's', id: 'cl', curve: { type: 'line', a: 'la', b: 'lb', construction: true } },
+        { type: 'addConstraint', sketch: 's', id: 'fla', constraint: { type: 'fixed', point: 'la', x: -10, y: 0 } },
+        { type: 'addConstraint', sketch: 's', id: 'flb', constraint: { type: 'fixed', point: 'lb', x: 10, y: 0 } },
+      ),
+    );
+    expect(status(engine.getState())).toMatchObject({ th1: 'ok', ch1: 'ok' });
+    const state = engine.getState();
+    const made = sketchTool('split', contextOf(state, 's'), { curve: 'k', with: 'cl' }, freshIds(state.document, 'x_'));
+    if (!made.ok) throw new Error(made.message);
+    expect(made.ids.broken).toEqual(['th1']);
+    expect(made.ids.patched).toContain('ch1'); // the chamfer follows the arc and stays ok
+    const after = run(engine, batch(...made.commands));
+    expect(status(after)).toMatchObject({ th1: 'error:invalidThread', ch1: 'ok' });
+  });
+
+  // C17: the key of the threads of a part took off only the outermost insertion, so two threaded
+  // screws inserted into a subassembly that is inserted were two rows of one each
+  it('the parts list keeps threaded parts of an insertion inside an insertion in one row', () => {
+    const insertion = (id: string, document: string, x = 0): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'insert', document, placement: { frame: XY, x } } });
+    const screw = newEngine();
+    run(screw, threadRod('pin', 0, 0, 3, 0, 20), thread('t', m6('pin', [rodSide('pin')])));
+    const sub = newEngine();
+    run(sub, { type: 'addDocument', id: 'screw', document: JSON.parse(screw.save()) }, insertion('s1', 'screw'), insertion('s2', 'screw', 20));
+    const main = newEngine();
+    run(main, { type: 'addDocument', id: 'sub', document: JSON.parse(sub.save()) }, insertion('sub', 'sub'));
+    const list = main.query('partsList', {});
+    if (!list.ok) throw new Error(list.error.message);
+    expect([...list.result.printed, ...list.result.bought].map((row) => [row.count, row.bodies])).toEqual([[2, ['sub/s1/pin', 'sub/s2/pin']]]);
+  });
+
+  // X49: one precision of the coordinates for the whole call, so a body a kilometre away moved the
+  // cut of a box 1 mm down: the box was not cut at 0.5 mm, its bottom face was "in the plane", and
+  // the drawing said so
+  it('a body far from a plane does not move the section of the others', () => {
+    const engine = newEngine();
+    run(engine, threadBox('near', 0, 0, 10, 10, 0, 8), threadBox('far', 0, 0, 10, 10, 1e6, 1e6 + 8));
+    const plane = { kind: 'base', plane: 'XY' } as const;
+    const answer = engine.query('section', { plane, offset: 0.5 });
+    if (!answer.ok) throw new Error(answer.error.message);
+    expect(answer.result.below).toBeLessThan(1e-4);
+    expect(answer.result.bodies.map((body) => [body.body, body.area])).toEqual([['near', expect.closeTo(100, 6)]]);
+    expect(answer.result.inPlane).toEqual([]);
+    const drawing = engine.export('svg', { plane, offset: 0.5 });
+    if (!drawing.ok) throw new Error(drawing.error.message);
+    expect(drawing.result.empty).toBeUndefined();
+    // a far body that the plane passes still sets the precision for all
+    const through = engine.query('section', { plane: { kind: 'base', plane: 'XY' }, offset: 1e6 + 4 });
+    if (!through.ok) throw new Error(through.error.message);
+    expect(through.result.below).toBeGreaterThan(0.9);
+  });
+
+  // X52: the mass read the posed geometry of a body before it skipped a reference part without a
+  // mass, so a joint in error under that part failed the query for the frame that weighs 1 g alone
+  it('the mass skips a reference part without a mass before it reads its pose', () => {
+    const engine = newEngine();
+    run(
+      engine,
+      { type: 'setParameter', name: 'turn', expr: '0.1' },
+      threadBox('frame', 0, 0, 10, 10, 0, 10),
+      threadBox('sensor', 20, 0, 30, 10, 0, 10),
+      { type: 'setBodyProperties', body: 'frame', patch: { mass: 1 } },
+      { type: 'setBodyProperties', body: 'sensor', patch: { use: 'reference' } },
+      { type: 'setLink', id: 'base', bodies: ['frame'] },
+      { type: 'setLink', id: 'head', bodies: ['sensor'] },
+      { type: 'setJoint', id: 'j', joint: { type: 'revolute', parent: 'base', child: 'head', axis: { kind: 'base', axis: 'Z' }, lower: -1, upper: 1, value: 'turn' } },
+    );
+    const before = engine.query('mass', {});
+    expect(before).toMatchObject({ ok: true, result: { mass: expect.closeTo(1, 9), skipped: [{ body: 'sensor', reason: 'noMassOfItsOwn' }] } });
+    run(engine, { type: 'setParameter', name: 'turn', expr: '1 / 0' });
+    expect(engine.getState().evaluation.mechanism?.links.head.blockedBy).toBeDefined();
+    const after = engine.query('mass', {});
+    expect(after).toMatchObject({ ok: true, result: { mass: expect.closeTo(1, 9), skipped: [{ body: 'sensor', reason: 'noMassOfItsOwn' }] } });
+  });
+
+  // The extra item of B5: a union of two small blocks far from the origin comes out empty (the weld of
+  // the adapter, ports.md), and the message said only that the operation would remove the whole body
+  it('an empty union says why, not only that the body would be removed', () => {
+    const engine = newEngine();
+    const [far, size] = [1e5, 0.25];
+    run(engine, threadBox('a', far, far, far + size, far + size, 0, size));
+    const state = run(engine, threadBox('b', far + size / 2, far + size / 2, far + 1.5 * size, far + 1.5 * size, size / 2, 1.5 * size, 'add', 'a'));
+    expect(state.evaluation.features.b.error).toMatchObject({ code: 'emptyResult', message: expect.stringContaining('a union removes nothing: the bodies are smaller than the kernel resolves this far from the origin') });
+    // and a union of a combine alike
+    const bodies = newEngine();
+    run(bodies, threadBox('a', far, far, far + size, far + size, 0, size), threadBox('b', far + size / 2, far + size / 2, far + 1.5 * size, far + 1.5 * size, size / 2, 1.5 * size));
+    const joined = run(bodies, { type: 'addFeature', feature: { id: 'u', name: 'u', suppressed: false, type: 'combine', operation: 'union', target: 'a', tools: ['b'], keepTools: false } });
+    expect(joined.evaluation.features.u.error).toMatchObject({ code: 'emptyResult', message: expect.stringContaining('a union removes nothing') });
   });
 });

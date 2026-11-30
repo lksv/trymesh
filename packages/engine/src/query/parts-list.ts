@@ -8,7 +8,7 @@ import { threadLabel } from '../recompute/thread';
 import { faceKey } from '../face-roles';
 import { bodyOwner } from '../sketch-content';
 import type { BodyPropertiesResult, Document, FaceName, Id, Solid, Surface, ThreadResult, Vec3 } from '../types';
-import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, cross3, dot3, len3, sub3 } from '../util';
+import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, cross3, dot3, has, len3, sub3 } from '../util';
 import type { ArgSpecs } from './args';
 import type { QueryContext, QuerySpec } from './spec';
 
@@ -309,22 +309,36 @@ export function holeCounts(doc: Document, bodies: Readonly<Record<Id, { solid: S
 // The threads of a body for the key of a row (rule 4 below): each by where it is on the mesh and
 // what it is, not by what made the body or the thread, sorted. The face is taken as the body's own:
 // without the tags of the patterns that copy bodies (which only say which copy the body is; the
-// tags of a pattern of features inside the body stay) and without the prefix of the insertion the
-// body comes from (`ins/taps` is `taps`), so that copies and insertions of one part compare alike.
-// The thread feature is left out: one part threaded by a feature per copy is still one part.
+// tags of a pattern of features inside the body stay) and without the prefixes of the insertions
+// the body comes from, down to the document it was made in (`ins/taps` is `taps`, and of an
+// insertion inside an insertion `sub/s1/pin` is `pin`), so that copies and insertions of one part
+// compare alike. The thread feature is left out: one part threaded by a feature per copy is still
+// one part.
 function threadsKeyOf(doc: Document): (body: Id, threads: readonly ThreadResult[]) => string {
   const bodyPatterns = new Set(featuresWithInserted(doc).flatMap(({ id, feature }) => (feature.type === 'pattern' && feature.source.type === 'body' ? [id] : [])));
-  const insertions = new Set(doc.features.flatMap((feature) => (feature.type === 'insert' ? [feature.id] : [])));
   return (body, threads) => {
-    const from = bodyOwner(sourceRoot(doc, body)).feature;
-    const prefix = insertions.has(from) ? `${from}/` : '';
-    const own = (id: Id): Id => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
+    const prefixes = insertionPrefixes(doc, body).reverse(); // the longest first
+    const own = (id: Id): Id => {
+      const prefix = prefixes.find((candidate) => id.startsWith(candidate));
+      return prefix ? id.slice(prefix.length) : id;
+    };
     const where = (face: FaceName): string => {
       const copy = (face.copy ?? []).filter((tag) => !bodyPatterns.has(tag.pattern)).map((tag) => ({ ...tag, pattern: own(tag.pattern) }));
       return faceKey({ ...face, feature: own(face.feature), copy: copy.length ? copy : undefined } as FaceName);
     };
     return JSON.stringify(threads.map((t) => JSON.stringify([where(t.face), t.internal, t.modelled, t.diameter, t.pitch, t.depth, t.flankAngle, t.clearance, t.starts, t.hand, t.from, t.to, t.label ?? null])).sort());
   };
+}
+// The prefixes of the insertions a body comes from, outermost first: the chain of sources of the body
+// is followed to the body it starts at, and while that is a body an insertion brought, into the
+// inserted document (`sub/s1/pin`: `sub/`, then `sub/s1/` when `s1` inserts a document into `sub`).
+function insertionPrefixes(doc: Document, body: Id, prefix = ''): string[] {
+  const { feature, local } = bodyOwner(sourceRoot(doc, body));
+  const insertion = doc.features.find((f) => f.id === feature);
+  if (insertion?.type !== 'insert' || local === undefined) return [];
+  const here = `${prefix}${feature}/`;
+  const stored = has(doc.documents, insertion.document) ? doc.documents[insertion.document].document : undefined;
+  return [here, ...(stored ? insertionPrefixes(stored, local, here) : [])];
 }
 // `threads` of a row: the threads of one body by kind, in the order they first come.
 function threadsOf(threads: readonly ThreadResult[]): { threads?: PartRow['threads'] } {

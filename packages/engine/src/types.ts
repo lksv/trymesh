@@ -867,7 +867,8 @@ export interface CopiesRef {
 //   move to two surfaces under one name: `invalidClearance` with the copy and the face; list those
 //   copies by their IDs instead (a known limit, D83).
 // - Errors: `brokenReference`, `emptyResult` (nothing of the target would be left; for an
-//   intersection: the target and a tool share nothing), `invalidClearance`, `kernelFailure` (the
+//   intersection: the target and a tool share nothing; for a union: bodies smaller than the kernel
+//   resolves so far from the origin), `invalidClearance`, `kernelFailure` (the
 //   kernel refused, or its result did not pass the checks of the engine: its volume against the
 //   volumes of the two bodies and what they share, and no faces left back to back). The warning
 //   `noEffect` names the tools that did not change the target; tools that are not kept leave the

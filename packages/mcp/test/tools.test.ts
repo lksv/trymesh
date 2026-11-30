@@ -427,8 +427,9 @@ describe('sketch tools', () => {
     // a preview computes the shape and writes nothing; the same IDs come back when it is then written
     const previewed = ok(engine, 'sketch_tool', { sketch: 's', tool: 'polygon', input: hexagon, preview: true });
     expect(previewed).toMatchObject({ ok: true, ids: { points: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'] }, sketches: [{ id: 's', solved: true, degreesOfFreedom: 1, regions: 1 }] });
-    // an expression the document cannot evaluate is refused by the engine with the whole batch
-    expect(error({ sketch: 's', tool: 'polygon', input: { ...hexagon, size: 'nut * 2' } })).toMatch(/^invalidCommand: .*nut/);
+    // an expression the document cannot evaluate is refused by the tool, as by the rectangle (C22 of
+    // the reviews of 2026-11-30); before, the engine refused the whole batch
+    expect(error({ sketch: 's', tool: 'polygon', input: { ...hexagon, size: 'nut * 2' } })).toMatch(/^polygon: size: unknown name "nut"/);
     expect(engine.save()).toBe(before);
     expect(engine.getState().canUndo).toBe(true); // only the sketch itself
     ok(engine, 'undo');

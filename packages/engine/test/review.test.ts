@@ -22,6 +22,8 @@ import { closest } from '../src/mesh-distance';
 import { type CutLoop, corners, nested } from '../src/query/section';
 import { box, cutOf, moved, planeAt, regular, together, turned, prism } from './section-kit';
 import { evaluateParameters } from '../src/expression';
+import { namedBySections, takenOver } from '../src/sections/index';
+import { freshIds } from '../src/sketch-tools';
 import { edgeName, faceName } from '../src/validation';
 import { piecesOfArc, sweepSlack } from '../src/export/outline';
 import { QueryFailure } from '../src/query/spec';
@@ -1876,5 +1878,69 @@ describe('the reviews of 2026-11-30: a rename that makes an expression too long,
     expect(result.deeper).toMatchObject({ ok: false, error: { message: expect.stringContaining('nosuch') } });
     expect(result.reached).toMatchObject({ ok: false, error: { code: (result.unknown as { error: { code: string } }).error.code, message: expect.stringContaining('nosuch') } });
     expect([result.guarded, result.guardedNames]).toMatchObject([{ ok: true, value: 0 }, { ok: true, value: 7 }]);
+  });
+});
+
+describe('the reviews of 2026-11-30: answers and messages of the engine', () => {
+  // X08: the remainder was snapped to 0 when the quotient was within the tolerance of equality of an
+  // integer, which took half of a large quotient and all of a small one for an integer
+  it('the remainder is 0 only when the quotient is an integer up to rounding error', () => {
+    const value = (expr: string): unknown => {
+      const result = evaluateParameters([{ name: 'r', expr }]).r;
+      return result.ok ? result.value : result.error.message;
+    };
+    expect(value('999999999 % 2')).toBe(1);
+    expect(value('1 % 1000000000')).toBe(1);
+    expect(value('(1e9 + 1) % 2')).toBe(1);
+    // what the tolerance is for stays: a quotient that is an integer up to rounding
+    expect(value('(0.3 / 0.1) % 3')).toBe(0);
+    expect(value('0.3 % 0.1')).toBe(0);
+    expect(value('3e9 % 2')).toBe(0);
+    expect(value('7 % 3')).toBe(1);
+  });
+
+  // C19: `-y` at y = 0 is −0, and atan2(−0, −1) was −π, outside the interval (−π, π] of an angle,
+  // while `atan2(0 - y, -1)` was π
+  it('atan2 of a negative zero is π, as of a positive one', () => {
+    const result = evaluateParameters([
+      { name: 'y', expr: '0' },
+      { name: 'a', expr: 'atan2(-y, -1)' },
+      { name: 'b', expr: 'atan2(0 - y, -1)' },
+    ]);
+    expect([result.a, result.b]).toEqual([{ ok: true, value: Math.PI }, { ok: true, value: Math.PI }]);
+  });
+
+  // C23: the axis of a joint on a round face of a body an insertion brought (`x1/pin`, combined
+  // into `housing`) did not name the insertion `x1`: a feature added as `x1` took it over unnoticed
+  it('the axis of a joint on a face of an inserted body names the insertion', () => {
+    const face = { feature: 'x1/pin', role: 'side', curve: 'c', copy: [{ pattern: 'x2/pat', index: 1 }] } as const;
+    const mechanism = {
+      links: { base: { bodies: ['housing'] }, arm: { bodies: [] } },
+      joints: { j: { type: 'revolute', parent: 'base', child: 'arm', axis: { kind: 'face', body: 'housing', face }, value: 0, lower: 0, upper: 1 } },
+    };
+    const doc = { ...emptyDocument(), mechanism } as unknown as Parameters<typeof namedBySections>[0];
+    expect(namedBySections(doc)).toEqual(expect.arrayContaining(['housing', 'x1/pin', 'x1', 'x2/pat', 'x2']));
+    expect(freshIds(doc)('x')).toBe('x3');
+    expect(takenOver(doc, { type: 'addFeature', feature: { id: 'x1', name: 'x1', suppressed: false, type: 'plane', base: { kind: 'base', plane: 'XY' }, offset: 0 } } as Command)).toEqual(['x1']);
+  });
+
+  // X41: a gap larger than the largest weld (1 mm) was answered with "import again with weld 1",
+  // which closes nothing, and the import with weld 1 gave the same advice again
+  it('the import of an outline does not advise a weld that cannot close the gap', () => {
+    const enc = (text: string): Uint8Array => new TextEncoder().encode(text);
+    const dxfOf = (...groups: (string | number)[]): Uint8Array => enc(`${['0', 'SECTION', '2', 'ENTITIES', ...groups.map(String), '0', 'ENDSEC', '0', 'EOF'].join('\n')}\n`);
+    const notes = (bytes: Uint8Array, weld: number): string => {
+      const outcome = importOutline('dxf', bytes, { weld });
+      if (!outcome.ok) throw new Error(outcome.error.message);
+      return outcome.report.notes.join(' | ');
+    };
+    const wide = dxfOf(0, 'LINE', 8, '0', 10, 0, 20, 0, 11, 8, 21, 0, 0, 'LINE', 8, '0', 10, 10, 20, 0, 11, 20, 21, 0);
+    for (const weld of [0.1, 1]) {
+      expect(notes(wide, weld)).not.toContain('import again with weld');
+      expect(notes(wide, weld)).toContain('no weld closes a gap of 2 mm (the largest weld is 1 mm); join the ends by an own curve that ends at both, or mend the drawing');
+    }
+    // a gap a weld closes is still advised so
+    const narrow = dxfOf(0, 'LINE', 8, '0', 10, 0, 20, 0, 11, 8, 21, 0, 0, 'LINE', 8, '0', 10, 8.5, 20, 0, 11, 20, 21, 0);
+    expect(notes(narrow, 0.1)).toContain('import again with weld 0.505 to close the gaps up to it');
   });
 });

@@ -24,7 +24,9 @@ const FUNCTIONS: Record<string, FunctionSpec> = {
   asin: { signature: 'asin(x)', summary: 'Arc sine, result in radians.', args: 1, apply: Math.asin },
   acos: { signature: 'acos(x)', summary: 'Arc cosine, result in radians.', args: 1, apply: Math.acos },
   atan: { signature: 'atan(x)', summary: 'Arc tangent, result in radians.', args: 1, apply: Math.atan },
-  atan2: { signature: 'atan2(y, x)', summary: 'Angle of the point (x, y) from the X axis: atan2(y, x), result in radians.', args: 2, apply: Math.atan2 },
+  // `y + 0` turns −0 into +0: `atan2(-y, -1)` with y = 0 is then π, as `atan2(0 - y, -1)` is, not −π,
+  // which the angle of a constraint, in (−π, π], refuses.
+  atan2: { signature: 'atan2(y, x)', summary: 'Angle of the point (x, y) from the X axis: atan2(y, x), result in radians.', args: 2, apply: (y, x) => Math.atan2(y + 0, x) },
   sqrt: { signature: 'sqrt(x)', summary: 'Square root.', args: 1, apply: Math.sqrt },
   abs: { signature: 'abs(x)', summary: 'Absolute value.', args: 1, apply: Math.abs },
   min: { signature: 'min(a, b, …)', summary: 'The smallest of the values.', args: 1, variadic: true, apply: Math.min },
@@ -52,7 +54,7 @@ export const EXPRESSION_CONSTANTS: Record<string, { summary: string; value: numb
 export const EXPRESSION_SYNTAX =
   'Numbers (1.5, 2e-3), operators + - * / % (remainder) ^ (power), parentheses, parameter names, constants and functions. ' +
   'Checks, and the condition of if(condition, a, b), also use the comparisons == != < <= > >= and the connectives && || !. Equality is compared with the tolerance 1e-9 · max(1, |a|, |b|); ' +
-  'the remainder is 0 when the quotient is within that tolerance of an integer. Both sides of && and || are always evaluated. ' +
+  'the remainder is 0 when the quotient is an integer up to rounding error, within 1e-12 · max(1, |quotient|). Both sides of && and || are always evaluated. ' +
   'The decimal separator is a dot; a dot inside a name is reserved.';
 
 // ---------------------------------------------------------------- parsing
@@ -355,9 +357,14 @@ export function renameInExpression(expr: Expr, from: string, to: string): Expr {
 // Equality with a tolerance: absolute near zero, relative for large numbers.
 const same = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
-// Remainder with the same tolerance: when the quotient is an integer up to rounding, the remainder
-// is zero. Without it `(0.3 / 0.1) % 3` is 2.9999999999999996 and `x % 3 == 0` fails.
-const remainder = (a: number, b: number): number => (same(a / b, Math.round(a / b)) ? 0 : a % b);
+// Remainder: when the quotient is an integer up to rounding error, the remainder is zero. Without it
+// `(0.3 / 0.1) % 3` is 2.9999999999999996 and `x % 3 == 0` fails. The tolerance is of rounding, not
+// the tolerance of equality: that one took half of a large quotient (`999999999 % 2`) and all of a
+// small one (`1 % 1000000000`) for an integer, and both gave 0 instead of 1.
+const remainder = (a: number, b: number): number => {
+  const quotient = a / b;
+  return Math.abs(quotient - Math.round(quotient)) <= 1e-12 * Math.max(1, Math.abs(quotient)) ? 0 : a % b;
+};
 
 const NOT_FINITE: ExpressionError = { code: 'notFinite', message: 'the result is not a finite number (division by zero or a value outside the domain of a function)' };
 

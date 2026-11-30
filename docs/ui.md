@@ -2,7 +2,7 @@
 
 Status: **implemented in `packages/app`** to the extent described at the end of the files of the individual areas (`ui/`). The UI is not the focus of the PoC. The document lists the functions the UI offers and for each says what it needs from the engine. It serves to verify that the API in [architecture.md](architecture.md) is complete. The layout of the screen is not dealt with yet.
 
-Last change: 2026-11-26
+Last change: 2026-11-30
 
 ## How to read the tables
 
@@ -55,9 +55,7 @@ These requirements were missing from the original design of the API and have bee
 
 ## Left out on purpose
 
-- How constrained each entity of a sketch is (the engine reports the degrees of freedom only for the whole sketch).
 - Manipulators in 3D (dragging the arrow of an extrude).
-- Trimming and extending curves, mirror, pattern.
 - Visibility stored in the document.
 
 ## Implementation status

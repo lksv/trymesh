@@ -14,7 +14,7 @@ export interface Point2 {
 // ---------------------------------------------------------------- document
 
 export interface Document {
-  schemaVersion: number; // 3; `load` upgrades an older document
+  schemaVersion: number; // of the schema; a build saves its own and `load` upgrades an older document
   schemaSteps?: string[]; // written only by a build of a branch that is not merged yet; never send it
   settings: {
     chordTolerance: number; // division of arcs into segments
@@ -1059,7 +1059,7 @@ export interface FilletFeature extends FeatureBase {
 //   the shoulder and the mate. A chamfer of the end of the mate deeper than the
 //   profile, placed before its thread, frees it, as does a mate that stops more than the lift
 //   short of the shoulder (a deeper socket, a mate seated higher).
-//   The tool has thousands of triangles (`triangles` in `facts`): put a modelled thread late.
+//   The tool has thousands of triangles (about `triangles` in `facts`): put a modelled thread late.
 // - The basic profile, in the axial plane: a trapezoid ridge per pitch.
 //   - `diameter`: the nominal diameter, which is the major diameter of the basic profile (8 for
 //     M8), mm.

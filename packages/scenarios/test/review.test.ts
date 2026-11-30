@@ -13,6 +13,10 @@ import { addOutline } from './board-kit';
 import { canonicalEdge } from '../../engine/src/util';
 import { projection } from '../../engine/src/references/projection';
 import { STEPPED, box, chamfer, edge, fillet, profileXZ } from './blend-kit';
+import { M10, rod, rodSide, thread } from './thread-kit';
+import { type SolidKernel, createEngine } from '@trymesh/engine';
+import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
+import { createPakoDeflater } from '@trymesh/deflate-pako';
 
 const kernel56 = await createManifoldKernel();
 
@@ -1960,5 +1964,40 @@ describe('the reviews of 2026-11-30: the offset of an outline in a region with a
       addExtrude('R', S, [['b2', 'rr', 'sp', 't2']], 5),
     );
     expect(drawn(engine, 0.004)).toEqual(['R']);
+  });
+});
+
+// The reviews of 2026-11-30 (package B12): what the documentation and the configuration found against the real adapters.
+describe('the reviews of 2026-11-30: documentation and configuration', () => {
+  // R-P1.2: after a refused cut the facts gave the triangles of the first mesh of the tool, not of
+  // the mesh that was cut (more sections in each gap, so more triangles)
+  it('a modelled thread cut with a later mesh of its tool reports the triangles of that mesh', async () => {
+    const real = await createManifoldKernel();
+    let refuse = 0;
+    const tools: number[] = [];
+    const kernel: SolidKernel = { ...real, boolean: (op, a, b) => {
+      if (op === 'difference') tools.push(b.triangles.length / 3);
+      if (op === 'difference' && refuse > 0) {
+        refuse--;
+        throw new Error('refused on purpose');
+      }
+      return real.boolean(op, a, b);
+    } };
+    const engineWith = async () => createEngine({ solver: await createPlanegcsSolver(), kernel, deflater: createPakoDeflater() });
+    const first = await engineWith();
+    run(first, rod('pin', 0, 0, 5, 0, 20));
+    const plain = run(first, thread('pt', { body: 'pin', faces: [rodSide('pin')], modelled: true, ...M10 })).evaluation.features.pt.facts as { triangles: number };
+    const [firstMesh] = tools.splice(0);
+    const second = await engineWith();
+    run(second, rod('pin', 0, 0, 5, 0, 20));
+    refuse = 1;
+    const retried = run(second, thread('pt', { body: 'pin', faces: [rodSide('pin')], modelled: true, ...M10 })).evaluation.features.pt.facts as { triangles: number; attempt?: number };
+    const [refused, secondMesh] = tools.splice(0);
+    expect([retried.attempt, refused]).toEqual([2, firstMesh]);
+    expect(secondMesh).toBeGreaterThan(firstMesh);
+    // an estimate made before the build (8100 against the 6212 of the first mesh, 9300 against
+    // 7132): above the count of the tool by the same measure for either mesh
+    expect(retried.triangles).toBeGreaterThan(plain.triangles);
+    expect(retried.triangles / secondMesh).toBeCloseTo(plain.triangles / firstMesh, 1);
   });
 });

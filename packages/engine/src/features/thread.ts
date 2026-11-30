@@ -108,7 +108,8 @@ function step(feature: ThreadFeature, context: StepContext): Step {
   let applied = cut(0);
   while (!applied.ok && applied.code === 'kernelFailure' && attempt + 1 < THREAD_TOOL_ATTEMPTS.length && plan.trianglesOf(THREAD_TOOL_ATTEMPTS[attempt + 1]) <= MAX_THREAD_TRIANGLES) applied = cut(++attempt);
   if (!applied.ok) return failed(applied.code, applied.refs, applied.code === 'kernelFailure' ? `${applied.detail ?? ''} (after ${attempt + 1} meshes of the tool); a small change of phase or offset gives another mesh` : applied.detail);
-  const facts = { ...made.facts, triangles: plan.triangles, ...(attempt ? { attempt: attempt + 1 } : {}) };
+  // the estimate of the mesh that was cut, not of the first one tried
+  const facts = { ...made.facts, triangles: plan.trianglesOf(THREAD_TOOL_ATTEMPTS[attempt]), ...(attempt ? { attempt: attempt + 1 } : {}) };
   if (applied.unchanged.length) return { state: done({ status: 'warning', warnings: [...warnings, issue('noEffect', [feature.body])], facts }, { threads }) };
   // a hidden face of a tool left in the body: something crossed it within two lifts of the wall
   const result = applied.model.bodies[feature.body];

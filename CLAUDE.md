@@ -15,7 +15,8 @@ pnpm workspace (`pnpm@9.15.9`), Node, TypeScript, Vitest. `pnpm` is often not on
 | All tests | `npx vitest run` (`pnpm test`) |
 | One file | `npx vitest run packages/engine/test/expression.test.ts` |
 | One test by name | `npx vitest run packages/engine/test/expression.test.ts -t "name"` |
-| Type check (all packages and tests) | `npx tsc -p tsconfig.json --noEmit` (`pnpm typecheck`) |
+| Type check (all packages and tests) | `npx tsc -p tsconfig.json --noEmit` (`pnpm typecheck` runs it and the next) |
+| Type check the engine alone (ES2022, no DOM, no Node) | `npx tsc -p packages/engine/tsconfig.json` |
 | Type check the D35 contract draft | `npx tsc -p docs/d35-contract/tsconfig.json` |
 | Type check the D36 contracts | `npx tsc -p docs/d36/tsconfig.json` |
 | Type check the D85 contract draft | `npx tsc -p docs/decisions/D85-picture-detail/tsconfig.json` |
@@ -26,7 +27,7 @@ pnpm workspace (`pnpm@9.15.9`), Node, TypeScript, Vitest. `pnpm` is often not on
 | More fuzz cases with tapered tools | `TAPER_FUZZ_COUNT=5000 TAPER_FUZZ_FIRST=1 npx vitest run packages/kernel-manifold/test/taper-fuzz.test.ts` |
 | Convert an Onshape model | `node tools/onshape/fetch.ts <url> <dir>`, then `ONSHAPE_IN=<dir> npx vitest run --config tools/onshape/vitest.config.ts` (`docs/onshape-import.md`; `ONSHAPE_PROBE=0` leaves out the probe, which takes minutes; `ONSHAPE_BASELINE=<summary.json>` compares with another run) |
 
-There is no linter. Before a commit run the tests, both type checks, the spikes and the MCP build.
+There is no linter. Before a commit run the tests, every type check of the table (the engine alone among them), the spikes and the MCP build.
 
 The MCP server in `.mcp.json` runs the bundle `packages/mcp/dist/server.js`, which is gitignored. After a change in the engine, an adapter or `packages/mcp`, rebuild it and restart the server, otherwise the `mcp__trymesh__*` tools run old code.
 
@@ -35,13 +36,17 @@ The MCP server in `.mcp.json` runs the bundle `packages/mcp/dist/server.js`, whi
 The files in `docs/architecture/` are the source of truth for the design and are detailed (document types, ports, recompute, commands, validation rules); `docs/architecture.md` has the overview and says which file holds which section. Read the file of the area before changing engine behaviour. What follows is the map.
 
 ```
+ ┌────── imports (bridge client, operations, picture) ───────┐
+ │                                                           ▼
 app (three.js UI)  ──commands (JSON)──▶  engine  ◀──tools──  mcp (MCP server + bridge to the running app)
                                            │ ports
                          solver-planegcs ──┼── kernel-manifold      (WASM adapters)
                                            └── deflate-pako         (compressor of 3MF, optional)
 ```
 
-- **`packages/engine`** has no dependencies at all (enforced by its `package.json`). It knows neither the adapters nor the renderer; the adapters are passed to `createEngine({ solver, kernel, deflater? })`. Third-party libraries live only behind the ports `SketchSolver`, `SolidKernel` and `Deflater`.
+The app imports from `packages/mcp` the bridge client (`@trymesh/mcp/bridge-client`, which runs the tools of `tools.ts` over the app's engine), the contracts of the operations of the app (`@trymesh/mcp/view-image`, `@trymesh/mcp/get-selection`) and the arithmetic of a picture it shares with the server (`@trymesh/mcp/picture`, D82); the server never imports the app.
+
+- **`packages/engine`** has no dependencies at all (enforced by its `package.json`, and for the globals of DOM and Node by its own `tsconfig.json`). It knows neither the adapters nor the renderer; the adapters are passed to `createEngine({ solver, kernel, deflater? })`. Third-party libraries live only behind the ports `SketchSolver`, `SolidKernel` and `Deflater`.
 - **`packages/solver-planegcs`, `packages/kernel-manifold`** implement the ports over WASM libraries. Loading is async at creation, the calls are sync. **`packages/deflate-pako`** implements the optional port `Deflater` (a raw DEFLATE stream for the 3MF, D54) over `pako`; creating it is sync.
 - **`packages/scenarios`** has tests only: multi-step validation scenarios (numbered in `docs/requirements.md`) against the real adapters in Node. `test/kit.ts` has the helpers for building sketches and extrusions.
 - **`packages/app`** only composes commands and shows state. Anything that computes belongs to the engine or to a shared module. The class `App` (`app.ts`) holds the state of the UI and dispatches events; panels (`panels/`), forms of feature types (`features/`), the sketch mode and the scene are functions over the interface `PanelHost` (`host.ts`) and never import `app.ts`.

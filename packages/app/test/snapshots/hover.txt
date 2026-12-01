@@ -171,12 +171,12 @@
   view: 26 scene(s) set
   scene:
       bodies: e1, copies/1
-      line #26303c width 1.5: 1080 numbers, sum 73827.557
-      line #8b9bb4 width 1: 24 numbers, sum 597.117
-      line #8b9bb4 width 1: 24 numbers, sum 398.078
-      line #8b9bb4 width 1: 24 numbers, sum 199.039
-      line #8b9bb4 width 1: 24 numbers, sum 1649.039
-      line #5b7aa8 width 1.5: 600 numbers, sum 20596.611
+      line #26303c width 1.5: 1080 numbers, sum 34680, length 715.317, squares [71004, 597203.994, 18000]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 227.473, squares [6468, 6468, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 227.473, squares [6468, 0, 6468]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 227.473, squares [0, 6468, 6468]
+      line #8b9bb4 width 1: 24 numbers, sum 400, length 227.473, squares [20000, 6468, 6468]
+      line #5b7aa8 width 1.5: 600 numbers, sum 8080, length 158.846, squares [26464, 47664, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 28.434
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 28.434
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.434
@@ -196,7 +196,7 @@
     - div.row.ok
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 460
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 220, length 40, squares [1600, 1800, 200]
 
 === 3. over the rim of the hole: the rows of the features of both faces of the edge
   timeline:
@@ -204,8 +204,8 @@
     - div.row.ok
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 234 numbers, sum 10845.045
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 460
+    + line #0ea5e9 width 4 onTop: 234 numbers, sum 5460, length 18.829, squares [8151, 17901, 7800]
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 220, length 40, squares [1600, 1800, 200]
 
 === 4. over the top of the copy: the row of the feature copied and of the pattern
   timeline:
@@ -215,8 +215,8 @@
     - div.row.ok
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 740
-    - line #0ea5e9 width 4 onTop: 234 numbers, sum 10845.045
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 380, length 40, squares [1600, 9800, 200]
+    - line #0ea5e9 width 4 onTop: 234 numbers, sum 5460, length 18.829, squares [8151, 17901, 7800]
 
 === 5. over the plane: its row
   timeline:
@@ -228,9 +228,9 @@
     - div.row.ok
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 1: 24 numbers, sum 1649.039
-    - line #8b9bb4 width 1: 24 numbers, sum 1649.039
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 740
+    + line #0ea5e9 width 1: 24 numbers, sum 400, length 227.473, squares [20000, 6468, 6468]
+    - line #8b9bb4 width 1: 24 numbers, sum 400, length 227.473, squares [20000, 6468, 6468]
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 380, length 40, squares [1600, 9800, 200]
     + fill #0ea5e9 opacity 0.25 at [50, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.434
     - fill #8b9bb4 opacity 0.08 at [50, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.434
 
@@ -240,15 +240,15 @@
     - div.row.ok.hovered
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 1649.039
-    - line #0ea5e9 width 1: 24 numbers, sum 1649.039
+    + line #8b9bb4 width 1: 24 numbers, sum 400, length 227.473, squares [20000, 6468, 6468]
+    - line #0ea5e9 width 1: 24 numbers, sum 400, length 227.473, squares [20000, 6468, 6468]
     + fill #8b9bb4 opacity 0.08 at [50, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.434
     - fill #0ea5e9 opacity 0.25 at [50, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.434
 
 === 7. the pointer left the view: no row is marked
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 460
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 220, length 40, squares [1600, 1800, 200]
 
 === 8. the plate selected on the timeline, the pointer over its top: its row and the line of its body
   timeline:
@@ -557,10 +557,10 @@
   view: 6 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 367.5
-    + line #8b9bb4 width 1: 24 numbers, sum 245
-    + line #8b9bb4 width 1: 24 numbers, sum 122.5
-    + line #1d4ed8 width 2 onTop: 600 numbers, sum 20596.611
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 2450, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 0, 2450]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [0, 2450, 2450]
+    + line #1d4ed8 width 2 onTop: 600 numbers, sum 8080, length 158.846, squares [26464, 47664, 0]
     + axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     + points #1d4ed8 size 7: 12 numbers, sum 470
@@ -571,13 +571,13 @@
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530 | 78 numbers, sum 3855.588
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 78 numbers, sum 3854.574
     - bodies: e1, copies/1
-    - line #26303c width 1.5: 1080 numbers, sum 73827.557
-    - line #8b9bb4 width 1: 24 numbers, sum 597.117
-    - line #8b9bb4 width 1: 24 numbers, sum 398.078
-    - line #8b9bb4 width 1: 24 numbers, sum 199.039
-    - line #8b9bb4 width 1: 24 numbers, sum 1649.039
-    - line #5b7aa8 width 1.5: 600 numbers, sum 20596.611
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 460
+    - line #26303c width 1.5: 1080 numbers, sum 34680, length 715.317, squares [71004, 597203.994, 18000]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 227.473, squares [6468, 6468, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 227.473, squares [6468, 0, 6468]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 227.473, squares [0, 6468, 6468]
+    - line #8b9bb4 width 1: 24 numbers, sum 400, length 227.473, squares [20000, 6468, 6468]
+    - line #5b7aa8 width 1.5: 600 numbers, sum 8080, length 158.846, squares [26464, 47664, 0]
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 220, length 40, squares [1600, 1800, 200]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 28.434
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 28.434
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.434
@@ -604,9 +604,9 @@
     - div.constraint.clickable title="A click shows whether the constraint follows from others"
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 594 numbers, sum 20178.784
-    + line #0ea5e9 width 3 onTop: 6 numbers, sum 160
-    - line #1d4ed8 width 2 onTop: 600 numbers, sum 20596.611
+    + line #1d4ed8 width 2 onTop: 594 numbers, sum 8040, length 118.846, squares [24864, 47664, 0]
+    + line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
+    - line #1d4ed8 width 2 onTop: 600 numbers, sum 8080, length 158.846, squares [26464, 47664, 0]
 
 === 11. the pointer left the view: no row is marked
   panel:

@@ -147,10 +147,10 @@
   view: 15 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 367.5
-      line #8b9bb4 width 1: 24 numbers, sum 245
-      line #8b9bb4 width 1: 24 numbers, sum 122.5
-      line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 2450, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 0, 2450]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [0, 2450, 2450]
+      line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
       axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
       axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
       points #1d4ed8 size 7: 9 numbers, sum 380
@@ -314,8 +314,8 @@
   status: Outline copied: 4 curves at the distance inside; the region of the copy was added to Extrude 1.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 48 numbers, sum 2639
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
+    + line #1d4ed8 width 2 onTop: 48 numbers, sum 800, length 256, squares [11912, 6552, 0]
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
     + points #1c2430 size 7: 3 numbers, sum 9
     + points #1d4ed8 size 7: 18 numbers, sum 1001
     - points #1d4ed8 size 7: 9 numbers, sum 380

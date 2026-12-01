@@ -112,11 +112,11 @@
   view: 12 scene(s) set
   scene:
       bodies: e1
-      line #26303c width 1.5: 72 numbers, sum 4060
-      line #8b9bb4 width 1: 24 numbers, sum 374.778
-      line #8b9bb4 width 1: 24 numbers, sum 249.852
-      line #8b9bb4 width 1: 24 numbers, sum 124.926
-      line #f97316 width 2.5: 24 numbers, sum 1400
+      line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+      line #f97316 width 2.5: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -135,8 +135,8 @@
     -     input value=""
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4031.788
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 307.119, squares [18390.939, 10202.532, 1200]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 3. a taper the far end does not survive: the preview says it is the far end and names the curves
   engine: preview({"type":"addFeature","feature":{"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10,"taper":-1.3962634015954636},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"operation":"new"},"index":1}, "e1") -> ok
@@ -149,14 +149,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 367.5
-    + line #8b9bb4 width 1: 24 numbers, sum 245
-    + line #8b9bb4 width 1: 24 numbers, sum 122.5
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 2450, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 0, 2450]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [0, 2450, 2450]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 4031.788
-    - line #8b9bb4 width 1: 24 numbers, sum 374.778
-    - line #8b9bb4 width 1: 24 numbers, sum 249.852
-    - line #8b9bb4 width 1: 24 numbers, sum 124.926
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 307.119, squares [18390.939, 10202.532, 1200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5
@@ -311,19 +311,19 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 4046.002
-    + line #8b9bb4 width 1: 24 numbers, sum 374.778
-    + line #8b9bb4 width 1: 24 numbers, sum 249.852
-    + line #8b9bb4 width 1: 24 numbers, sum 124.926
-    + line #5b7aa8 width 1.5: 24 numbers, sum 1400
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 313.306, squares [18789.24, 10494.226, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+    + line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 367.5
-    - line #8b9bb4 width 1: 24 numbers, sum 245
-    - line #8b9bb4 width 1: 24 numbers, sum 122.5
-    - line #f97316 width 2.5: 24 numbers, sum 1400
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 2450, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 0, 2450]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [0, 2450, 2450]
+    - line #f97316 width 2.5: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5
@@ -583,8 +583,8 @@
     -     small.computed data-field="extent/taper" data-unit="rad": "= -5°"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    - line #26303c width 1.5: 72 numbers, sum 4046.002
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 313.306, squares [18789.24, 10494.226, 1200]
 
 === 8. OK: the taper is removed from the feature
   engine: getState("s1")  (x3)

@@ -82,9 +82,9 @@
   view: 1 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 509.223
-      line #8b9bb4 width 1: 24 numbers, sum 339.482
-      line #8b9bb4 width 1: 24 numbers, sum 169.741
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
@@ -327,18 +327,18 @@
   view: 25 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    + line #8b9bb4 width 1: 24 numbers, sum 374.778
-    + line #8b9bb4 width 1: 24 numbers, sum 249.852
-    + line #8b9bb4 width 1: 24 numbers, sum 124.926
-    + line #5b7aa8 width 1.5: 24 numbers, sum 1400
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+    + line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 509.223
-    - line #8b9bb4 width 1: 24 numbers, sum 339.482
-    - line #8b9bb4 width 1: 24 numbers, sum 169.741
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
@@ -364,8 +364,8 @@
     -   button.primary disabled: "OK"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 408 numbers, sum 14956.204
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 408 numbers, sum 6600, length 338.81, squares [30526, 22126, 6800]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 4. a counterbore: the diameter kept, the head empty, the preview asks for it
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"s2","points":["p4","p5"],"shape":{"type":"plain","diameter":3},"extent":{"type":"throughAll","side":"backward"},"targets":["e1"]},"index":3}, "d1") -> ok
@@ -395,8 +395,8 @@
     - p#draft-problem.issue.warning
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    - line #26303c width 1.5: 408 numbers, sum 14956.204
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 408 numbers, sum 6600, length 338.81, squares [30526, 22126, 6800]
 
 === 5. the head typed: the preview has the counterbore at both points
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"s2","points":["p4","p5"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":null},"extent":{"type":"throughAll","side":"backward"},"targets":["e1"]},"index":3}, "d1") -> invalidCommand: addFeature.feature.shape.headDepth: a finite number is expected
@@ -411,8 +411,8 @@
     - p#draft-problem.issue.error: "addFeature.feature.shape.headDiameter: a finite number is expected"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 1944 numbers, sum 94197.787
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 1944 numbers, sum 37752, length 432.975, squares [332954.998, 74955, 32088]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 6. a head not wider than the bore: the preview says why
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"s2","points":["p4","p5"],"shape":{"type":"counterbore","diameter":3,"headDiameter":3,"headDepth":3},"extent":{"type":"throughAll","side":"backward"},"targets":["e1"]},"index":3}, "d1") -> ok
@@ -423,8 +423,8 @@
     - p#draft-problem.issue.warning
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    - line #26303c width 1.5: 1944 numbers, sum 94197.787
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 1944 numbers, sum 37752, length 432.975, squares [332954.998, 74955, 32088]
 
 === 7. a blind hole as deep as its head: refused by the preview
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"s2","points":["p4","p5"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3},"extent":{"type":"throughAll","side":"backward"},"targets":["e1"]},"index":3}, "d1") -> ok
@@ -672,8 +672,8 @@
   status: Hole added.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 1944 numbers, sum 96630.678
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 1944 numbers, sum 39624, length 432.975, squares [332954.998, 74955, 34584]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 9. selected: the summary names the label, the shape, the depth and the points; its faces are highlighted
   timeline:
@@ -963,8 +963,8 @@
   status: M2 countersunk screw: the sizes from clearanceHoles and countersunkScrews; the extent stays a distance of -6 mm.
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 1332 numbers, sum 66949.145
-    - line #26303c width 1.5: 1944 numbers, sum 96630.678
+    + line #26303c width 1.5: 1332 numbers, sum 27957, length 383.375, squares [229856.774, 53456.775, 28405.151]
+    - line #26303c width 1.5: 1944 numbers, sum 39624, length 432.975, squares [332954.998, 74955, 34584]
 
 === 12. filled for a heat-set insert: a plain hole, the depth of the insert as the distance, the start and the direction kept
   engine: preview({"type":"updateFeature","id":"d1","patch":{"sketch":"s2","points":["p4","p5"],"shape":{"type":"countersink","diameter":"2.4 + 0.2","headDiameter":"4.7 + 0.2","angle":"deg(90)"},"extent":{"type":"distance","start":1,"distance":-6,"from":null},"targets":["e1"],"label":"M2 countersunk screw"}}, "d1") -> ok
@@ -1049,8 +1049,8 @@
   status: M3x4x4.5 heat-set insert: the sizes from heatSetInserts; the extent is now a distance of -5 mm from a start of 1 mm.
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 864 numbers, sum 43520.827
-    - line #26303c width 1.5: 1332 numbers, sum 66949.145
+    + line #26303c width 1.5: 864 numbers, sum 18456, length 375.209, squares [151838.88, 37838.88, 19152]
+    - line #26303c width 1.5: 1332 numbers, sum 27957, length 383.375, squares [229856.774, 53456.775, 28405.151]
 
 === 13. an allowance that is no expression: the status line says why, the draft stays
   engine: query("hardwareHole", {"use":"heatSetInsert","size":"M3x4x4.5","fit":"medium","allowance":"0.2 +"}) -> invalidArguments: hardwareHole: allowance: "0.2 +" is not an expression of a number: the expression is incomplete

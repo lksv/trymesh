@@ -157,11 +157,11 @@
   view: 5 scene(s) set
   scene:
       bodies: plate
-      line #26303c width 1.5: 648 numbers, sum 24240.471
-      line #8b9bb4 width 1: 24 numbers, sum 374.778
-      line #8b9bb4 width 1: 24 numbers, sum 249.852
-      line #8b9bb4 width 1: 24 numbers, sum 124.926
-      line #5b7aa8 width 1.5: 24 numbers, sum 1400
+      line #26303c width 1.5: 648 numbers, sum 11064, length 351.365, squares [38672, 30272, 13376]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+      line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -192,8 +192,8 @@
     + label
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 1332 numbers, sum 48643.379
-    - line #26303c width 1.5: 648 numbers, sum 24240.471
+    + line #26303c width 1.5: 1332 numbers, sum 22602, length 398.467, squares [62659.5, 54259.5, 25413]
+    - line #26303c width 1.5: 648 numbers, sum 11064, length 351.365, squares [38672, 30272, 13376]
 
 === 3. a countersink: no field of a chamfer, and none in the draft
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3,"chamfer":0.8},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
@@ -223,8 +223,8 @@
     - p#draft-problem.issue.warning
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    - line #26303c width 1.5: 1332 numbers, sum 48643.379
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 1332 numbers, sum 22602, length 398.467, squares [62659.5, 54259.5, 25413]
 
 === 4. plain again: no chamfer, as the draft has none, although the plain shape had 0.5
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"plain","diameter":3},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
@@ -249,8 +249,8 @@
     - p#draft-problem.issue.error: "addFeature.feature.shape.headDiameter: a finite number is expected"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 408 numbers, sum 14956.204
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 408 numbers, sum 6600, length 338.81, squares [30526, 22126, 6800]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 5. the counterbore again: its head remembered, not its chamfer of 0.8
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
@@ -274,8 +274,8 @@
     + label
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 1008 numbers, sum 36202.042
-    - line #26303c width 1.5: 408 numbers, sum 14956.204
+    + line #26303c width 1.5: 1008 numbers, sum 16536, length 376.488, squares [51277.5, 42877.5, 16644]
+    - line #26303c width 1.5: 408 numbers, sum 6600, length 338.81, squares [30526, 22126, 6800]
 
 === 6. filled from the catalog for a socket head: the chamfer of the draft stays and the status line says so
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"top","points":["q"],"shape":{"type":"counterbore","diameter":3,"headDiameter":6,"headDepth":3,"chamfer":0.4},"extent":{"type":"throughAll","side":"backward"},"targets":["plate"]},"index":3}, "d1") -> ok
@@ -304,8 +304,8 @@
   status: M2 socket head cap screw: the sizes from clearanceHoles and socketHeadScrews; the extent stays through all (against the normal); the chamfer of 0.4 mm stays.
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 1122 numbers, sum 41740.283
-    - line #26303c width 1.5: 1008 numbers, sum 36202.042
+    + line #26303c width 1.5: 1122 numbers, sum 19536, length 375.03, squares [54777.931, 46377.931, 23611.201]
+    - line #26303c width 1.5: 1008 numbers, sum 16536, length 376.488, squares [51277.5, 42877.5, 16644]
 
 === 7. selected: the summary names the chamfer; the cone is highlighted with the hole
   engine: getState("top")
@@ -554,8 +554,8 @@
   status: Change saved.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 840 numbers, sum 30847.823
-    - line #26303c width 1.5: 1122 numbers, sum 41740.283
+    + line #26303c width 1.5: 840 numbers, sum 14232, length 360.022, squares [45145.606, 36745.606, 15792]
+    - line #26303c width 1.5: 1122 numbers, sum 19536, length 375.03, squares [54777.931, 46377.931, 23611.201]
     - face plate #8 #f97316 opacity 0.3
     - face plate #9 #f97316 opacity 0.3
     - face plate #10 #f97316 opacity 0.3

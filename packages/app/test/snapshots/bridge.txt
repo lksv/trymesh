@@ -202,12 +202,12 @@
   view: 41 scene(s) set
   scene:
       bodies: e1, e2, e3
-      line #26303c width 1.5: 744 numbers, sum 98605.758
-      line #8b9bb4 width 1: 24 numbers, sum 735.918
-      line #8b9bb4 width 1: 24 numbers, sum 490.612
-      line #8b9bb4 width 1: 24 numbers, sum 245.306
-      line #5b7aa8 width 1.5: 600 numbers, sum 82201.018
-      line #5b7aa8 width 1.5: 24 numbers, sum 2070
+      line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 9824.5, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 0, 9824.5]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [0, 9824.5, 9824.5]
+      line #5b7aa8 width 1.5: 600 numbers, sum 23440, length 171.41, squares [1564000, 49200, 0]
+      line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
@@ -355,7 +355,7 @@
   status: Enter the offset; a click in the view changes the base.
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 2: 24 numbers, sum 1045.918
+    + line #f97316 width 2: 24 numbers, sum 240, length 280.35, squares [9824.5, 9824.5, 800]
     + fill #f97316 opacity 0.3 at [0, 0, 10] normal [0, 0, 1]: 8 numbers, sum 35.044
 
 === 4. the AI takes a picture: it is drawn off the screen, the form stays, and the status bar says that one was taken
@@ -515,7 +515,7 @@
   status: AI: execute
   view: 2 scene(s) set
   scene:
-    - line #f97316 width 2: 24 numbers, sum 1045.918
+    - line #f97316 width 2: 24 numbers, sum 240, length 280.35, squares [9824.5, 9824.5, 800]
     - fill #f97316 opacity 0.3 at [0, 0, 10] normal [0, 0, 1]: 8 numbers, sum 35.044
 
 === 11. a load that fails: the form and the rest of the app are as they were
@@ -690,9 +690,9 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1, e2, e3, e4
-    + line #26303c width 1.5: 816 numbers, sum 105200.758
+    + line #26303c width 1.5: 816 numbers, sum 33048, length 814.791, squares [1749699.999, 75700, 13168]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 98605.758
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
     + fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 955
   view: mark removed
   view: mark at [60, 25, 0]
@@ -860,19 +860,19 @@
   view: 2 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 509.223
-    + line #8b9bb4 width 1: 24 numbers, sum 339.482
-    + line #8b9bb4 width 1: 24 numbers, sum 169.741
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
     - bodies: e1, e2, e3, e4
-    - line #26303c width 1.5: 816 numbers, sum 105200.758
-    - line #8b9bb4 width 1: 24 numbers, sum 735.918
-    - line #8b9bb4 width 1: 24 numbers, sum 490.612
-    - line #8b9bb4 width 1: 24 numbers, sum 245.306
-    - line #5b7aa8 width 1.5: 600 numbers, sum 82201.018
-    - line #5b7aa8 width 1.5: 24 numbers, sum 2070
+    - line #26303c width 1.5: 816 numbers, sum 33048, length 814.791, squares [1749699.999, 75700, 13168]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 9824.5, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 0, 9824.5]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [0, 9824.5, 9824.5]
+    - line #5b7aa8 width 1.5: 600 numbers, sum 23440, length 171.41, squares [1564000, 49200, 0]
+    - line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
@@ -927,16 +927,16 @@
   status: AI: imported the outline sq into so
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 418.382
-    + line #8b9bb4 width 1: 24 numbers, sum 278.922
-    + line #8b9bb4 width 1: 24 numbers, sum 139.461
-    + line #5b7aa8 width 1.5: 24 numbers, sum 0
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 159.384, squares [3175.398, 3175.398, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 159.384, squares [3175.398, 0, 3175.398]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 159.384, squares [0, 3175.398, 3175.398]
+    + line #5b7aa8 width 1.5: 24 numbers, sum -40, length 40, squares [400, 400, 0]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 19.923
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 19.923
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 19.923
-    - line #8b9bb4 width 1: 24 numbers, sum 509.223
-    - line #8b9bb4 width 1: 24 numbers, sum 339.482
-    - line #8b9bb4 width 1: 24 numbers, sum 169.741
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249

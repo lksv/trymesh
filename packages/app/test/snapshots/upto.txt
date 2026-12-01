@@ -143,11 +143,11 @@
   view: 27 scene(s) set
   scene:
       bodies: e1
-      line #26303c width 1.5: 72 numbers, sum 4148
-      line #8b9bb4 width 1: 24 numbers, sum 566.665
-      line #8b9bb4 width 1: 24 numbers, sum 377.777
-      line #8b9bb4 width 1: 24 numbers, sum 188.888
-      line #5b7aa8 width 1.5: 600 numbers, sum 66801.018
+      line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
+      line #5b7aa8 width 1.5: 600 numbers, sum 19600, length 171.41, squares [949600, 49200, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.984
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.984
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.984
@@ -202,15 +202,15 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 672 numbers, sum 76967.758
-    + line #8b9bb4 width 1: 24 numbers, sum 600.23
-    + line #8b9bb4 width 1: 24 numbers, sum 400.153
-    + line #8b9bb4 width 1: 24 numbers, sum 200.077
+    + line #26303c width 1.5: 672 numbers, sum 25232, length 390.791, squares [1001699.999, 58300, 16128]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 228.659, squares [6535.62, 6535.62, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 228.659, squares [6535.62, 0, 6535.62]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 228.659, squares [0, 6535.62, 6535.62]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 4148
-    - line #8b9bb4 width 1: 24 numbers, sum 566.665
-    - line #8b9bb4 width 1: 24 numbers, sum 377.777
-    - line #8b9bb4 width 1: 24 numbers, sum 188.888
+    - line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 28.582
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 28.582
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 28.582
@@ -229,8 +229,8 @@
     - p#draft-length.hint: "length 12 mm, along the normal of the sketch plane"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 672 numbers, sum 76171.758
-    - line #26303c width 1.5: 672 numbers, sum 76967.758
+    + line #26303c width 1.5: 672 numbers, sum 24632, length 390.791, squares [1001699.999, 58300, 11728]
+    - line #26303c width 1.5: 672 numbers, sum 25232, length 390.791, squares [1001699.999, 58300, 16128]
 
 === 6. the end of its own preview is refused: the plane stays, the pick stays armed
   engine: preview({"type":"addFeature","feature":{"id":"e2","name":"Extrude 2","suppressed":false,"type":"extrude","extent":{"type":"upTo","start":0,"plane":{"kind":"face","body":"e1","face":{"feature":"e1","role":"endCap"}},"gap":2},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c5"]}]},"operation":"new"},"index":2}, "e2") -> ok
@@ -550,8 +550,8 @@
   status: Change saved.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 672 numbers, sum 76967.758
-    - line #26303c width 1.5: 672 numbers, sum 76171.758
+    + line #26303c width 1.5: 672 numbers, sum 25232, length 390.791, squares [1001699.999, 58300, 16128]
+    - line #26303c width 1.5: 672 numbers, sum 24632, length 390.791, squares [1001699.999, 58300, 11728]
     - face e2 #6 #f97316 opacity 0.3
     - face e2 #7 #f97316 opacity 0.3
     - face e2 #8 #f97316 opacity 0.3

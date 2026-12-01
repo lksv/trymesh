@@ -123,6 +123,23 @@ const round = (value: number): number => {
 const numbers = (values: ArrayLike<number>): string => `[${Array.from(values, round).join(', ')}]`;
 // A list of coordinates as its length and a sum that depends on the order.
 const digest = (values: ArrayLike<number>): string => `${values.length} numbers, sum ${round(Array.from(values).reduce((sum, value, i) => sum + value * ((i % 7) + 1), 0))}`;
+// The segments of a set of lines as their count of numbers, a sum by axis (x once, y twice, z three
+// times), their total length and the sum of the squares along each axis. None of them depends on
+// the order of the segments or on which end of a segment comes first: that order follows the
+// triangles the kernel returns, which follow the last bit of the coordinates it is given, and the
+// last bit of `Math.tan` and its like differs by machine (a gear came out with its edges in another
+// order on Linux x64, D89). The squares tell a set from the same set turned about its middle,
+// which the sum and the length do not (a plane tilted about its origin).
+const segmentsDigest = (values: ArrayLike<number>): string => {
+  let [sum, length] = [0, 0];
+  const squares = [0, 0, 0];
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i] * ((i % 3) + 1);
+    squares[i % 3] += values[i] * values[i];
+  }
+  for (let i = 0; i + 5 < values.length; i += 6) length += Math.hypot(values[i + 3] - values[i], values[i + 4] - values[i + 1], values[i + 5] - values[i + 2]);
+  return `${values.length} numbers, sum ${round(sum)}, length ${round(length)}, squares ${numbers(squares)}`;
+};
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 // A point where a transform puts it; without one, as it is.
 const placed = (t: RigidTransform | undefined, p: Vec3): Vec3 => (t ? [0, 1, 2].map((row) => t.matrix[row][0] * p[0] + t.matrix[row][1] * p[1] + t.matrix[row][2] * p[2] + t.translation[row]) as Vec3 : p);
@@ -134,7 +151,7 @@ function sceneText(scene: SceneModel): string[] {
   return [
     `bodies: ${scene.bodies.map((body) => `${body.id}${body.color === undefined ? '' : ` ${hex(body.color)}`}${body.opacity === undefined ? '' : ` opacity ${body.opacity}`}${body.transform ? ` ${transformText(body.transform)}` : ''}`).join(', ') || '(none)'}`,
     ...(scene.clip ? [`clip: cut away above ${numbers(scene.clip.origin)} along ${numbers(scene.clip.normal)}`] : []),
-    ...scene.lines.filter((set) => set.segments.length > 0).map((set) => `line ${hex(set.color)} width ${set.width}${set.dashed ? ' dashed' : ''}${set.onTop ? ' onTop' : ''}${set.overFills ? ' overFills' : ''}: ${digest(set.segments)}`),
+    ...scene.lines.filter((set) => set.segments.length > 0).map((set) => `line ${hex(set.color)} width ${set.width}${set.dashed ? ' dashed' : ''}${set.onTop ? ' onTop' : ''}${set.overFills ? ' overFills' : ''}: ${segmentsDigest(set.segments)}`),
     ...(scene.axes ?? []).map((axis) => `axis ${hex(axis.color)} width ${axis.width} through ${numbers(axis.frame.origin)} along ${numbers([0, 1, 2].map((k) => axis.direction[0] * axis.frame.x[k] + axis.direction[1] * axis.frame.y[k]))}`),
     ...scene.points.filter((set) => set.positions.length > 0).map((set) => `points ${hex(set.color)} size ${set.size}: ${digest(set.positions)}`),
     ...scene.fills.map((fill) => `fill ${hex(fill.color)} opacity ${fill.opacity}${fill.onTop ? ' onTop' : ''} at ${numbers(fill.frame.origin)} normal ${numbers(fill.frame.normal)}: ${fill.loops.map((loop) => digest(loop)).join(' | ')}`),

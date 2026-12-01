@@ -133,12 +133,12 @@
   view: 23 scene(s) set
   scene:
       bodies: e1
-      line #26303c width 1.5: 72 numbers, sum 4060
-      line #8b9bb4 width 1: 24 numbers, sum 374.778
-      line #8b9bb4 width 1: 24 numbers, sum 249.852
-      line #8b9bb4 width 1: 24 numbers, sum 124.926
-      line #f97316 width 2.5: 24 numbers, sum 1400
-      line #f97316 width 1 dashed: 12 numbers, sum 590
+      line #26303c width 1.5: 72 numbers, sum 1560, length 320
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+      line #f97316 width 2.5: 24 numbers, sum 400, length 140
+      line #f97316 width 1 dashed: 12 numbers, sum 200, length 30
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -161,8 +161,8 @@
     -     input value=""
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4028
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 288
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
 
 === 3. an offset the outline does not survive: the preview says which curves vanish and what to do
   engine: preview({"type":"addFeature","feature":{"id":"e1","name":"Extrude 1","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}],"offset":-20},"operation":"new"},"index":1}, "e1") -> ok
@@ -175,14 +175,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 367.5
-    + line #8b9bb4 width 1: 24 numbers, sum 245
-    + line #8b9bb4 width 1: 24 numbers, sum 122.5
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 4028
-    - line #8b9bb4 width 1: 24 numbers, sum 374.778
-    - line #8b9bb4 width 1: 24 numbers, sum 249.852
-    - line #8b9bb4 width 1: 24 numbers, sum 124.926
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 288
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5
@@ -337,21 +337,21 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 4028
-    + line #8b9bb4 width 1: 24 numbers, sum 374.778
-    + line #8b9bb4 width 1: 24 numbers, sum 249.852
-    + line #8b9bb4 width 1: 24 numbers, sum 124.926
-    + line #5b7aa8 width 1.5: 24 numbers, sum 1400
-    + line #5b7aa8 width 1 dashed: 12 numbers, sum 590
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 288
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140
+    + line #5b7aa8 width 1 dashed: 12 numbers, sum 200, length 30
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 367.5
-    - line #8b9bb4 width 1: 24 numbers, sum 245
-    - line #8b9bb4 width 1: 24 numbers, sum 122.5
-    - line #f97316 width 2.5: 24 numbers, sum 1400
-    - line #f97316 width 1 dashed: 12 numbers, sum 590
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #f97316 width 2.5: 24 numbers, sum 400, length 140
+    - line #f97316 width 1 dashed: 12 numbers, sum 200, length 30
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5
@@ -507,8 +507,8 @@
     -     input value="-2"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    - line #26303c width 1.5: 72 numbers, sum 4028
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 288
 
 === 7. OK: the offset is removed from the feature
   engine: getState("s1")  (x3)
@@ -802,15 +802,15 @@
   status: Click curves of the sketch in the view: the wall follows them.
   view: 2 scene(s) set
   scene:
-    + line #64748b width 2 onTop: 36 numbers, sum 2160
+    + line #64748b width 2 onTop: 36 numbers, sum 600, length 170
 
 === 9. the curve under the pointer
   engine: getState("s1")  (x3)
   view: 1 scene(s) set
   scene:
-    + line #64748b width 2 onTop: 30 numbers, sum 1800
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 200
-    - line #64748b width 2 onTop: 36 numbers, sum 2160
+    + line #64748b width 2 onTop: 30 numbers, sum 520, length 150
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 80, length 20
+    - line #64748b width 2 onTop: 36 numbers, sum 600, length 170
 
 === 10. a click takes the curve: the engine previews a wall along it
   engine: getState("s1")  (x2)
@@ -829,9 +829,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 144 numbers, sum 7432
+    + line #26303c width 1.5: 144 numbers, sum 2880, length 448
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 4060
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
   view: mark at [17, 0, 10]
 
 === 11. a second curve joined to the first: an L
@@ -844,13 +844,13 @@
     - p.hint: "Curves of the wall: 1. Click curves of the sketch in the view (construction curves too); they have to form one chain."
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 180 numbers, sum 9958
-    - line #26303c width 1.5: 144 numbers, sum 7432
-    + line #64748b width 2 onTop: 24 numbers, sum 1400
-    + line #2563eb width 4 onTop: 6 numbers, sum 200
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 270
-    - line #64748b width 2 onTop: 30 numbers, sum 1800
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 200
+    + line #26303c width 1.5: 180 numbers, sum 3900, length 508
+    - line #26303c width 1.5: 144 numbers, sum 2880, length 448
+    + line #64748b width 2 onTop: 24 numbers, sum 400, length 140
+    + line #2563eb width 4 onTop: 6 numbers, sum 80, length 20
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 120, length 10
+    - line #64748b width 2 onTop: 30 numbers, sum 520, length 150
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 80, length 20
   view: mark at [27, 11, 10]
 
 === 12. a click on a chosen curve drops it
@@ -863,16 +863,16 @@
     - p.hint: "Curves of the wall: 2. Click curves of the sketch in the view (construction curves too); they have to form one chain."
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 144 numbers, sum 7432
-    - line #26303c width 1.5: 180 numbers, sum 9958
+    + line #26303c width 1.5: 144 numbers, sum 2880, length 448
+    - line #26303c width 1.5: 180 numbers, sum 3900, length 508
 
 === 13. a click away from every curve chooses nothing
   engine: getState("s1")  (x4)
   view: 1 scene(s) set
   scene:
-    + line #64748b width 2 onTop: 30 numbers, sum 1800
-    - line #64748b width 2 onTop: 24 numbers, sum 1400
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 270
+    + line #64748b width 2 onTop: 30 numbers, sum 520, length 150
+    - line #64748b width 2 onTop: 24 numbers, sum 400, length 140
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 120, length 10
   view: mark at [17, 18, 10]
 
 === 14. the thickness typed: the preview follows
@@ -883,8 +883,8 @@
     -     input value="2"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 144 numbers, sum 7428
-    - line #26303c width 1.5: 144 numbers, sum 7432
+    + line #26303c width 1.5: 144 numbers, sum 2880, length 452
+    - line #26303c width 1.5: 144 numbers, sum 2880, length 448
 
 === 15. to regions and
   engine: preview({"type":"addFeature","feature":{"id":"e2","name":"Extrude 2","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c1","c2","c3","c4"]}]},"operation":"new"},"index":2}, "e2") -> ok
@@ -910,10 +910,10 @@
   status: Click regions of the sketch in the view to pick them.
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 144 numbers, sum 8080
-    - line #26303c width 1.5: 144 numbers, sum 7428
-    - line #64748b width 2 onTop: 30 numbers, sum 1800
-    - line #2563eb width 4 onTop: 6 numbers, sum 200
+    + line #26303c width 1.5: 144 numbers, sum 3120, length 640
+    - line #26303c width 1.5: 144 numbers, sum 2880, length 452
+    - line #64748b width 2 onTop: 30 numbers, sum 520, length 150
+    - line #2563eb width 4 onTop: 6 numbers, sum 80, length 20
     + fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
 
 === 16. back: the wall is as it was
@@ -940,10 +940,10 @@
   status: Click curves of the sketch in the view: the wall follows them.
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 144 numbers, sum 7428
-    - line #26303c width 1.5: 144 numbers, sum 8080
-    + line #64748b width 2 onTop: 30 numbers, sum 1800
-    + line #2563eb width 4 onTop: 6 numbers, sum 200
+    + line #26303c width 1.5: 144 numbers, sum 2880, length 452
+    - line #26303c width 1.5: 144 numbers, sum 3120, length 640
+    + line #64748b width 2 onTop: 30 numbers, sum 520, length 150
+    + line #2563eb width 4 onTop: 6 numbers, sum 80, length 20
     - fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
 
 === 17. the curves dropped by the button
@@ -963,12 +963,12 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 4060
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
     - bodies: e1, e2
-    - line #26303c width 1.5: 144 numbers, sum 7428
-    + line #64748b width 2 onTop: 36 numbers, sum 2160
-    - line #64748b width 2 onTop: 30 numbers, sum 1800
-    - line #2563eb width 4 onTop: 6 numbers, sum 200
+    - line #26303c width 1.5: 144 numbers, sum 2880, length 452
+    + line #64748b width 2 onTop: 36 numbers, sum 600, length 170
+    - line #64748b width 2 onTop: 30 numbers, sum 520, length 150
+    - line #2563eb width 4 onTop: 6 numbers, sum 80, length 20
 
 === 18. OK: the wall is a body of its own
   engine: getState("s1")  (x4)
@@ -1128,10 +1128,10 @@
   view: 6 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 180 numbers, sum 9957
+    + line #26303c width 1.5: 180 numbers, sum 3900, length 512
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 4060
-    - line #64748b width 2 onTop: 36 numbers, sum 2160
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    - line #64748b width 2 onTop: 36 numbers, sum 600, length 170
   view: mark at [17, 0, 10]
   view: mark at [27, 11.5, 10]
 

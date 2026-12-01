@@ -147,10 +147,10 @@
   view: 15 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 367.5
-      line #8b9bb4 width 1: 24 numbers, sum 245
-      line #8b9bb4 width 1: 24 numbers, sum 122.5
-      line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+      line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
       axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
       axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
       points #1d4ed8 size 7: 9 numbers, sum 380
@@ -265,8 +265,8 @@
   status: Corner rounded; the arc was added to the profile of 1 feature.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 168 numbers, sum 14267.179
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
+    + line #1d4ed8 width 2 onTop: 168 numbers, sum 4923.203, length 137.853
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
     + points #1d4ed8 size 7: 18 numbers, sum 1165
     - points #1d4ed8 size 7: 9 numbers, sum 380
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 34 numbers, sum 4021.446
@@ -342,15 +342,15 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 9 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 442.529
-    + line #8b9bb4 width 1: 24 numbers, sum 295.019
-    + line #8b9bb4 width 1: 24 numbers, sum 147.51
-    + line #1d4ed8 width 2 onTop: 162 numbers, sum 13771.491
-    + line #f97316 width 3 onTop: 6 numbers, sum 160
-    - line #8b9bb4 width 1: 24 numbers, sum 367.5
-    - line #8b9bb4 width 1: 24 numbers, sum 245
-    - line #8b9bb4 width 1: 24 numbers, sum 122.5
-    - line #1d4ed8 width 2 onTop: 168 numbers, sum 14267.179
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 168.582
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 168.582
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 168.582
+    + line #1d4ed8 width 2 onTop: 162 numbers, sum 4883.203, length 97.853
+    + line #f97316 width 3 onTop: 6 numbers, sum 40, length 40
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #1d4ed8 width 2 onTop: 168 numbers, sum 4923.203, length 137.853
     + points #f97316 size 10: 3 numbers, sum 120
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 21.073
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 21.073
@@ -395,10 +395,10 @@
   status: Point of the curve changed.
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 162 numbers, sum 13861.491
-    + line #f97316 width 3 onTop: 6 numbers, sum 505
-    - line #1d4ed8 width 2 onTop: 162 numbers, sum 13771.491
-    - line #f97316 width 3 onTop: 6 numbers, sum 160
+    + line #1d4ed8 width 2 onTop: 162 numbers, sum 4973.203, length 92.853
+    + line #f97316 width 3 onTop: 6 numbers, sum 250, length 10
+    - line #1d4ed8 width 2 onTop: 162 numbers, sum 4883.203, length 97.853
+    - line #f97316 width 3 onTop: 6 numbers, sum 40, length 40
     + points #1d4ed8 size 7: 18 numbers, sum 1255
     - points #1d4ed8 size 7: 18 numbers, sum 1165
     - fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 34 numbers, sum 4021.446
@@ -449,16 +449,16 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 12 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 611.642
-    + line #8b9bb4 width 1: 24 numbers, sum 407.761
-    + line #8b9bb4 width 1: 24 numbers, sum 203.881
-    + line #1d4ed8 width 2 onTop: 168 numbers, sum 14267.179
-    + line #f97316 width 3 onTop: 576 numbers, sum 61398.686
-    - line #8b9bb4 width 1: 24 numbers, sum 442.529
-    - line #8b9bb4 width 1: 24 numbers, sum 295.019
-    - line #8b9bb4 width 1: 24 numbers, sum 147.51
-    - line #1d4ed8 width 2 onTop: 162 numbers, sum 13861.491
-    - line #f97316 width 3 onTop: 6 numbers, sum 505
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 233.006
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 233.006
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 233.006
+    + line #1d4ed8 width 2 onTop: 168 numbers, sum 4923.203, length 137.853
+    + line #f97316 width 3 onTop: 576 numbers, sum 17280, length 62.821
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 168.582
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 168.582
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 168.582
+    - line #1d4ed8 width 2 onTop: 162 numbers, sum 4973.203, length 92.853
+    - line #f97316 width 3 onTop: 6 numbers, sum 250, length 10
     + points #1d4ed8 size 7: 21 numbers, sum 1575
     - points #1d4ed8 size 7: 18 numbers, sum 1255
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.126
@@ -491,8 +491,8 @@
   status: Point of the curve changed.
   view: 1 scene(s) set
   scene:
-    + line #f97316 width 3 onTop: 576 numbers, sum 57418.686
-    - line #f97316 width 3 onTop: 576 numbers, sum 61398.686
+    + line #f97316 width 3 onTop: 576 numbers, sum 23040, length 62.821
+    - line #f97316 width 3 onTop: 576 numbers, sum 17280, length 62.821
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 142 numbers, sum 21089.875
     - fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 142 numbers, sum 22459.875
 
@@ -526,16 +526,16 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 13 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 873.538
-    + line #8b9bb4 width 1: 24 numbers, sum 582.358
-    + line #8b9bb4 width 1: 24 numbers, sum 291.179
-    + line #1d4ed8 width 2 onTop: 744 numbers, sum 71685.865
-    + line #f97316 width 3 onTop: 144 numbers, sum 23434.512
-    - line #8b9bb4 width 1: 24 numbers, sum 611.642
-    - line #8b9bb4 width 1: 24 numbers, sum 407.761
-    - line #8b9bb4 width 1: 24 numbers, sum 203.881
-    - line #1d4ed8 width 2 onTop: 168 numbers, sum 14267.179
-    - line #f97316 width 3 onTop: 576 numbers, sum 57418.686
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 332.776
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 332.776
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 332.776
+    + line #1d4ed8 width 2 onTop: 744 numbers, sum 27963.203, length 200.673
+    + line #f97316 width 3 onTop: 144 numbers, sum 6676.405, length 15.705
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 233.006
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 233.006
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 233.006
+    - line #1d4ed8 width 2 onTop: 168 numbers, sum 4923.203, length 137.853
+    - line #f97316 width 3 onTop: 576 numbers, sum 23040, length 62.821
     + points #1d4ed8 size 7: 30 numbers, sum 2905
     - points #1d4ed8 size 7: 21 numbers, sum 1575
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 41.597

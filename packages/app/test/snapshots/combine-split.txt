@@ -149,12 +149,12 @@
   view: 2 scene(s) set
   scene:
       bodies: plate, block
-      line #26303c width 1.5: 144 numbers, sum 7940
-      line #8b9bb4 width 1: 24 numbers, sum 383.681
-      line #8b9bb4 width 1: 24 numbers, sum 255.788
-      line #8b9bb4 width 1: 24 numbers, sum 127.894
-      line #5b7aa8 width 1.5: 24 numbers, sum 1400
-      line #5b7aa8 width 1.5: 24 numbers, sum 990
+      line #26303c width 1.5: 144 numbers, sum 3360, length 440
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 146.164
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 146.164
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 146.164
+      line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140
+      line #5b7aa8 width 1.5: 24 numbers, sum 360, length 40
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 18.271
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 18.271
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 18.271
@@ -315,8 +315,8 @@
     -   button.primary disabled: "OK"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 216 numbers, sum 11280
-    - line #26303c width 1.5: 144 numbers, sum 7940
+    + line #26303c width 1.5: 216 numbers, sum 4980, length 540
+    - line #26303c width 1.5: 144 numbers, sum 3360, length 440
 
 === 4. with a clearance of 0.3: the pocket is the block grown by it
   engine: preview({"type":"addFeature","feature":{"id":"c1","name":"Combine 1","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":["block"],"keepTools":true,"clearance":0.3},"index":4}, "c1") -> ok
@@ -325,8 +325,8 @@
     -     input value=""
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 216 numbers, sum 11261.4
-    - line #26303c width 1.5: 216 numbers, sum 11280
+    + line #26303c width 1.5: 216 numbers, sum 4969.2, length 546
+    - line #26303c width 1.5: 216 numbers, sum 4980, length 540
 
 === 5. a clearance too small to tell from none: the form says why
   engine: preview({"type":"addFeature","feature":{"id":"c1","name":"Combine 1","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":["block"],"keepTools":true,"clearance":0.0001},"index":4}, "c1") -> ok
@@ -337,8 +337,8 @@
     - p#draft-problem.issue.warning
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 144 numbers, sum 7940
-    - line #26303c width 1.5: 216 numbers, sum 11261.4
+    + line #26303c width 1.5: 144 numbers, sum 3360, length 440
+    - line #26303c width 1.5: 216 numbers, sum 4969.2, length 546
 
 === 6. a union: no clearance offered
   engine: preview({"type":"addFeature","feature":{"id":"c1","name":"Combine 1","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":["block"],"keepTools":true,"clearance":0.3},"index":4}, "c1") -> ok
@@ -361,8 +361,8 @@
     - p#draft-problem.issue.error: "The tool cannot be moved outwards by the clearance without a change of its shape, or a face its copies share would move to two surfaces under one name. (a clearance of 0.0001 mm is under ten precisions of the coordinates (0.00020 mm), which cannot be told from none) (Block)"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 216 numbers, sum 11810
-    - line #26303c width 1.5: 144 numbers, sum 7940
+    + line #26303c width 1.5: 216 numbers, sum 5340, length 540
+    - line #26303c width 1.5: 144 numbers, sum 3360, length 440
 
 === 7. OK: the combine is in the document
   engine: preview({"type":"addFeature","feature":{"id":"c1","name":"Combine 1","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":["block"],"keepTools":true},"index":4}, "c1") -> ok
@@ -502,8 +502,8 @@
   status: Combine added.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 216 numbers, sum 11261.4
-    - line #26303c width 1.5: 216 numbers, sum 11810
+    + line #26303c width 1.5: 216 numbers, sum 4969.2, length 546
+    - line #26303c width 1.5: 216 numbers, sum 5340, length 540
 
 === 8. selected: the summary
   timeline:
@@ -686,9 +686,9 @@
   view: 2 scene(s) set
   scene:
     + bodies: plate, block, s1
-    + line #26303c width 1.5: 288 numbers, sum 15181.4
+    + line #26303c width 1.5: 288 numbers, sum 6769.2, length 626
     - bodies: plate, block
-    - line #26303c width 1.5: 216 numbers, sum 11261.4
+    - line #26303c width 1.5: 216 numbers, sum 4969.2, length 546
     + face plate #1 #0ea5e9 opacity 0.3
   view: mark at [35, 25, 10]
 
@@ -708,9 +708,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: plate, block
-    + line #26303c width 1.5: 216 numbers, sum 11261.4
+    + line #26303c width 1.5: 216 numbers, sum 4969.2, length 546
     - bodies: plate, block, s1
-    - line #26303c width 1.5: 288 numbers, sum 15181.4
+    - line #26303c width 1.5: 288 numbers, sum 6769.2, length 626
 
 === 12. a click on the top of the block: the block is the body again
   engine: getState("c1")
@@ -728,9 +728,9 @@
   view: 2 scene(s) set
   scene:
     + bodies: plate, block, s1
-    + line #26303c width 1.5: 288 numbers, sum 15181.4
+    + line #26303c width 1.5: 288 numbers, sum 6769.2, length 626
     - bodies: plate, block
-    - line #26303c width 1.5: 216 numbers, sum 11261.4
+    - line #26303c width 1.5: 216 numbers, sum 4969.2, length 546
     + face block #7 #0ea5e9 opacity 0.3
     - face plate #1 #0ea5e9 opacity 0.3
   view: mark at [15, 15, 15]
@@ -873,8 +873,6 @@
   status: Split added.
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 288 numbers, sum 15106.4
-    - line #26303c width 1.5: 288 numbers, sum 15181.4
     - face block #7 #0ea5e9 opacity 0.3
 
 === 14. a peg, a row of its copies, the copy 1 split at the top of the plate
@@ -932,10 +930,10 @@
   view: 1 scene(s) set
   scene:
     + bodies: plate, block, s1, peg, pegs/1, pegs/2, cut
-    + line #26303c width 1.5: 576 numbers, sum 33585.4
+    + line #26303c width 1.5: 576 numbers, sum 15601.2, length 874
     - bodies: plate, block, s1
-    - line #26303c width 1.5: 288 numbers, sum 15106.4
-    + line #5b7aa8 width 1.5: 24 numbers, sum 878
+    - line #26303c width 1.5: 288 numbers, sum 6769.2, length 626
+    + line #5b7aa8 width 1.5: 24 numbers, sum 416, length 16
 
 === 15. every copy of the row as one tool: the checkboxes of the copies are gone
   engine: getState("cut")  (x7)
@@ -1132,8 +1130,8 @@
   status: Click the target body, then the tools.
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 720 numbers, sum 43050.4
-    - line #26303c width 1.5: 576 numbers, sum 33585.4
+    + line #26303c width 1.5: 720 numbers, sum 19897.2, length 978
+    - line #26303c width 1.5: 576 numbers, sum 15601.2, length 874
 
 === 16. and the peg itself, listed by its ID
   engine: preview({"type":"addFeature","feature":{"id":"c2","name":"Combine 2","suppressed":false,"type":"combine","operation":"difference","target":"plate","tools":[{"copiesOf":"pegs"},"peg"],"keepTools":true},"index":10}, "c2") -> ok
@@ -1143,8 +1141,8 @@
     -     input type=checkbox unchecked
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 792 numbers, sum 45998.4
-    - line #26303c width 1.5: 720 numbers, sum 43050.4
+    + line #26303c width 1.5: 792 numbers, sum 21685.2, length 1030
+    - line #26303c width 1.5: 720 numbers, sum 19897.2, length 978
 
 === 17. a click on a copy of the row: it is among all copies, nothing changes
   engine: getState("cut")

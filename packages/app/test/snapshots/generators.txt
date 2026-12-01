@@ -104,11 +104,11 @@
   view: 5 scene(s) set
   scene:
       bodies: e1
-      line #26303c width 1.5: 4320 numbers, sum 28767.181
-      line #8b9bb4 width 1: 24 numbers, sum 499.144
-      line #8b9bb4 width 1: 24 numbers, sum 332.762
-      line #8b9bb4 width 1: 24 numbers, sum 166.381
-      line #f97316 width 1 dashed: 576 numbers, sum -3.284
+      line #26303c width 1.5: 4320 numbers, sum 21600, length 107.573
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 190.15
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 190.15
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 190.15
+      line #f97316 width 1 dashed: 576 numbers, sum 0, length 157.052
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 23.769
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 23.769
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 23.769
@@ -132,14 +132,14 @@
     - p#draft-facts.hint: "pitch ⌀ 12.732395 mm, outside ⌀ 12.224395 mm"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 9600 numbers, sum 831874.549
-    + line #8b9bb4 width 1: 24 numbers, sum 567.927
-    + line #8b9bb4 width 1: 24 numbers, sum 378.618
-    + line #8b9bb4 width 1: 24 numbers, sum 189.309
-    - line #26303c width 1.5: 4320 numbers, sum 28767.181
-    - line #8b9bb4 width 1: 24 numbers, sum 499.144
-    - line #8b9bb4 width 1: 24 numbers, sum 332.762
-    - line #8b9bb4 width 1: 24 numbers, sum 166.381
+    + line #26303c width 1.5: 9600 numbers, sum 240000, length 221.553
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 216.353
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 216.353
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 216.353
+    - line #26303c width 1.5: 4320 numbers, sum 21600, length 107.573
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 190.15
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 190.15
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 190.15
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 27.044
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 27.044
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 27.044
@@ -302,8 +302,8 @@
   status: Extrude added.
   view: 2 scene(s) set
   scene:
-    + line #5b7aa8 width 1 dashed: 576 numbers, sum -3.284
-    - line #f97316 width 1 dashed: 576 numbers, sum -3.284
+    + line #5b7aa8 width 1 dashed: 576 numbers, sum 0, length 157.052
+    - line #f97316 width 1 dashed: 576 numbers, sum 0, length 157.052
 
 === 4. a cycloidal disc over the circle: the example of the catalog, its facts
   engine: getState("s")
@@ -473,20 +473,20 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 13560 numbers, sum 863402.224
-    + line #8b9bb4 width 1: 24 numbers, sum 780.9
-    + line #8b9bb4 width 1: 24 numbers, sum 520.6
-    + line #8b9bb4 width 1: 24 numbers, sum 260.3
-    + line #f97316 width 1 dashed: 576 numbers, sum -3.284
+    + line #26303c width 1.5: 13560 numbers, sum 261120, length 522.482
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 297.486
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 297.486
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 297.486
+    + line #f97316 width 1 dashed: 576 numbers, sum 0, length 157.052
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 37.186
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 37.186
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 37.186
     - bodies: e1
-    - line #26303c width 1.5: 9600 numbers, sum 831874.549
-    - line #8b9bb4 width 1: 24 numbers, sum 567.927
-    - line #8b9bb4 width 1: 24 numbers, sum 378.618
-    - line #8b9bb4 width 1: 24 numbers, sum 189.309
-    - line #5b7aa8 width 1 dashed: 576 numbers, sum -3.284
+    - line #26303c width 1.5: 9600 numbers, sum 240000, length 221.553
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 216.353
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 216.353
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 216.353
+    - line #5b7aa8 width 1 dashed: 576 numbers, sum 0, length 157.052
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 27.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 27.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 27.044
@@ -669,19 +669,19 @@
   status: Extrude added.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 13560 numbers, sum 845081.402
-    + line #8b9bb4 width 1: 24 numbers, sum 785.113
-    + line #8b9bb4 width 1: 24 numbers, sum 523.409
-    + line #8b9bb4 width 1: 24 numbers, sum 261.704
-    + line #5b7aa8 width 1 dashed: 576 numbers, sum -3.284
+    + line #26303c width 1.5: 13560 numbers, sum 248580, length 522.482
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 299.091
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 299.091
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 299.091
+    + line #5b7aa8 width 1 dashed: 576 numbers, sum 0, length 157.052
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 37.386
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 37.386
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 37.386
-    - line #26303c width 1.5: 13560 numbers, sum 863402.224
-    - line #8b9bb4 width 1: 24 numbers, sum 780.9
-    - line #8b9bb4 width 1: 24 numbers, sum 520.6
-    - line #8b9bb4 width 1: 24 numbers, sum 260.3
-    - line #f97316 width 1 dashed: 576 numbers, sum -3.284
+    - line #26303c width 1.5: 13560 numbers, sum 261120, length 522.482
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 297.486
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 297.486
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 297.486
+    - line #f97316 width 1 dashed: 576 numbers, sum 0, length 157.052
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 37.186
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 37.186
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 37.186
@@ -864,20 +864,20 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 19392 numbers, sum 883821.332
-    + line #8b9bb4 width 1: 24 numbers, sum 843.579
-    + line #8b9bb4 width 1: 24 numbers, sum 562.386
-    + line #8b9bb4 width 1: 24 numbers, sum 281.193
-    + line #f97316 width 1 dashed: 576 numbers, sum -3.284
+    + line #26303c width 1.5: 19392 numbers, sum 277740, length 1180.869
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    + line #f97316 width 1 dashed: 576 numbers, sum 0, length 157.052
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 40.17
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 40.17
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 40.17
     - bodies: e1, e2
-    - line #26303c width 1.5: 13560 numbers, sum 845081.402
-    - line #8b9bb4 width 1: 24 numbers, sum 785.113
-    - line #8b9bb4 width 1: 24 numbers, sum 523.409
-    - line #8b9bb4 width 1: 24 numbers, sum 261.704
-    - line #5b7aa8 width 1 dashed: 576 numbers, sum -3.284
+    - line #26303c width 1.5: 13560 numbers, sum 248580, length 522.482
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 299.091
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 299.091
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 299.091
+    - line #5b7aa8 width 1 dashed: 576 numbers, sum 0, length 157.052
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 37.386
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 37.386
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 37.386
@@ -892,14 +892,14 @@
     - p#draft-facts.hint: "module 2.777778 mm, pitch ⌀ 50 mm, tip ⌀ 55.555556 mm, root ⌀ 43.055556 mm, rotation 0°, shift 0"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 20256 numbers, sum 890087.613
-    + line #8b9bb4 width 1: 24 numbers, sum 854.557
-    + line #8b9bb4 width 1: 24 numbers, sum 569.704
-    + line #8b9bb4 width 1: 24 numbers, sum 284.852
-    - line #26303c width 1.5: 19392 numbers, sum 883821.332
-    - line #8b9bb4 width 1: 24 numbers, sum 843.579
-    - line #8b9bb4 width 1: 24 numbers, sum 562.386
-    - line #8b9bb4 width 1: 24 numbers, sum 281.193
+    + line #26303c width 1.5: 20256 numbers, sum 282060, length 1164.34
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 325.545
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 325.545
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 325.545
+    - line #26303c width 1.5: 19392 numbers, sum 277740, length 1180.869
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 40.693
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 40.693
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 40.693
@@ -1091,8 +1091,8 @@
   status: Extrude added.
   view: 2 scene(s) set
   scene:
-    + line #5b7aa8 width 1 dashed: 576 numbers, sum -3.284
-    - line #f97316 width 1 dashed: 576 numbers, sum -3.284
+    + line #5b7aa8 width 1 dashed: 576 numbers, sum 0, length 157.052
+    - line #f97316 width 1 dashed: 576 numbers, sum 0, length 157.052
 
 === 9. editing: the field shows the shift
   engine: preview({"type":"updateFeature","id":"e3","patch":{"profile":{"type":"generated","generator":"involuteGear","sketch":"s","operands":{"circle":"pins"},"params":{"teeth":18,"pressureAngle":0.3490658503988659,"backlash":0,"rotation":0,"internal":false,"shift":0.3},"refs":{"meshWith":null}},"extent":{"type":"distance","start":0,"distance":10,"taper":null,"from":null},"operation":"new"}}, "e3") -> ok
@@ -1285,14 +1285,14 @@
     - p#draft-facts.hint: "module 2.777778 mm, pitch ⌀ 50 mm, tip ⌀ 57.222222 mm, root ⌀ 44.722222 mm, rotation 0°, shift 0.3"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 19392 numbers, sum 883821.332
-    + line #8b9bb4 width 1: 24 numbers, sum 843.579
-    + line #8b9bb4 width 1: 24 numbers, sum 562.386
-    + line #8b9bb4 width 1: 24 numbers, sum 281.193
-    - line #26303c width 1.5: 20256 numbers, sum 890087.613
-    - line #8b9bb4 width 1: 24 numbers, sum 854.557
-    - line #8b9bb4 width 1: 24 numbers, sum 569.704
-    - line #8b9bb4 width 1: 24 numbers, sum 284.852
+    + line #26303c width 1.5: 19392 numbers, sum 277740, length 1180.869
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 321.363
+    - line #26303c width 1.5: 20256 numbers, sum 282060, length 1164.34
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 325.545
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 325.545
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 325.545
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 40.17
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 40.17
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 40.17

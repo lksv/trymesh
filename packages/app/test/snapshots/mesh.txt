@@ -122,10 +122,10 @@
   view: 11 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 367.5
-      line #8b9bb4 width 1: 24 numbers, sum 245
-      line #8b9bb4 width 1: 24 numbers, sum 122.5
-      line #f97316 width 2.5: 24 numbers, sum 1400
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+      line #f97316 width 2.5: 24 numbers, sum 400, length 140
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5
@@ -290,13 +290,13 @@
   view: 2 scene(s) set
   scene:
     + bodies: m1
-    + line #8b9bb4 width 1: 24 numbers, sum 374.778
-    + line #8b9bb4 width 1: 24 numbers, sum 249.852
-    + line #8b9bb4 width 1: 24 numbers, sum 124.926
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 367.5
-    - line #8b9bb4 width 1: 24 numbers, sum 245
-    - line #8b9bb4 width 1: 24 numbers, sum 122.5
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -346,12 +346,12 @@
     - p#draft-placed.hint: "The origin of the mesh at (0, 0, 0), its X axis along (1, 0, 0), its Z axis along (0, 0, 1)."
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 483.371
-    + line #8b9bb4 width 1: 24 numbers, sum 322.247
-    + line #8b9bb4 width 1: 24 numbers, sum 161.124
-    - line #8b9bb4 width 1: 24 numbers, sum 374.778
-    - line #8b9bb4 width 1: 24 numbers, sum 249.852
-    - line #8b9bb4 width 1: 24 numbers, sum 124.926
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 184.141
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 184.141
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 184.141
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 23.018
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 23.018
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 23.018
@@ -519,8 +519,8 @@
   status: Mesh added.
   view: 2 scene(s) set
   scene:
-    + line #5b7aa8 width 1.5: 24 numbers, sum 1400
-    - line #f97316 width 2.5: 24 numbers, sum 1400
+    + line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140
+    - line #f97316 width 2.5: 24 numbers, sum 400, length 140
 
 === 8. the feature edited: every number shown, a zero for one it does not have, no box of a bought part
   engine: preview({"type":"updateFeature","id":"m1","patch":{"mesh":"tetra_1","placement":{"frame":{"kind":"sketchPoint","sketch":"s1","point":"p3"},"x":null,"y":null,"z":5,"rx":null,"ry":null,"rz":1.5707963267948966}}}, "m1") -> ok
@@ -829,12 +829,12 @@
   status: Change saved.
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 430.148
-    + line #8b9bb4 width 1: 24 numbers, sum 286.765
-    + line #8b9bb4 width 1: 24 numbers, sum 143.383
-    - line #8b9bb4 width 1: 24 numbers, sum 483.371
-    - line #8b9bb4 width 1: 24 numbers, sum 322.247
-    - line #8b9bb4 width 1: 24 numbers, sum 161.124
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 163.866
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 163.866
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 163.866
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 184.141
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 184.141
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 184.141
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 20.483
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 20.483
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 20.483
@@ -875,13 +875,13 @@
   view: 2 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 367.5
-    + line #8b9bb4 width 1: 24 numbers, sum 245
-    + line #8b9bb4 width 1: 24 numbers, sum 122.5
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
     - bodies: m1
-    - line #8b9bb4 width 1: 24 numbers, sum 430.148
-    - line #8b9bb4 width 1: 24 numbers, sum 286.765
-    - line #8b9bb4 width 1: 24 numbers, sum 143.383
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 163.866
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 163.866
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 163.866
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.5

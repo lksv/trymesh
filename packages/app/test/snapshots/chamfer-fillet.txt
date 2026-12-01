@@ -119,11 +119,11 @@
   view: 2 scene(s) set
   scene:
       bodies: plate
-      line #26303c width 1.5: 72 numbers, sum 4060
-      line #8b9bb4 width 1: 24 numbers, sum 374.778
-      line #8b9bb4 width 1: 24 numbers, sum 249.852
-      line #8b9bb4 width 1: 24 numbers, sum 124.926
-      line #5b7aa8 width 1.5: 24 numbers, sum 1400
+      line #26303c width 1.5: 72 numbers, sum 1560, length 320
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+      line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -250,8 +250,8 @@
   status: 1 edge picked.
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 250
-    + line #f97316 width 4 onTop: 6 numbers, sum 250
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 100, length 40
+    + line #f97316 width 4 onTop: 6 numbers, sum 100, length 40
   view: mark at [20, 0, 10]
 
 === 4. the top right edge picked too: two edges in the list
@@ -268,9 +268,9 @@
   status: 2 edges picked.
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 440
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 250
-    + line #f97316 width 4 onTop: 6 numbers, sum 440
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 200, length 30
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 100, length 40
+    + line #f97316 width 4 onTop: 6 numbers, sum 200, length 30
   view: mark at [40, 15, 10]
 
 === 5. the top front edge clicked again: taken out of the list
@@ -287,9 +287,9 @@
   status: 1 edge picked.
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 250
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 440
-    - line #f97316 width 4 onTop: 6 numbers, sum 250
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 100, length 40
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 200, length 30
+    - line #f97316 width 4 onTop: 6 numbers, sum 100, length 40
   view: mark at [20, 0, 10]
 
 === 6. picked again, the distance 2
@@ -309,7 +309,7 @@
   status: 2 edges picked.
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 4 onTop: 6 numbers, sum 250
+    + line #f97316 width 4 onTop: 6 numbers, sum 100, length 40
 
 === 7. picking stopped: the view shows the preview, the setbacks under the form
   engine: preview({"type":"addFeature","feature":{"id":"chamfer1","name":"Chamfer 1","suppressed":false,"body":"plate","edges":[{"a":{"feature":"plate","role":"endCap"},"b":{"feature":"plate","role":"side","curve":"l1"}},{"a":{"feature":"plate","role":"endCap"},"b":{"feature":"plate","role":"side","curve":"l0"}}],"type":"chamfer","distance":2},"index":2}, "chamfer1") -> ok
@@ -319,10 +319,10 @@
     -   button: "Picking… (click to stop)"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 102 numbers, sum 5720
-    - line #26303c width 1.5: 72 numbers, sum 4060
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 286
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 250
+    + line #26303c width 1.5: 102 numbers, sum 2272, length 385.121
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 136, length 3.464
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 100, length 40
 
 === 8. the first edge removed by its button
   engine: preview({"type":"addFeature","feature":{"id":"chamfer1","name":"Chamfer 1","suppressed":false,"body":"plate","edges":[{"a":{"feature":"plate","role":"endCap"},"b":{"feature":"plate","role":"side","curve":"l0"}}],"type":"chamfer","distance":2},"index":2}, "chamfer1") -> ok
@@ -336,11 +336,11 @@
     - p#draft-facts.hint: "Setbacks 2 mm."
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 90 numbers, sum 4698
-    - line #26303c width 1.5: 102 numbers, sum 5720
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 264
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 286
-    - line #f97316 width 4 onTop: 6 numbers, sum 440
+    + line #26303c width 1.5: 90 numbers, sum 1848, length 357.657
+    - line #26303c width 1.5: 102 numbers, sum 2272, length 385.121
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 108, length 40
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 136, length 3.464
+    - line #f97316 width 4 onTop: 6 numbers, sum 200, length 30
 
 === 9. OK: the chamfer is in the document
   engine: getState("plate")  (x2)
@@ -456,8 +456,8 @@
   status: Chamfer added.
   view: 2 scene(s) set
   scene:
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 264
-    - line #f97316 width 4 onTop: 6 numbers, sum 250
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 108, length 40
+    - line #f97316 width 4 onTop: 6 numbers, sum 100, length 40
 
 === 10. selected: the summary
   timeline:
@@ -625,8 +625,8 @@
   status: 1 edge picked.
   view: 3 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 244
-    + line #f97316 width 4 onTop: 6 numbers, sum 244
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 124, length 28
+    + line #f97316 width 4 onTop: 6 numbers, sum 124, length 28
   view: mark at [0, 13, 10]
 
 === 13. a radius of 3: OK, the fillet is in the document
@@ -752,7 +752,7 @@
   status: Fillet added.
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 264 numbers, sum 10897.497
-    - line #26303c width 1.5: 90 numbers, sum 4698
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 244
-    - line #f97316 width 4 onTop: 6 numbers, sum 244
+    + line #26303c width 1.5: 264 numbers, sum 5235.059, length 384.685
+    - line #26303c width 1.5: 90 numbers, sum 1848, length 357.657
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 124, length 28
+    - line #f97316 width 4 onTop: 6 numbers, sum 124, length 28

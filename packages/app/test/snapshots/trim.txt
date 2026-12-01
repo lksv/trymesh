@@ -160,10 +160,10 @@
   view: 21 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 405.518
-      line #8b9bb4 width 1: 24 numbers, sum 270.345
-      line #8b9bb4 width 1: 24 numbers, sum 135.173
-      line #dc2626 width 2 onTop: 600 numbers, sum 10698.442
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 154.483
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 154.483
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 154.483
+      line #dc2626 width 2 onTop: 600 numbers, sum 1168, length 215.385
       axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
       axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
       points #dc2626 size 9: 6 numbers, sum 126.833
@@ -207,7 +207,7 @@
   status: Click the piece of a curve to remove.
   view: 2 scene(s) set
   scene:
-    + line #64748b width 1.5 dashed onTop: 426 numbers, sum 4538.412
+    + line #64748b width 1.5 dashed onTop: 426 numbers, sum -535.785, length 55.203
     + points #16a34a size 12: 3 numbers, sum -20
 
 === 3. a click removes it: the circle is an arc, the edge cut at the crossings, the extrusion followed; the status says so
@@ -260,9 +260,9 @@
   status: Trimmed; followed: Extrude 1.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 192 numbers, sum 6355.996
-    - line #dc2626 width 2 onTop: 600 numbers, sum 10698.442
-    - line #64748b width 1.5 dashed onTop: 426 numbers, sum 4538.412
+    + line #1d4ed8 width 2 onTop: 192 numbers, sum 1793.593, length 160.182
+    - line #dc2626 width 2 onTop: 600 numbers, sum 1168, length 215.385
+    - line #64748b width 1.5 dashed onTop: 426 numbers, sum -535.785, length 55.203
     + points #1d4ed8 size 7: 18 numbers, sum 532.223
     - points #dc2626 size 9: 6 numbers, sum 126.833
     - points #1d4ed8 size 7: 12 numbers, sum 408
@@ -275,7 +275,7 @@
   engine: diagnoseSketch("s1")
   view: 1 scene(s) set
   scene:
-    + line #64748b width 1.5 dashed onTop: 6 numbers, sum 126.833
+    + line #64748b width 1.5 dashed onTop: 6 numbers, sum 40, length 17.889
     + points #16a34a size 12: 3 numbers, sum 20
 
 === 5. removed: the outline is notched, the half disc gone from the extrusion
@@ -294,9 +294,9 @@
   status: Trimmed; followed: Extrude 1; a region is gone from Extrude 1.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 186 numbers, sum 6300.718
-    - line #1d4ed8 width 2 onTop: 192 numbers, sum 6355.996
-    - line #64748b width 1.5 dashed onTop: 6 numbers, sum 126.833
+    + line #1d4ed8 width 2 onTop: 186 numbers, sum 1753.593, length 142.294
+    - line #1d4ed8 width 2 onTop: 192 numbers, sum 1793.593, length 160.182
+    - line #64748b width 1.5 dashed onTop: 6 numbers, sum 40, length 17.889
     - points #16a34a size 12: 3 numbers, sum 20
     - fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 44 numbers, sum 1911.86
   view: mark at [20, 0.05, 0]
@@ -347,9 +347,9 @@
   status: Click a line or an arc near the end to extend.
   view: 9 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 192 numbers, sum 6460.718
-    + line #64748b width 1.5 dashed onTop: 6 numbers, sum 240
-    - line #1d4ed8 width 2 onTop: 186 numbers, sum 6300.718
+    + line #1d4ed8 width 2 onTop: 192 numbers, sum 1833.593, length 152.294
+    + line #64748b width 1.5 dashed onTop: 6 numbers, sum 120, length 10
+    - line #1d4ed8 width 2 onTop: 186 numbers, sum 1753.593, length 142.294
     + points #1d4ed8 size 7: 24 numbers, sum 692.223
     - points #1d4ed8 size 7: 18 numbers, sum 532.223
     + points #16a34a size 12: 3 numbers, sum 48
@@ -389,9 +389,9 @@
   status: Extended; followed: Extrude 1.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 198 numbers, sum 6720.718
-    - line #1d4ed8 width 2 onTop: 192 numbers, sum 6460.718
-    - line #64748b width 1.5 dashed onTop: 6 numbers, sum 240
+    + line #1d4ed8 width 2 onTop: 198 numbers, sum 1993.593, length 162.294
+    - line #1d4ed8 width 2 onTop: 192 numbers, sum 1833.593, length 152.294
+    - line #64748b width 1.5 dashed onTop: 6 numbers, sum 120, length 10
     + points #1d4ed8 size 7: 24 numbers, sum 712.223
     - points #1d4ed8 size 7: 24 numbers, sum 692.223
     - points #16a34a size 12: 3 numbers, sum 48
@@ -472,14 +472,14 @@
   status: Click a curve to cut it where other curves cross it.
   view: 8 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 470.63
-    + line #8b9bb4 width 1: 24 numbers, sum 313.753
-    + line #8b9bb4 width 1: 24 numbers, sum 156.877
-    + line #dc2626 width 2 onTop: 204 numbers, sum 7275.718
-    - line #8b9bb4 width 1: 24 numbers, sum 405.518
-    - line #8b9bb4 width 1: 24 numbers, sum 270.345
-    - line #8b9bb4 width 1: 24 numbers, sum 135.173
-    - line #1d4ed8 width 2 onTop: 198 numbers, sum 6720.718
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 179.287
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 179.287
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 179.287
+    + line #dc2626 width 2 onTop: 204 numbers, sum 2123.593, length 212.294
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 154.483
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 154.483
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 154.483
+    - line #1d4ed8 width 2 onTop: 198 numbers, sum 1993.593, length 162.294
     + points #dc2626 size 9: 6 numbers, sum 235
     + points #1d4ed8 size 7: 30 numbers, sum 1087.223
     - points #1d4ed8 size 7: 24 numbers, sum 712.223
@@ -558,8 +558,8 @@
   status: Crossings split; followed: Extrude 1.
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 228 numbers, sum 8610.718
-    - line #dc2626 width 2 onTop: 204 numbers, sum 7275.718
+    + line #1d4ed8 width 2 onTop: 228 numbers, sum 2643.593, length 212.294
+    - line #dc2626 width 2 onTop: 204 numbers, sum 2123.593, length 212.294
     + points #1d4ed8 size 7: 36 numbers, sum 1522.223
     - points #dc2626 size 9: 6 numbers, sum 235
     - points #1d4ed8 size 7: 30 numbers, sum 1087.223

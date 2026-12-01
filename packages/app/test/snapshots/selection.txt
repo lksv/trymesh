@@ -202,12 +202,12 @@
   view: 41 scene(s) set
   scene:
       bodies: e1, e2, e3
-      line #26303c width 1.5: 744 numbers, sum 98605.758
-      line #8b9bb4 width 1: 24 numbers, sum 735.918
-      line #8b9bb4 width 1: 24 numbers, sum 490.612
-      line #8b9bb4 width 1: 24 numbers, sum 245.306
-      line #5b7aa8 width 1.5: 600 numbers, sum 82201.018
-      line #5b7aa8 width 1.5: 24 numbers, sum 2070
+      line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+      line #5b7aa8 width 1.5: 600 numbers, sum 23440, length 171.41
+      line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
@@ -280,8 +280,8 @@
     - p: "Face: Extrude 1 – opposite cap"
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 6 numbers, sum 250
-    + line #f97316 width 4 onTop: 6 numbers, sum 250
+    + line #0ea5e9 width 4 onTop: 6 numbers, sum 100, length 40
+    + line #f97316 width 4 onTop: 6 numbers, sum 100, length 40
     - face e1 #1 #0ea5e9 opacity 0.3
     - face e1 #1 #f97316 opacity 0.5
   view: mark at [20, 0, 10]
@@ -289,7 +289,7 @@
 === 4. the pointer over the top of the plate: nothing changes in the app
   view: 1 scene(s) set
   scene:
-    - line #0ea5e9 width 4 onTop: 6 numbers, sum 250
+    - line #0ea5e9 width 4 onTop: 6 numbers, sum 100, length 40
     + face e1 #1 #0ea5e9 opacity 0.3
 
 === 5. a click on empty space: the selection and the click go, the mark is removed
@@ -337,7 +337,7 @@
     -     input type=color value="#aab7c6"
   view: 2 scene(s) set
   scene:
-    - line #f97316 width 4 onTop: 6 numbers, sum 250
+    - line #f97316 width 4 onTop: 6 numbers, sum 100, length 40
     - face e1 #1 #0ea5e9 opacity 0.3
   view: mark removed
 
@@ -347,8 +347,8 @@
     + p: "Plane XZ"
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 1: 24 numbers, sum 490.612
-    - line #8b9bb4 width 1: 24 numbers, sum 490.612
+    + line #f97316 width 1: 24 numbers, sum 0, length 280.35
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
     + fill #f97316 opacity 0.25 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
   view: mark at [-23, 0, 10]
@@ -359,8 +359,8 @@
     - p: "Plane XZ"
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 490.612
-    - line #f97316 width 1: 24 numbers, sum 490.612
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+    - line #f97316 width 1: 24 numbers, sum 0, length 280.35
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
     - fill #f97316 opacity 0.25 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
   view: mark removed
@@ -409,10 +409,10 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 672 numbers, sum 92083.758
+    + line #26303c width 1.5: 672 numbers, sum 28560, length 382.791
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 98605.758
-    - line #5b7aa8 width 1.5: 24 numbers, sum 2070
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    - line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90
     + face e1 #0 #f97316 opacity 0.3
     + face e1 #1 #f97316 opacity 0.3
     + face e1 #2 #f97316 opacity 0.3
@@ -594,7 +594,7 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 4 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 24 numbers, sum 2070
+    + line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90
     + axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     + points #1d4ed8 size 7: 9 numbers, sum 650
@@ -635,9 +635,9 @@
     +   button title="The chosen point of c8 becomes p6; the curve keeps its ID and its constraints": "Re-point"
   view: 3 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 18 numbers, sum 1495
-    + line #f97316 width 3 onTop: 6 numbers, sum 355
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 2070
+    + line #1d4ed8 width 2 onTop: 18 numbers, sum 450, length 60
+    + line #f97316 width 3 onTop: 6 numbers, sum 190, length 30
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90
   view: mark at [45, 25, 0]
 
 === 11. a click on the axis X of the origin: reference geometry
@@ -662,10 +662,10 @@
     -   button title="The chosen point of c8 becomes p6; the curve keeps its ID and its constraints": "Re-point"
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 24 numbers, sum 2070
+    + line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90
     + axis #f97316 width 3 through [0, 0, 0] along [1, 0, 0]
-    - line #1d4ed8 width 2 onTop: 18 numbers, sum 1495
-    - line #f97316 width 3 onTop: 6 numbers, sum 355
+    - line #1d4ed8 width 2 onTop: 18 numbers, sum 450, length 60
+    - line #f97316 width 3 onTop: 6 numbers, sum 190, length 30
     - axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     + points #1d4ed8 size 7: 12 numbers, sum 975
     - points #1d4ed8 size 7: 9 numbers, sum 650
@@ -864,7 +864,7 @@
   status: Sketch finished.
   view: 1 scene(s) set
   scene:
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 2070
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90
     - axis #f97316 width 3 through [0, 0, 0] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     - points #1d4ed8 size 7: 12 numbers, sum 975
@@ -964,10 +964,10 @@
   view: 7 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 95030.758
+    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
     - bodies: e1, e2
-    - line #26303c width 1.5: 672 numbers, sum 92083.758
-    + line #f97316 width 2.5: 24 numbers, sum 2070
+    - line #26303c width 1.5: 672 numbers, sum 28560, length 382.791
+    + line #f97316 width 2.5: 24 numbers, sum 640, length 90
     + face e3 #10 #0ea5e9 opacity 0.3 posed with its body
     + face e3 #10 #f97316 opacity 0.5 posed with its body
   view: mark at [-17.5, 45, 8]
@@ -1113,19 +1113,19 @@
   view: 3 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 509.223
-    + line #8b9bb4 width 1: 24 numbers, sum 339.482
-    + line #8b9bb4 width 1: 24 numbers, sum 169.741
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
     - bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 95030.758
-    - line #8b9bb4 width 1: 24 numbers, sum 735.918
-    - line #8b9bb4 width 1: 24 numbers, sum 490.612
-    - line #8b9bb4 width 1: 24 numbers, sum 245.306
-    - line #5b7aa8 width 1.5: 600 numbers, sum 82201.018
-    - line #f97316 width 2.5: 24 numbers, sum 2070
+    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+    - line #5b7aa8 width 1.5: 600 numbers, sum 23440, length 171.41
+    - line #f97316 width 2.5: 24 numbers, sum 640, length 90
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044

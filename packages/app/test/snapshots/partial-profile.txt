@@ -135,10 +135,10 @@
   view: 18 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 296.931
-      line #8b9bb4 width 1: 24 numbers, sum 197.954
-      line #8b9bb4 width 1: 24 numbers, sum 98.977
-      line #dc2626 width 2 onTop: 12 numbers, sum -160
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 113.117
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 113.117
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 113.117
+      line #dc2626 width 2 onTop: 12 numbers, sum 20, length 64.031
       axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
       axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
       points #dc2626 size 9: 3 numbers, sum 5
@@ -224,13 +224,13 @@
   status: Click two opposite corners.
   view: 6 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 559.759
-    + line #8b9bb4 width 1: 24 numbers, sum 373.173
-    + line #8b9bb4 width 1: 24 numbers, sum 186.586
-    + line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
-    - line #8b9bb4 width 1: 24 numbers, sum 296.931
-    - line #8b9bb4 width 1: 24 numbers, sum 197.954
-    - line #8b9bb4 width 1: 24 numbers, sum 98.977
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    + line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 113.117
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 113.117
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 113.117
     + points #1d4ed8 size 7: 21 numbers, sum 430
     - points #1d4ed8 size 7: 12 numbers, sum -160
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.655
@@ -398,21 +398,21 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 4060
-    + line #8b9bb4 width 1: 24 numbers, sum 564.564
-    + line #8b9bb4 width 1: 24 numbers, sum 376.376
-    + line #8b9bb4 width 1: 24 numbers, sum 188.188
-    + line #f97316 width 2.5: 36 numbers, sum 680
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    + line #f97316 width 2.5: 36 numbers, sum 420, length 204.031
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.884
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.884
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.884
     + fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 559.759
-    - line #8b9bb4 width 1: 24 numbers, sum 373.173
-    - line #8b9bb4 width 1: 24 numbers, sum 186.586
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
-    - line #dc2626 width 2 onTop: 12 numbers, sum -160
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
+    - line #dc2626 width 2 onTop: 12 numbers, sum 20, length 64.031
     - axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     - points #dc2626 size 9: 3 numbers, sum 5
@@ -568,6 +568,6 @@
   status: Extrude added.
   view: 2 scene(s) set
   scene:
-    + line #5b7aa8 width 1.5: 36 numbers, sum 680
-    - line #f97316 width 2.5: 36 numbers, sum 680
+    + line #5b7aa8 width 1.5: 36 numbers, sum 420, length 204.031
+    - line #f97316 width 2.5: 36 numbers, sum 420, length 204.031
     - fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530

@@ -82,9 +82,9 @@
   view: 1 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 509.223
-      line #8b9bb4 width 1: 24 numbers, sum 339.482
-      line #8b9bb4 width 1: 24 numbers, sum 169.741
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
@@ -259,7 +259,7 @@
   status: Click two opposite corners.
   view: 4 scene(s) set
   scene:
-    + line #64748b width 1.5 dashed onTop: 24 numbers, sum 900
+    + line #64748b width 1.5 dashed onTop: 24 numbers, sum 260, length 90
   view: mark at [0, 0, 0]
 
 === 5. rectangle: second corner
@@ -313,14 +313,14 @@
     - p.hint: "Select entities and add a constraint with the buttons above."
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 367.5
-    + line #8b9bb4 width 1: 24 numbers, sum 245
-    + line #8b9bb4 width 1: 24 numbers, sum 122.5
-    + line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
-    - line #8b9bb4 width 1: 24 numbers, sum 509.223
-    - line #8b9bb4 width 1: 24 numbers, sum 339.482
-    - line #8b9bb4 width 1: 24 numbers, sum 169.741
-    - line #64748b width 1.5 dashed onTop: 24 numbers, sum 900
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    + line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+    - line #64748b width 1.5 dashed onTop: 24 numbers, sum 260, length 90
     + points #1d4ed8 size 7: 9 numbers, sum 380
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
@@ -342,7 +342,7 @@
   status: Click the ends of the lines; Esc or joining an existing point ends the chain.
   view: 4 scene(s) set
   scene:
-    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 450
+    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 180, length 20
     + label "horizontal" reference at [80, 10, 0]
   view: mark at [60, 10, 0]
 
@@ -371,16 +371,16 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 4 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 627.984
-    + line #8b9bb4 width 1: 24 numbers, sum 418.656
-    + line #8b9bb4 width 1: 24 numbers, sum 209.328
-    + line #1d4ed8 width 2 onTop: 30 numbers, sum 2260
-    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 595
-    - line #8b9bb4 width 1: 24 numbers, sum 367.5
-    - line #8b9bb4 width 1: 24 numbers, sum 245
-    - line #8b9bb4 width 1: 24 numbers, sum 122.5
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 1400
-    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 450
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
+    + line #1d4ed8 width 2 onTop: 30 numbers, sum 580, length 160
+    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 250, length 25
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
+    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 180, length 20
     + points #1d4ed8 size 7: 15 numbers, sum 1150
     - points #1d4ed8 size 7: 9 numbers, sum 380
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.904
@@ -424,15 +424,15 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 6 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 641.811
-    + line #8b9bb4 width 1: 24 numbers, sum 427.874
-    + line #8b9bb4 width 1: 24 numbers, sum 213.937
-    + line #1d4ed8 width 2 onTop: 42 numbers, sum 3890
-    - line #8b9bb4 width 1: 24 numbers, sum 627.984
-    - line #8b9bb4 width 1: 24 numbers, sum 418.656
-    - line #8b9bb4 width 1: 24 numbers, sum 209.328
-    - line #1d4ed8 width 2 onTop: 30 numbers, sum 2260
-    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 595
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
+    + line #1d4ed8 width 2 onTop: 42 numbers, sum 1060, length 217.016
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
+    - line #1d4ed8 width 2 onTop: 30 numbers, sum 580, length 160
+    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 250, length 25
     + points #1d4ed8 size 7: 18 numbers, sum 1415
     - points #1d4ed8 size 7: 15 numbers, sum 1150
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 30.562
@@ -472,8 +472,8 @@
   status: Click the centre and then a point of the rim.
   view: 6 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 618 numbers, sum 30709.212
-    - line #1d4ed8 width 2 onTop: 42 numbers, sum 3890
+    + line #1d4ed8 width 2 onTop: 618 numbers, sum 10660, length 254.708
+    - line #1d4ed8 width 2 onTop: 42 numbers, sum 1060, length 217.016
     + points #1d4ed8 size 7: 21 numbers, sum 1605
     - points #1d4ed8 size 7: 18 numbers, sum 1415
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530 | 110 numbers, sum 7601.703
@@ -493,7 +493,7 @@
   status: Click the centre, the start and the end (counterclockwise).
   view: 6 scene(s) set
   scene:
-    + line #64748b width 1.5 dashed onTop: 150 numbers, sum 24726.147
+    + line #64748b width 1.5 dashed onTop: 150 numbers, sum 9111.686, length 30.846
   view: mark at [60, 50, 0]
   view: mark at [72, 50, 0]
 
@@ -515,15 +515,15 @@
     - p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7; radius c8."
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 743.913
-    + line #8b9bb4 width 1: 24 numbers, sum 495.942
-    + line #8b9bb4 width 1: 24 numbers, sum 247.971
-    + line #1d4ed8 width 2 onTop: 762 numbers, sum 54731.708
-    - line #8b9bb4 width 1: 24 numbers, sum 641.811
-    - line #8b9bb4 width 1: 24 numbers, sum 427.874
-    - line #8b9bb4 width 1: 24 numbers, sum 213.937
-    - line #1d4ed8 width 2 onTop: 618 numbers, sum 30709.212
-    - line #64748b width 1.5 dashed onTop: 150 numbers, sum 24726.147
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
+    + line #1d4ed8 width 2 onTop: 762 numbers, sum 19439.686, length 273.554
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
+    - line #1d4ed8 width 2 onTop: 618 numbers, sum 10660, length 254.708
+    - line #64748b width 1.5 dashed onTop: 150 numbers, sum 9111.686, length 30.846
     + points #1d4ed8 size 7: 30 numbers, sum 2785
     - points #1d4ed8 size 7: 21 numbers, sum 1605
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.424
@@ -707,15 +707,15 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 5 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 1005.839
-    + line #8b9bb4 width 1: 24 numbers, sum 670.559
-    + line #8b9bb4 width 1: 24 numbers, sum 335.28
-    + line #1d4ed8 width 2 onTop: 810 numbers, sum 63300.064
-    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 99758.424
-    - line #8b9bb4 width 1: 24 numbers, sum 743.913
-    - line #8b9bb4 width 1: 24 numbers, sum 495.942
-    - line #8b9bb4 width 1: 24 numbers, sum 247.971
-    - line #1d4ed8 width 2 onTop: 762 numbers, sum 54731.708
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
+    + line #1d4ed8 width 2 onTop: 810 numbers, sum 21839.686, length 347.019
+    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 28800, length 75.374
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
+    - line #1d4ed8 width 2 onTop: 762 numbers, sum 19439.686, length 273.554
     + points #1d4ed8 size 7: 57 numbers, sum 7657.541
     - points #1d4ed8 size 7: 30 numbers, sum 2785
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 47.897
@@ -778,8 +778,8 @@
   status: New curves will be normal.
   view: 9 scene(s) set
   scene:
-    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 100578.424
-    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 99758.424
+    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29050, length 105.374
+    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 28800, length 75.374
     + points #1d4ed8 size 7: 63 numbers, sum 8327.541
     - points #1d4ed8 size 7: 57 numbers, sum 7657.541
   view: mark at [10, 50, 0]
@@ -822,9 +822,9 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62365.83
-    - line #1d4ed8 width 2 onTop: 810 numbers, sum 63300.064
-    + line #0ea5e9 width 3 onTop: 6 numbers, sum 160
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
+    - line #1d4ed8 width 2 onTop: 810 numbers, sum 21839.686, length 347.019
+    + line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40
 
 === 18. select: the bottom side
   engine: diagnoseSketch("s1")  (x3)
@@ -847,8 +847,8 @@
     -   button disabled title="Delete": "Delete"
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 3 onTop: 6 numbers, sum 160
-    - line #0ea5e9 width 3 onTop: 6 numbers, sum 160
+    + line #f97316 width 3 onTop: 6 numbers, sum 40, length 40
+    - line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40
   view: mark at [20, 0, 0]
 
 === 19. a dimension of the selected line
@@ -898,10 +898,10 @@
     -   button title="Vertical distance of two points or of the ends of a line": "Dimension ↕"
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 798 numbers, sum 61812.793
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62365.83
-    + line #f97316 width 3 onTop: 12 numbers, sum 680
-    - line #f97316 width 3 onTop: 6 numbers, sum 160
+    + line #1d4ed8 width 2 onTop: 798 numbers, sum 21659.686, length 277.019
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
+    + line #f97316 width 3 onTop: 12 numbers, sum 180, length 70
+    - line #f97316 width 3 onTop: 6 numbers, sum 40, length 40
   view: mark at [40, 15, 0]
 
 === 21. a constraint the sketch already implies is refused or added as the engine says
@@ -968,10 +968,10 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 5 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 160
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62365.83
-    - line #1d4ed8 width 2 onTop: 798 numbers, sum 61812.793
-    - line #f97316 width 3 onTop: 12 numbers, sum 680
+    + line #1c2430 width 2 onTop: 6 numbers, sum 40, length 40
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
+    - line #1d4ed8 width 2 onTop: 798 numbers, sum 21659.686, length 277.019
+    - line #f97316 width 3 onTop: 12 numbers, sum 180, length 70
     + points #1d4ed8 size 7: 57 numbers, sum 8483.318
     - points #1d4ed8 size 7: 63 numbers, sum 9483.93
     + points #f97316 size 10: 6 numbers, sum 825
@@ -1014,10 +1014,10 @@
   status: Dimension value changed.
   view: 1 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 180
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    - line #1c2430 width 2 onTop: 6 numbers, sum 160
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62365.83
+    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    - line #1c2430 width 2 onTop: 6 numbers, sum 40, length 40
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
     + points #1c2430 size 7: 3 numbers, sum 45
     + points #1d4ed8 size 7: 57 numbers, sum 8488.318
     - points #1c2430 size 7: 3 numbers, sum 40
@@ -1045,9 +1045,9 @@
     -     input type=checkbox checked
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 810 numbers, sum 63400.064
-    - line #1c2430 width 2 onTop: 6 numbers, sum 180
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
+    + line #1d4ed8 width 2 onTop: 810 numbers, sum 21859.686, length 357.019
+    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
     + points #1d4ed8 size 7: 60 numbers, sum 7581.93
     - points #1c2430 size 7: 3 numbers, sum 45
     - points #1d4ed8 size 7: 57 numbers, sum 8488.318
@@ -1072,9 +1072,9 @@
     -     input type=checkbox unchecked
   view: 1 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 180
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    - line #1d4ed8 width 2 onTop: 810 numbers, sum 63400.064
+    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    - line #1d4ed8 width 2 onTop: 810 numbers, sum 21859.686, length 357.019
     + points #1c2430 size 7: 3 numbers, sum 45
     + points #1d4ed8 size 7: 57 numbers, sum 8488.318
     - points #1d4ed8 size 7: 60 numbers, sum 7581.93
@@ -1095,17 +1095,17 @@
     + p.explain: "The constraint follows from the constraints: Horizontal (c1); Vertical (c2). Either it or any one of them can be removed without changing the geometry."
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 798 numbers, sum 61817.793
-    - line #1c2430 width 2 onTop: 6 numbers, sum 180
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    + line #0ea5e9 width 4 onTop: 12 numbers, sum 750
+    + line #1d4ed8 width 2 onTop: 798 numbers, sum 21664.686, length 282.019
+    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    + line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
 
 === 30. the pointer over a constraint highlights its operands
   engine: diagnoseSketch("s1")
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 3 onTop: 12 numbers, sum 750
-    - line #0ea5e9 width 4 onTop: 12 numbers, sum 750
+    + line #0ea5e9 width 3 onTop: 12 numbers, sum 195, length 75
+    - line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
 
 === 31. Escape: the selection goes first
   engine: diagnoseSketch("s1")
@@ -1132,8 +1132,8 @@
     -   button title="Delete": "Delete"
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 12 numbers, sum 750
-    - line #0ea5e9 width 3 onTop: 12 numbers, sum 750
+    + line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
+    - line #0ea5e9 width 3 onTop: 12 numbers, sum 195, length 75
     + points #1d4ed8 size 7: 63 numbers, sum 9488.93
     - points #1d4ed8 size 7: 57 numbers, sum 8488.318
     - points #f97316 size 10: 6 numbers, sum 825
@@ -1152,10 +1152,10 @@
     - p.explain: "The constraint follows from the constraints: Horizontal (c1); Vertical (c2). Either it or any one of them can be removed without changing the geometry."
   view: 1 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 180
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    - line #1d4ed8 width 2 onTop: 798 numbers, sum 61817.793
-    - line #0ea5e9 width 4 onTop: 12 numbers, sum 750
+    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    - line #1d4ed8 width 2 onTop: 798 numbers, sum 21664.686, length 282.019
+    - line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
 
 === 33. the free entities are selected
   engine: getState("s1")
@@ -1169,9 +1169,9 @@
     -   button disabled title="Delete": "Delete"
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 228 numbers, sum 35348.341
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    + line #f97316 width 3 onTop: 576 numbers, sum 26819.212
+    + line #1d4ed8 width 2 onTop: 228 numbers, sum 12214.686, length 274.327
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    + line #f97316 width 3 onTop: 576 numbers, sum 9600, length 37.692
     - points #1d4ed8 size 7: 63 numbers, sum 9488.93
     + points #f97316 size 10: 63 numbers, sum 9488.93
 
@@ -1187,9 +1187,9 @@
     -   button title="Delete": "Delete"
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    - line #1d4ed8 width 2 onTop: 228 numbers, sum 35348.341
-    - line #f97316 width 3 onTop: 576 numbers, sum 26819.212
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    - line #1d4ed8 width 2 onTop: 228 numbers, sum 12214.686, length 274.327
+    - line #f97316 width 3 onTop: 576 numbers, sum 9600, length 37.692
     + points #1d4ed8 size 7: 60 numbers, sum 8658.93
     + points #0ea5e9 size 10: 3 numbers, sum 210
     - points #f97316 size 10: 63 numbers, sum 9488.93
@@ -1199,16 +1199,16 @@
   engine: diagnoseSketch("s1")
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 1042.394
-    + line #8b9bb4 width 1: 24 numbers, sum 694.93
-    + line #8b9bb4 width 1: 24 numbers, sum 347.465
-    - line #8b9bb4 width 1: 24 numbers, sum 1005.839
-    - line #8b9bb4 width 1: 24 numbers, sum 670.559
-    - line #8b9bb4 width 1: 24 numbers, sum 335.28
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62608.83
-    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 102882.424
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62425.83
-    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 100578.424
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
+    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29626, length 105.374
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29050, length 105.374
     + points #1d4ed8 size 7: 60 numbers, sum 8772.93
     - points #1d4ed8 size 7: 60 numbers, sum 8658.93
     + points #0ea5e9 size 10: 3 numbers, sum 237
@@ -1255,12 +1255,12 @@
     - radius c10: 11.998317540241189
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 1052.991
-    + line #8b9bb4 width 1: 24 numbers, sum 701.994
-    + line #8b9bb4 width 1: 24 numbers, sum 350.997
-    - line #8b9bb4 width 1: 24 numbers, sum 1042.394
-    - line #8b9bb4 width 1: 24 numbers, sum 694.93
-    - line #8b9bb4 width 1: 24 numbers, sum 347.465
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
     + points #1d4ed8 size 7: 63 numbers, sum 9707.93
     - points #1d4ed8 size 7: 60 numbers, sum 8772.93
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 50.142
@@ -1358,12 +1358,12 @@
   status: Deleted.
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 1025.544
-    + line #8b9bb4 width 1: 24 numbers, sum 683.696
-    + line #8b9bb4 width 1: 24 numbers, sum 341.848
-    - line #8b9bb4 width 1: 24 numbers, sum 1052.991
-    - line #8b9bb4 width 1: 24 numbers, sum 701.994
-    - line #8b9bb4 width 1: 24 numbers, sum 350.997
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 48.835
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 48.835
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 48.835
@@ -1400,9 +1400,9 @@
     -   button disabled title="Delete": "Delete"
   view: 3 scene(s) set
   scene:
-    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 102062.424
-    + line #f97316 width 3 onTop: 6 numbers, sum 520
-    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 102882.424
+    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 29376, length 75.374
+    + line #f97316 width 3 onTop: 6 numbers, sum 250, length 30
+    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29626, length 105.374
   view: mark at [20, 50, 0]
 
 === 45. and deleted by the button, with the points nothing else uses
@@ -1444,7 +1444,7 @@
     -   span.name
   view: 1 scene(s) set
   scene:
-    - line #f97316 width 3 onTop: 6 numbers, sum 520
+    - line #f97316 width 3 onTop: 6 numbers, sum 250, length 30
     + points #1d4ed8 size 7: 54 numbers, sum 8132.93
     - points #1d4ed8 size 7: 60 numbers, sum 8772.93
 
@@ -1513,8 +1513,8 @@
     +   span.name
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 810 numbers, sum 63048.83
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62608.83
+    + line #1d4ed8 width 2 onTop: 810 numbers, sum 22112.686, length 342.019
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
     + points #1d4ed8 size 7: 60 numbers, sum 8772.93
     - points #1d4ed8 size 7: 54 numbers, sum 8132.93
 
@@ -1544,8 +1544,8 @@
     -   span.name
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 62608.83
-    - line #1d4ed8 width 2 onTop: 810 numbers, sum 63048.83
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
+    - line #1d4ed8 width 2 onTop: 810 numbers, sum 22112.686, length 342.019
     + points #1d4ed8 size 7: 54 numbers, sum 8132.93
     - points #1d4ed8 size 7: 60 numbers, sum 8772.93
 
@@ -1811,11 +1811,11 @@
   status: Sketch finished.
   view: 1 scene(s) set
   scene:
-    + line #f97316 width 2.5: 810 numbers, sum 63598.064
-    + line #f97316 width 1 dashed: 576 numbers, sum 102062.424
-    - line #1c2430 width 2 onTop: 6 numbers, sum 180
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 62608.83
-    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 102062.424
+    + line #f97316 width 2.5: 810 numbers, sum 21907.686, length 357.019
+    + line #f97316 width 1 dashed: 576 numbers, sum 29376, length 75.374
+    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
+    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 29376, length 75.374
     - axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     - points #1c2430 size 7: 3 numbers, sum 45

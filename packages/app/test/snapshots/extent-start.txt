@@ -154,11 +154,11 @@
   view: 32 scene(s) set
   scene:
       bodies: e1
-      line #26303c width 1.5: 72 numbers, sum 1560, length 320
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-      line #5b7aa8 width 1.5: 600 numbers, sum 9040, length 165.128
+      line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+      line #5b7aa8 width 1.5: 600 numbers, sum 9040, length 165.128, squares [51136, 48336, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -202,8 +202,8 @@
     - p#draft-problem.issue.warning: "The operation did not change the body. (Extrude 1)"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 3. the pick of the start armed: the view shows the state before the feature, the plate without the hole
   engine: preview({"type":"addFeature","feature":{"id":"e2","name":"Extrude 2","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c5"]}]},"operation":"cut","targets":["e1"]},"index":2}, "e2") -> ok
@@ -217,8 +217,8 @@
   status: Click a plane or a planar face in the view: the extent starts from its plane.
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
     + fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 90 numbers, sum 5341.853
     - fill #2563eb opacity 0.6 onTop at [0, 0, 0] normal [0, 0, 1]: 90 numbers, sum 5341.853
 
@@ -232,8 +232,8 @@
   status: Click regions of the sketch in the view to pick them.
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
   view: mark removed
 
 === 5. the top of the plate picked: the boss starts on it, the preview says where
@@ -274,14 +274,14 @@
     -     "Extrude 1"
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 612 numbers, sum 17760, length 370.225
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #26303c width 1.5: 612 numbers, sum 17760, length 370.225, squares [61140.001, 52740, 46200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 2842, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 0, 2842]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [0, 2842, 2842]
+    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 18.848
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 18.848
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 18.848
@@ -325,14 +325,14 @@
     -   button.primary: "OK"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    - line #26303c width 1.5: 612 numbers, sum 17760, length 370.225
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+    - line #26303c width 1.5: 612 numbers, sum 17760, length 370.225, squares [61140.001, 52740, 46200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 2842, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 0, 2842]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [0, 2842, 2842]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -400,8 +400,8 @@
     -   button.primary disabled: "OK"
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 8. the start plane removed: through all may go to both sides again
   engine: preview({"type":"addFeature","feature":{"id":"e2","name":"Extrude 2","suppressed":false,"type":"extrude","extent":{"type":"throughAll","side":"backward"},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c5"]}]},"operation":"cut","targets":["e1"]},"index":2}, "e2") -> ok
@@ -418,8 +418,8 @@
     - p#draft-problem.issue.warning
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
 
 === 9. the distance the draft had comes back without the start plane
   engine: preview({"type":"addFeature","feature":{"id":"e2","name":"Extrude 2","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c5"]}]},"operation":"cut","targets":["e1"]},"index":2}, "e2") -> ok
@@ -456,8 +456,8 @@
     - p#draft-problem.issue.warning: "The operation did not change the body. (Extrude 1)"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 10. OK: the boss with its start plane is in the document
   engine: preview({"type":"addFeature","feature":{"id":"e2","name":"Extrude 2","suppressed":false,"type":"extrude","extent":{"type":"distance","start":0,"distance":10},"profile":{"type":"regions","sketch":"s1","regions":[{"outerLoop":["c5"]}]},"operation":"cut","targets":["e1"]},"index":2}, "e2") -> ok
@@ -625,14 +625,14 @@
   status: Extrude added.
   view: 5 scene(s) set
   scene:
-    + line #26303c width 1.5: 612 numbers, sum 17760, length 370.225
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
+    + line #26303c width 1.5: 612 numbers, sum 17760, length 370.225, squares [61140.001, 52740, 46200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 2842, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 0, 2842]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [0, 2842, 2842]
+    - line #26303c width 1.5: 612 numbers, sum 12360, length 370.225, squares [61140.001, 52740, 10200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 18.848
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 18.848
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 18.848
@@ -707,14 +707,14 @@
   status: Change saved.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773
-    - line #26303c width 1.5: 612 numbers, sum 17760, length 370.225
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2548, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 0, 2548]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 142.773, squares [0, 2548, 2548]
+    - line #26303c width 1.5: 612 numbers, sum 17760, length 370.225, squares [61140.001, 52740, 46200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 2842, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [2842, 0, 2842]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 150.785, squares [0, 2842, 2842]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.847
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.847
@@ -947,8 +947,8 @@
     - p#draft-problem.issue.warning: "The operation did not change the body. (Extrude 1)"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 408 numbers, sum 11752, length 338.81
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #26303c width 1.5: 408 numbers, sum 11752, length 338.81, squares [134013.999, 65134, 6800]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
 
 === 16. the pick of the mouth armed: the view shows the state before the hole, the plate without it
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"s1","points":["p5"],"shape":{"type":"plain","diameter":3},"extent":{"type":"throughAll","side":"forward"},"targets":["e1"]},"index":3}, "d1") -> ok
@@ -959,8 +959,8 @@
   status: Click a plane or a planar face in the view: the mouth starts from its plane.
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #26303c width 1.5: 408 numbers, sum 11752, length 338.81
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 408 numbers, sum 11752, length 338.81, squares [134013.999, 65134, 6800]
 
 === 17. the top of the plate picked and backward: the hole goes down through it from the top
   engine: preview({"type":"addFeature","feature":{"id":"d1","name":"Hole 1","suppressed":false,"type":"hole","sketch":"s1","points":["p5"],"shape":{"type":"plain","diameter":3},"extent":{"type":"throughAll","side":"forward","from":{"kind":"face","body":"e1","face":{"feature":"e1","role":"endCap"}}},"targets":["e1"]},"index":3}, "d1") -> ok
@@ -983,8 +983,8 @@
   status: The mouth starts from the plane picked.
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 408 numbers, sum 11752, length 338.81
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
+    + line #26303c width 1.5: 408 numbers, sum 11752, length 338.81, squares [134013.999, 65134, 6800]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
     + face e1 #1 #0ea5e9 opacity 0.3
   view: mark at [35, 5, 10]
 
@@ -1075,8 +1075,8 @@
   status: M2 socket head cap screw: the sizes from clearanceHoles and socketHeadScrews; the extent stays through all (against the normal).
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 840 numbers, sum 26008, length 360.022
-    - line #26303c width 1.5: 408 numbers, sum 11752, length 338.81
+    + line #26303c width 1.5: 840 numbers, sum 26008, length 360.022, squares [281689.605, 135049.606, 15792]
+    - line #26303c width 1.5: 408 numbers, sum 11752, length 338.81, squares [134013.999, 65134, 6800]
 
 === 20. selected: the summary names the start plane
   engine: getState("e2")
@@ -1340,8 +1340,8 @@
   status: Change saved.
   view: 4 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #26303c width 1.5: 840 numbers, sum 26008, length 360.022
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #26303c width 1.5: 840 numbers, sum 26008, length 360.022, squares [281689.605, 135049.606, 15792]
     - face e1 #8 #f97316 opacity 0.3
     - face e1 #9 #f97316 opacity 0.3
     - face e1 #10 #f97316 opacity 0.3

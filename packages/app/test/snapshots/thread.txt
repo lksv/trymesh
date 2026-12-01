@@ -112,11 +112,11 @@
   view: 2 scene(s) set
   scene:
       bodies: pin
-      line #26303c width 1.5: 600 numbers, sum 6000, length 62.791
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 141.726
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 141.726
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 141.726
-      line #5b7aa8 width 1.5: 576 numbers, sum 0, length 31.41
+      line #26303c width 1.5: 600 numbers, sum 6000, length 62.791, squares [2500, 2500, 40000]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 141.726, squares [2510.779, 2510.779, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 141.726, squares [2510.779, 0, 2510.779]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 141.726, squares [0, 2510.779, 2510.779]
+      line #5b7aa8 width 1.5: 576 numbers, sum 0, length 31.41, squares [2400, 2400, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.716
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.716
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 17.716
@@ -629,7 +629,7 @@
   status: Thread added.
   view: 2 scene(s) set
   scene:
-    + line #0f766e width 1: 2304 numbers, sum 32256, length 253.943
+    + line #0f766e width 1: 2304 numbers, sum 32256, length 253.943, squares [9792.96, 9792.96, 159744.125]
     - face pin #2 #0ea5e9 opacity 0.3
 
 === 7. selected: the summary

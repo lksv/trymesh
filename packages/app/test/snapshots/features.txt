@@ -82,9 +82,9 @@
   view: 1 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
@@ -160,16 +160,16 @@
   status: Sketch finished.
   view: 19 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #f97316 width 2.5: 600 numbers, sum 19600, length 190.257
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 5684, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 0, 5684]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [0, 5684, 5684]
+    + line #f97316 width 2.5: 600 numbers, sum 19600, length 190.257, squares [953344, 52944, 0]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.655
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.655
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.655
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
@@ -340,14 +340,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 5782, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 0, 5782]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [0, 5782, 5782]
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 5684, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 0, 5684]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [0, 5684, 5684]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.884
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.884
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.884
@@ -372,14 +372,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 5684, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 0, 5684]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [0, 5684, 5684]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 5782, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 0, 5782]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [0, 5782, 5782]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.655
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.655
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.655
@@ -406,14 +406,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 5782, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 0, 5782]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [0, 5782, 5782]
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 5684, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 0, 5684]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [0, 5684, 5684]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.884
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.884
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.884
@@ -432,14 +432,14 @@
     -     input value="10"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 72 numbers, sum 1632, length 328
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072
+    + line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 5782, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [5782, 0, 5782]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.072, squares [0, 5782, 5782]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.984
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.984
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.984
@@ -460,14 +460,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: (none)
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 5684, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 0, 5684]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [0, 5684, 5684]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 1632, length 328
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
+    - line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.655
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.655
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.655
@@ -489,14 +489,14 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 1632, length 328
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
+    + line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
     - bodies: (none)
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 5684, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [5684, 0, 5684]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 213.242, squares [0, 5684, 5684]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.984
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.984
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.984
@@ -651,8 +651,8 @@
   status: Extrude added.
   view: 2 scene(s) set
   scene:
-    + line #5b7aa8 width 1.5: 600 numbers, sum 19600, length 190.257
-    - line #f97316 width 2.5: 600 numbers, sum 19600, length 190.257
+    + line #5b7aa8 width 1.5: 600 numbers, sum 19600, length 190.257, squares [953344, 52944, 0]
+    - line #f97316 width 2.5: 600 numbers, sum 19600, length 190.257, squares [953344, 52944, 0]
     - fill #2563eb opacity 0.6 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
     - fill #64748b opacity 0.15 onTop at [0, 0, 0] normal [0, 0, 1]: 126 numbers, sum 21420
 
@@ -962,15 +962,15 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
+    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 1632, length 328
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
+    - line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.55
@@ -1254,7 +1254,7 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 2 scene(s) set
   scene:
-    + line #a21caf width 2 onTop: 24 numbers, sum 688, length 140
+    + line #a21caf width 2 onTop: 24 numbers, sum 688, length 140, squares [6400, 3600, 1152]
     + axis #8b9bb4 width 1 through [0, 0, 12] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 12] along [0, 1, 0]
     + points #a21caf size 7: 27 numbers, sum 1704
@@ -1292,8 +1292,8 @@
   status: Click an edge of a body (a line or a circle).
   view: 8 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 378 numbers, sum 16380, length 50.245
-    + line #1d4ed8 width 2 onTop: 576 numbers, sum 12672, length 25.128
+    + line #0ea5e9 width 4 onTop: 378 numbers, sum 16380, length 50.245, squares [621431.991, 32382, 12600]
+    + line #1d4ed8 width 2 onTop: 576 numbers, sum 12672, length 25.128, squares [20736, 20736, 27648]
     + points #1d4ed8 size 7: 3 numbers, sum 66
     + fill #2563eb opacity 0.1 at [0, 0, 12] normal [0, 0, 1]: 90 numbers, sum 3556.853
   view: mark at [10, 10, 12]
@@ -1317,8 +1317,8 @@
   status: Edge projected.
   view: 1 scene(s) set
   scene:
-    + line #a21caf width 2 onTop: 600 numbers, sum 26800, length 190.257
-    - line #a21caf width 2 onTop: 24 numbers, sum 688, length 140
+    + line #a21caf width 2 onTop: 600 numbers, sum 26800, length 190.257, squares [953344, 52944, 28800]
+    - line #a21caf width 2 onTop: 24 numbers, sum 688, length 140, squares [6400, 3600, 1152]
     + points #a21caf size 7: 30 numbers, sum 2233
     - points #a21caf size 7: 27 numbers, sum 1704
   view: mark at [61.4, 14.2, 12]
@@ -1332,7 +1332,7 @@
   status: Click the edge that replaces the source of the projection (Esc cancels).
   view: 1 scene(s) set
   scene:
-    - line #0ea5e9 width 4 onTop: 378 numbers, sum 16380, length 50.245
+    - line #0ea5e9 width 4 onTop: 378 numbers, sum 16380, length 50.245, squares [621431.991, 32382, 12600]
 
 === 20. the projection repaired with the lower rim
   engine: diagnoseSketch("s2")
@@ -1345,14 +1345,14 @@
   status: Projection repaired.
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 378 numbers, sum 12600, length 50.245
+    + line #0ea5e9 width 4 onTop: 378 numbers, sum 12600, length 50.245, squares [621431.991, 32382, 0]
   view: mark at [66.4, 2.2, 12]
 
 === 21. a click that hits no edge projects nothing
   engine: diagnoseSketch("s2")
   view: 1 scene(s) set
   scene:
-    - line #0ea5e9 width 4 onTop: 378 numbers, sum 12600, length 50.245
+    - line #0ea5e9 width 4 onTop: 378 numbers, sum 12600, length 50.245, squares [621431.991, 32382, 0]
   view: mark at [20, 22, 12]
 
 === 22. the projection removed
@@ -1373,8 +1373,8 @@
   status: Projection removed.
   view: 1 scene(s) set
   scene:
-    + line #a21caf width 2 onTop: 24 numbers, sum 688, length 140
-    - line #a21caf width 2 onTop: 600 numbers, sum 26800, length 190.257
+    + line #a21caf width 2 onTop: 24 numbers, sum 688, length 140, squares [6400, 3600, 1152]
+    - line #a21caf width 2 onTop: 600 numbers, sum 26800, length 190.257, squares [953344, 52944, 28800]
     + points #a21caf size 7: 27 numbers, sum 1704
     - points #a21caf size 7: 30 numbers, sum 2233
 
@@ -1531,21 +1531,21 @@
   status: Click regions of the sketch in the view to pick them.
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #f97316 width 2.5: 576 numbers, sum 12672, length 25.128
+    + line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714, squares [1281503.983, 95004, 70848]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 7318.64, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 0, 7318.64]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [0, 7318.64, 7318.64]
+    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
+    + line #f97316 width 2.5: 576 numbers, sum 12672, length 25.128, squares [20736, 20736, 27648]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 30.246
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 30.246
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 30.246
     + fill #2563eb opacity 0.45 onTop at [0, 0, 12] normal [0, 0, 1]: 90 numbers, sum 3556.853
-    - line #1d4ed8 width 2 onTop: 576 numbers, sum 12672, length 25.128
-    - line #a21caf width 2 onTop: 24 numbers, sum 688, length 140
+    - line #1d4ed8 width 2 onTop: 576 numbers, sum 12672, length 25.128, squares [20736, 20736, 27648]
+    - line #a21caf width 2 onTop: 24 numbers, sum 688, length 140, squares [6400, 3600, 1152]
     - axis #8b9bb4 width 1 through [0, 0, 12] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 12] along [0, 1, 0]
     - points #1d4ed8 size 7: 3 numbers, sum 66
@@ -1584,14 +1584,14 @@
     - p#draft-problem.issue.warning
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
+    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
+    - line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714, squares [1281503.983, 95004, 70848]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 7318.64, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 0, 7318.64]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [0, 7318.64, 7318.64]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.55
@@ -1633,8 +1633,8 @@
     - p#draft-problem.issue.warning: "The operation did not change the body. (Extrude 1)"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714
-    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
+    + line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714, squares [1281503.983, 95004, 27288]
+    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
 
 === 26. back to a distance: the one the draft had
   engine: preview({"type":"addFeature","feature":{"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","extent":{"type":"throughAll","side":"backward"},"profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6"]}]},"operation":"cut","targets":["e1"]},"index":4}, "e3") -> ok
@@ -1672,8 +1672,8 @@
     - p#draft-problem.issue.warning
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    - line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714
+    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    - line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714, squares [1281503.983, 95004, 27288]
 
 === 27. and through all again: the side it had
   engine: preview({"type":"addFeature","feature":{"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","extent":{"type":"throughAll","side":"both"},"profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6"]}]},"operation":"cut","targets":["e1"]},"index":4}, "e3") -> ok
@@ -1709,8 +1709,8 @@
     - p#draft-problem.issue.warning: "The operation did not change the body. (Extrude 1)"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714
-    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
+    + line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714, squares [1281503.983, 95004, 27288]
+    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
 
 === 28. a second target
   engine: preview({"type":"addFeature","feature":{"id":"e3","name":"Extrude 3","suppressed":false,"type":"extrude","extent":{"type":"throughAll","side":"both"},"profile":{"type":"regions","sketch":"s2","regions":[{"outerLoop":["c6"]}]},"operation":"cut","targets":["e1","e2"]},"index":4}, "e3") -> ok
@@ -1773,15 +1773,15 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
+    + line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714, squares [1281503.983, 95004, 70848]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 7318.64, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 0, 7318.64]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [0, 7318.64, 7318.64]
     - bodies: e1, e2
-    - line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
+    - line #26303c width 1.5: 1368 numbers, sum 39252, length 478.714, squares [1281503.983, 95004, 27288]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 30.246
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 30.246
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 30.246
@@ -1963,20 +1963,20 @@
   view: 5 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
+    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969
-    + line #5b7aa8 width 1.5: 576 numbers, sum 12672, length 25.128
+    - line #26303c width 1.5: 1368 numbers, sum 45192, length 478.714, squares [1281503.983, 95004, 70848]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 7318.64, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [7318.64, 0, 7318.64]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 241.969, squares [0, 7318.64, 7318.64]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 12672, length 25.128, squares [20736, 20736, 27648]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.55
-    - line #f97316 width 2.5: 576 numbers, sum 12672, length 25.128
+    - line #f97316 width 2.5: 576 numbers, sum 12672, length 25.128, squares [20736, 20736, 27648]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 30.246
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 30.246
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 30.246
@@ -2291,15 +2291,15 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, n1/1, n1/2
-    + line #26303c width 1.5: 2340 numbers, sum 115300.636, length 629.468
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01
+    + line #26303c width 1.5: 2340 numbers, sum 115300.636, length 629.468, squares [2151173.795, 1795378.34, 39528]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01, squares [11325.86, 11325.86, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01, squares [11325.86, 0, 11325.86]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01, squares [0, 11325.86, 11325.86]
     - bodies: e1, e2
-    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
+    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 37.626
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 37.626
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 37.626
@@ -2345,15 +2345,15 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
+    + line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
     - bodies: e1, e2, n1/1, n1/2
-    - line #26303c width 1.5: 2340 numbers, sum 115300.636, length 629.468
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01
+    - line #26303c width 1.5: 2340 numbers, sum 115300.636, length 629.468, squares [2151173.795, 1795378.34, 39528]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01, squares [11325.86, 11325.86, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01, squares [11325.86, 0, 11325.86]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 301.01, squares [0, 11325.86, 11325.86]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.55
@@ -2706,7 +2706,7 @@
   status: Enter the offset; a click in the view changes the base.
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 2: 24 numbers, sum 480, length 236.397
+    + line #f97316 width 2: 24 numbers, sum 480, length 236.397, squares [6985.44, 6985.44, 3200]
     + fill #f97316 opacity 0.3 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 29.55
     - face e2 #8 #0ea5e9 opacity 0.3
   view: mark at [70, 15, 10]
@@ -2718,8 +2718,8 @@
     -     input value="10"
   view: 1 scene(s) set
   scene:
-    + line #f97316 width 2: 24 numbers, sum 360, length 236.397
-    - line #f97316 width 2: 24 numbers, sum 480, length 236.397
+    + line #f97316 width 2: 24 numbers, sum 360, length 236.397, squares [6985.44, 6985.44, 1800]
+    - line #f97316 width 2: 24 numbers, sum 480, length 236.397, squares [6985.44, 6985.44, 3200]
     + fill #f97316 opacity 0.3 at [0, 0, 15] normal [0, 0, 1]: 8 numbers, sum 29.55
     - fill #f97316 opacity 0.3 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 29.55
 
@@ -2730,8 +2730,8 @@
     - p: "Base: face Extrude 2 – opposite cap (Extrude 2)"
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 2: 24 numbers, sum 408, length 236.397
-    - line #f97316 width 2: 24 numbers, sum 360, length 236.397
+    + line #f97316 width 2: 24 numbers, sum 408, length 236.397, squares [6985.44, 6985.44, 2312]
+    - line #f97316 width 2: 24 numbers, sum 360, length 236.397, squares [6985.44, 6985.44, 1800]
     + fill #f97316 opacity 0.3 at [0, 0, 17] normal [0, 0, 1]: 8 numbers, sum 29.55
     + face e1 #1 #0ea5e9 opacity 0.3
     - fill #f97316 opacity 0.3 at [0, 0, 15] normal [0, 0, 1]: 8 numbers, sum 29.55
@@ -2752,11 +2752,11 @@
     - p: "Base: face Extrude 1 – opposite cap (Extrude 1)"
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    + line #f97316 width 2: 24 numbers, sum 120, length 236.397
+    + line #0ea5e9 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    + line #f97316 width 2: 24 numbers, sum 120, length 236.397, squares [6985.44, 6985.44, 200]
     + fill #0ea5e9 opacity 0.25 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
-    - line #f97316 width 2: 24 numbers, sum 408, length 236.397
+    - line #f97316 width 2: 24 numbers, sum 408, length 236.397, squares [6985.44, 6985.44, 2312]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
     + fill #f97316 opacity 0.3 at [0, 0, 5] normal [0, 0, 1]: 8 numbers, sum 29.55
     - fill #f97316 opacity 0.3 at [0, 0, 17] normal [0, 0, 1]: 8 numbers, sum 29.55
@@ -2901,11 +2901,11 @@
   status: Plane added.
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #0ea5e9 width 1: 24 numbers, sum 0, length 236.397
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 236.397
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    - line #0ea5e9 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 236.397, squares [6985.44, 6985.44, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
-    - line #f97316 width 2: 24 numbers, sum 120, length 236.397
+    - line #f97316 width 2: 24 numbers, sum 120, length 236.397, squares [6985.44, 6985.44, 200]
     - fill #0ea5e9 opacity 0.25 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.55
     + fill #8b9bb4 opacity 0.08 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 29.55
     - fill #f97316 opacity 0.3 at [0, 0, 5] normal [0, 0, 1]: 8 numbers, sum 29.55
@@ -3091,14 +3091,14 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 240.605
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 236.397
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605, squares [7236.32, 7236.32, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605, squares [7236.32, 0, 7236.32]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605, squares [0, 7236.32, 7236.32]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 240.605, squares [7236.32, 7236.32, 3200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 6985.44, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [6985.44, 0, 6985.44]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 236.397, squares [0, 6985.44, 6985.44]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 236.397, squares [6985.44, 6985.44, 3200]
     + axis #8b9bb4 width 1 through [0, 0, 20] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 20] along [0, 1, 0]
     + points #a21caf size 7: 3 numbers, sum 60
@@ -3245,18 +3245,18 @@
   view: 8 scene(s) set
   scene:
     + bodies: e1, e2, e4
-    + line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234
+    + line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112, squares [2298663.983, 1112164.008, 198928]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 11645.984, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 0, 11645.984]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [0, 11645.984, 11645.984]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234, squares [11645.984, 11645.984, 3200]
     - bodies: e1, e2
-    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 240.605
-    + line #f97316 width 2.5: 576 numbers, sum 46080, length 62.821
+    - line #26303c width 1.5: 828 numbers, sum 30612, length 428.489, squares [1262063.983, 75564, 14328]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605, squares [7236.32, 7236.32, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605, squares [7236.32, 0, 7236.32]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 240.605, squares [0, 7236.32, 7236.32]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 240.605, squares [7236.32, 7236.32, 3200]
+    + line #f97316 width 2.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.154
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.154
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.154
@@ -3329,16 +3329,16 @@
     -     small.computed data-field="extent/taper" data-unit="rad"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 4500 numbers, sum 342732, length 691.794
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 307.047
-    - line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234
+    + line #26303c width 1.5: 4500 numbers, sum 342732, length 691.794, squares [5729835.628, 4543335.602, 809928]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047, squares [11784.737, 11784.737, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047, squares [11784.737, 0, 11784.737]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047, squares [0, 11784.737, 11784.737]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 307.047, squares [11784.737, 11784.737, 3200]
+    - line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112, squares [2298663.983, 1112164.008, 198928]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 11645.984, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 0, 11645.984]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [0, 11645.984, 11645.984]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234, squares [11645.984, 11645.984, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.381
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.381
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.381
@@ -3359,16 +3359,16 @@
     - p#draft-facts.hint: "module 1.111111 mm, pitch ⌀ 20 mm, tip ⌀ 22.222222 mm, root ⌀ 17.222222 mm, rotation 0°, shift 0"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 3852 numbers, sum 287652, length 690.484
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 308.256
-    - line #26303c width 1.5: 4500 numbers, sum 342732, length 691.794
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 307.047
+    + line #26303c width 1.5: 3852 numbers, sum 287652, length 690.484, squares [4943234.699, 3756734.716, 669528]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256, squares [11877.709, 11877.709, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256, squares [11877.709, 0, 11877.709]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256, squares [0, 11877.709, 11877.709]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 308.256, squares [11877.709, 11877.709, 3200]
+    - line #26303c width 1.5: 4500 numbers, sum 342732, length 691.794, squares [5729835.628, 4543335.602, 809928]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047, squares [11784.737, 11784.737, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047, squares [11784.737, 0, 11784.737]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 307.047, squares [0, 11784.737, 11784.737]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 307.047, squares [11784.737, 11784.737, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.532
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.532
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.532
@@ -3392,16 +3392,16 @@
     - p#draft-facts.hint: "module 1.666667 mm, pitch ⌀ 20 mm, tip ⌀ 23.333333 mm, root ⌀ 15.833333 mm, rotation 0°, shift 0"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 4860 numbers, sum 373331.999, length 674.169
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 309.017
-    - line #26303c width 1.5: 3852 numbers, sum 287652, length 690.484
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 308.256
+    + line #26303c width 1.5: 4860 numbers, sum 373331.999, length 674.169, squares [6172537.661, 4986037.679, 887928]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017, squares [11936.414, 11936.414, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017, squares [11936.414, 0, 11936.414]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017, squares [0, 11936.414, 11936.414]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 309.017, squares [11936.414, 11936.414, 3200]
+    - line #26303c width 1.5: 3852 numbers, sum 287652, length 690.484, squares [4943234.699, 3756734.716, 669528]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256, squares [11877.709, 11877.709, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256, squares [11877.709, 0, 11877.709]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.256, squares [0, 11877.709, 11877.709]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 308.256, squares [11877.709, 11877.709, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.627
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.627
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.627
@@ -3469,16 +3469,16 @@
     +     small.computed data-field="extent/taper" data-unit="rad"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234
-    - line #26303c width 1.5: 4860 numbers, sum 373331.999, length 674.169
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 309.017
+    + line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112, squares [2298663.983, 1112164.008, 198928]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 11645.984, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 0, 11645.984]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [0, 11645.984, 11645.984]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234, squares [11645.984, 11645.984, 3200]
+    - line #26303c width 1.5: 4860 numbers, sum 373331.999, length 674.169, squares [6172537.661, 4986037.679, 887928]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017, squares [11936.414, 11936.414, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017, squares [11936.414, 0, 11936.414]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.017, squares [0, 11936.414, 11936.414]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 309.017, squares [11936.414, 11936.414, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.154
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.154
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.154
@@ -3545,16 +3545,16 @@
     -     small.computed data-field="extent/taper" data-unit="rad"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 4284 numbers, sum 324372, length 682.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 308.245
-    - line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234
+    + line #26303c width 1.5: 4284 numbers, sum 324372, length 682.332, squares [5467660.767, 4281160.784, 763128]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245, squares [11876.898, 11876.898, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245, squares [11876.898, 0, 11876.898]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245, squares [0, 11876.898, 11876.898]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 308.245, squares [11876.898, 11876.898, 3200]
+    - line #26303c width 1.5: 1680 numbers, sum 103032, length 554.112, squares [2298663.983, 1112164.008, 198928]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 11645.984, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [11645.984, 0, 11645.984]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.234, squares [0, 11645.984, 11645.984]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.234, squares [11645.984, 11645.984, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.531
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.531
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.531
@@ -3787,22 +3787,22 @@
   status: Extrude added.
   view: 3 scene(s) set
   scene:
-    + line #26303c width 1.5: 4284 numbers, sum 317460, length 682.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
-    - line #26303c width 1.5: 4284 numbers, sum 324372, length 682.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 308.245
-    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    + line #26303c width 1.5: 4284 numbers, sum 317460, length 682.332, squares [5467660.767, 4281160.784, 634104]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
+    - line #26303c width 1.5: 4284 numbers, sum 324372, length 682.332, squares [5467660.767, 4281160.784, 763128]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245, squares [11876.898, 11876.898, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245, squares [11876.898, 0, 11876.898]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 308.245, squares [0, 11876.898, 11876.898]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 308.245, squares [11876.898, 11876.898, 3200]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 38.173
-    - line #f97316 width 2.5: 576 numbers, sum 46080, length 62.821
+    - line #f97316 width 2.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.531
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.531
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.531
@@ -4001,23 +4001,23 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 1632, length 328
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
+    + line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
     - bodies: e1, e2, e4
-    - line #26303c width 1.5: 4284 numbers, sum 317460, length 682.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
+    - line #26303c width 1.5: 4284 numbers, sum 317460, length 682.332, squares [5467660.767, 4281160.784, 634104]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 26.984
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 26.984
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 26.984
     + fill #2563eb opacity 0.45 onTop at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530
     + fill #64748b opacity 0.15 onTop at [0, 0, 0] normal [0, 0, 1]: 126 numbers, sum 21420
-    - line #5b7aa8 width 1.5: 576 numbers, sum 12672, length 25.128
-    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #5b7aa8 width 1.5: 576 numbers, sum 12672, length 25.128, squares [20736, 20736, 27648]
+    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -4221,18 +4221,18 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2, e4
-    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
+    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 1632, length 328
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873
-    + line #5b7aa8 width 1.5: 576 numbers, sum 14400, length 25.128
-    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #26303c width 1.5: 72 numbers, sum 1632, length 328, squares [19200, 10800, 1728]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 5825.12, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [5825.12, 0, 5825.12]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 215.873, squares [0, 5825.12, 5825.12]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -4556,16 +4556,16 @@
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
   view: 2 scene(s) set
   scene:
-    + line #26303c width 1.5: 4356 numbers, sum 323544, length 694.093
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 304.557
-    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
+    + line #26303c width 1.5: 4356 numbers, sum 323544, length 694.093, squares [5554945.221, 4368445.283, 647988]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557, squares [11594.405, 11594.405, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557, squares [11594.405, 0, 11594.405]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557, squares [0, 11594.405, 11594.405]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 304.557, squares [11594.405, 11594.405, 3200]
+    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.07
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.07
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.07
@@ -4821,16 +4821,16 @@
     -   button: "Cancel"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
-    - line #26303c width 1.5: 4356 numbers, sum 323544, length 694.093
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 304.557
+    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
+    - line #26303c width 1.5: 4356 numbers, sum 323544, length 694.093, squares [5554945.221, 4368445.283, 647988]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557, squares [11594.405, 11594.405, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557, squares [11594.405, 0, 11594.405]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 304.557, squares [0, 11594.405, 11594.405]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 304.557, squares [11594.405, 11594.405, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -5074,20 +5074,20 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 828 numbers, sum 30720, length 440.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
+    + line #26303c width 1.5: 828 numbers, sum 30720, length 440.489, squares [1262063.983, 75564, 15300]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 7064.82, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 0, 7064.82]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [0, 7064.82, 7064.82]
     - bodies: e1, e2, e4
-    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
+    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.717
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.717
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.717
-    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -5336,17 +5336,17 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e4
-    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
+    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
     - bodies: e1, e2
-    - line #26303c width 1.5: 828 numbers, sum 30720, length 440.489
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #26303c width 1.5: 828 numbers, sum 30720, length 440.489, squares [1262063.983, 75564, 15300]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 7064.82, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 0, 7064.82]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [0, 7064.82, 7064.82]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -5557,22 +5557,22 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 828 numbers, sum 30720, length 440.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
+    + line #26303c width 1.5: 828 numbers, sum 30720, length 440.489, squares [1262063.983, 75564, 15300]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 7064.82, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 0, 7064.82]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [0, 7064.82, 7064.82]
     - bodies: e1, e2, e4
-    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
-    + line #f97316 width 2: 24 numbers, sum 480, length 237.736
+    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
+    + line #f97316 width 2: 24 numbers, sum 480, length 237.736, squares [7064.82, 7064.82, 3200]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.717
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.717
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.717
     + fill #f97316 opacity 0.3 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 29.717
-    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -5591,7 +5591,7 @@
     - p#draft-problem.issue.warning
   view: 1 scene(s) set
   scene:
-    - line #f97316 width 2: 24 numbers, sum 480, length 237.736
+    - line #f97316 width 2: 24 numbers, sum 480, length 237.736, squares [7064.82, 7064.82, 3200]
     - fill #f97316 opacity 0.3 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 29.717
 
 === 73. OK is refused by the engine and the form stays
@@ -5759,17 +5759,17 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2, e4
-    + line #26303c width 1.5: 4284 numbers, sum 334848, length 694.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    + line #8b9bb4 width 1: 24 numbers, sum 600, length 309.02
+    + line #26303c width 1.5: 4284 numbers, sum 334848, length 694.332, squares [5467660.767, 4281160.784, 928836]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [11936.678, 11936.678, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [11936.678, 0, 11936.678]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [0, 11936.678, 11936.678]
+    + line #8b9bb4 width 1: 24 numbers, sum 600, length 309.02, squares [11936.678, 11936.678, 5000]
     - bodies: e1, e2
-    - line #26303c width 1.5: 828 numbers, sum 30720, length 440.489
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #5b7aa8 width 1.5: 576 numbers, sum 48960, length 62.821
+    - line #26303c width 1.5: 828 numbers, sum 30720, length 440.489, squares [1262063.983, 75564, 15300]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 7064.82, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 0, 7064.82]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [0, 7064.82, 7064.82]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 48960, length 62.821, squares [700800, 700800, 120000]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.628
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.628
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.628
@@ -5993,18 +5993,18 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 828 numbers, sum 30720, length 440.489
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
+    + line #26303c width 1.5: 828 numbers, sum 30720, length 440.489, squares [1262063.983, 75564, 15300]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 7064.82, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 0, 7064.82]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [0, 7064.82, 7064.82]
     - bodies: e1, e2, e4
-    - line #26303c width 1.5: 4284 numbers, sum 334848, length 694.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    - line #8b9bb4 width 1: 24 numbers, sum 600, length 309.02
-    + line #1d4ed8 width 2 onTop: 576 numbers, sum 14400, length 25.128
-    + line #a21caf width 2 onTop: 24 numbers, sum 760, length 140
+    - line #26303c width 1.5: 4284 numbers, sum 334848, length 694.332, squares [5467660.767, 4281160.784, 928836]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [11936.678, 11936.678, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [11936.678, 0, 11936.678]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [0, 11936.678, 11936.678]
+    - line #8b9bb4 width 1: 24 numbers, sum 600, length 309.02, squares [11936.678, 11936.678, 5000]
+    + line #1d4ed8 width 2 onTop: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
+    + line #a21caf width 2 onTop: 24 numbers, sum 760, length 140, squares [6400, 3600, 1800]
     + axis #8b9bb4 width 1 through [0, 0, 15] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 15] along [0, 1, 0]
     + points #1d4ed8 size 7: 3 numbers, sum 75
@@ -6013,8 +6013,8 @@
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 29.717
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 29.717
     + fill #2563eb opacity 0.1 at [0, 0, 15] normal [0, 0, 1]: 90 numbers, sum 3556.853
-    - line #5b7aa8 width 1.5: 576 numbers, sum 14400, length 25.128
-    - line #5b7aa8 width 1.5: 576 numbers, sum 48960, length 62.821
+    - line #5b7aa8 width 1.5: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
+    - line #5b7aa8 width 1.5: 576 numbers, sum 48960, length 62.821, squares [700800, 700800, 120000]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.628
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.628
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.628
@@ -6250,24 +6250,24 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1, e2, e4
-    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
+    + line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    + line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
     - bodies: e1, e2
-    - line #26303c width 1.5: 828 numbers, sum 30720, length 440.489
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736
-    + line #f97316 width 2.5: 576 numbers, sum 14400, length 25.128
-    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #26303c width 1.5: 828 numbers, sum 30720, length 440.489, squares [1262063.983, 75564, 15300]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 7064.82, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [7064.82, 0, 7064.82]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 237.736, squares [0, 7064.82, 7064.82]
+    + line #f97316 width 2.5: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
     + fill #8b9bb4 opacity 0.08 at [0, 0, 20] normal [0, 0, 1]: 8 numbers, sum 38.173
-    - line #1d4ed8 width 2 onTop: 576 numbers, sum 14400, length 25.128
-    - line #a21caf width 2 onTop: 24 numbers, sum 760, length 140
+    - line #1d4ed8 width 2 onTop: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
+    - line #a21caf width 2 onTop: 24 numbers, sum 760, length 140, squares [6400, 3600, 1800]
     - axis #8b9bb4 width 1 through [0, 0, 15] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 15] along [0, 1, 0]
     - points #1d4ed8 size 7: 3 numbers, sum 75
@@ -6287,22 +6287,22 @@
     -   button title="Ctrl+Shift+Z": "↷ Redo"
   view: 1 scene(s) set
   scene:
-    + line #26303c width 1.5: 4284 numbers, sum 334848, length 694.332
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02
-    + line #8b9bb4 width 1: 24 numbers, sum 600, length 309.02
-    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383
-    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383
-    + line #5b7aa8 width 1.5: 576 numbers, sum 48960, length 62.821
+    + line #26303c width 1.5: 4284 numbers, sum 334848, length 694.332, squares [5467660.767, 4281160.784, 928836]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [11936.678, 11936.678, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [11936.678, 0, 11936.678]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 309.02, squares [0, 11936.678, 11936.678]
+    + line #8b9bb4 width 1: 24 numbers, sum 600, length 309.02, squares [11936.678, 11936.678, 5000]
+    - line #26303c width 1.5: 4284 numbers, sum 317568, length 694.332, squares [5467660.767, 4281160.784, 635076]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 11657.378, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [11657.378, 0, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 305.383, squares [0, 11657.378, 11657.378]
+    - line #8b9bb4 width 1: 24 numbers, sum 480, length 305.383, squares [11657.378, 11657.378, 3200]
+    + line #5b7aa8 width 1.5: 576 numbers, sum 48960, length 62.821, squares [700800, 700800, 120000]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.628
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.628
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.628
     + fill #8b9bb4 opacity 0.08 at [0, 0, 25] normal [0, 0, 1]: 8 numbers, sum 38.628
-    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821
+    - line #5b7aa8 width 1.5: 576 numbers, sum 46080, length 62.821, squares [700800, 700800, 76800]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 38.173
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 38.173
@@ -6353,8 +6353,8 @@
   status: Select a plane or a planar face.
   view: 2 scene(s) set
   scene:
-    + line #5b7aa8 width 1.5: 576 numbers, sum 14400, length 25.128
-    - line #f97316 width 2.5: 576 numbers, sum 14400, length 25.128
+    + line #5b7aa8 width 1.5: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
+    - line #f97316 width 2.5: 576 numbers, sum 14400, length 25.128, squares [20736, 20736, 43200]
 
 === 79. a round face is refused and the app keeps waiting
   status: Select a plane or a planar face.  [error]
@@ -6555,7 +6555,7 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 3 scene(s) set
   scene:
-    + line #a21caf width 2 onTop: 576 numbers, sum 24960, length 50.257
+    + line #a21caf width 2 onTop: 576 numbers, sum 24960, length 50.257, squares [946944, 49344, 19200]
     + axis #8b9bb4 width 1 through [0, 0, 10] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 10] along [0, 1, 0]
     + points #a21caf size 7: 6 numbers, sum 445

@@ -174,12 +174,12 @@
   view: 2 scene(s) set
   scene:
       bodies: plate, row/1, row/2, motor #30343a, keep opacity 0.35
-      line #26303c width 1.5: 3510 numbers, sum 165483, length 1206.377
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 449.953
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 449.953
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 449.953
-      line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140
-      line #5b7aa8 width 1.5: 576 numbers, sum 26880, length 50.257
+      line #26303c width 1.5: 3510 numbers, sum 165483, length 1206.377, squares [3848779.373, 1923379.391, 375259.5]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 449.953, squares [25307.189, 25307.189, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 449.953, squares [25307.189, 0, 25307.189]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 449.953, squares [0, 25307.189, 25307.189]
+      line #5b7aa8 width 1.5: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
+      line #5b7aa8 width 1.5: 576 numbers, sum 26880, length 50.257, squares [82944, 697344, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 56.244
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 56.244
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 56.244

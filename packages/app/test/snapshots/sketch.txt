@@ -82,9 +82,9 @@
   view: 1 scene(s) set
   scene:
       bodies: (none)
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 24.249
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 24.249
@@ -259,7 +259,7 @@
   status: Click two opposite corners.
   view: 4 scene(s) set
   scene:
-    + line #64748b width 1.5 dashed onTop: 24 numbers, sum 260, length 90
+    + line #64748b width 1.5 dashed onTop: 24 numbers, sum 260, length 90, squares [2500, 1600, 0]
   view: mark at [0, 0, 0]
 
 === 5. rectangle: second corner
@@ -313,14 +313,14 @@
     - p.hint: "Select entities and add a constraint with the buttons above."
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140
-    + line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99
-    - line #64748b width 1.5 dashed onTop: 24 numbers, sum 260, length 90
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 2450, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 0, 2450]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [0, 2450, 2450]
+    + line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 4704, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [4704, 0, 4704]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 193.99, squares [0, 4704, 4704]
+    - line #64748b width 1.5 dashed onTop: 24 numbers, sum 260, length 90, squares [2500, 1600, 0]
     + points #1d4ed8 size 7: 9 numbers, sum 380
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 17.5
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 17.5
@@ -342,7 +342,7 @@
   status: Click the ends of the lines; Esc or joining an existing point ends the chain.
   view: 4 scene(s) set
   scene:
-    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 180, length 20
+    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 180, length 20, squares [10000, 200, 0]
     + label "horizontal" reference at [80, 10, 0]
   view: mark at [60, 10, 0]
 
@@ -371,16 +371,16 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 4 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
-    + line #1d4ed8 width 2 onTop: 30 numbers, sum 580, length 160
-    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 250, length 25
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140
-    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 180, length 20
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232, squares [7154, 7154, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232, squares [7154, 0, 7154]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232, squares [0, 7154, 7154]
+    + line #1d4ed8 width 2 onTop: 30 numbers, sum 580, length 160, squares [16400, 3800, 0]
+    + line #f97316 width 1.5 dashed onTop: 6 numbers, sum 250, length 25, squares [12800, 1325, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 2450, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [2450, 0, 2450]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 140, squares [0, 2450, 2450]
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 400, length 140, squares [6400, 3600, 0]
+    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 180, length 20, squares [10000, 200, 0]
     + points #1d4ed8 size 7: 15 numbers, sum 1150
     - points #1d4ed8 size 7: 9 numbers, sum 380
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 29.904
@@ -424,15 +424,15 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 6 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
-    + line #1d4ed8 width 2 onTop: 42 numbers, sum 1060, length 217.016
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232
-    - line #1d4ed8 width 2 onTop: 30 numbers, sum 580, length 160
-    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 250, length 25
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499, squares [7472.5, 7472.5, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499, squares [7472.5, 0, 7472.5]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499, squares [0, 7472.5, 7472.5]
+    + line #1d4ed8 width 2 onTop: 42 numbers, sum 1060, length 217.016, squares [39200, 6450, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232, squares [7154, 7154, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232, squares [7154, 0, 7154]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 239.232, squares [0, 7154, 7154]
+    - line #1d4ed8 width 2 onTop: 30 numbers, sum 580, length 160, squares [16400, 3800, 0]
+    - line #f97316 width 1.5 dashed onTop: 6 numbers, sum 250, length 25, squares [12800, 1325, 0]
     + points #1d4ed8 size 7: 18 numbers, sum 1415
     - points #1d4ed8 size 7: 15 numbers, sum 1150
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 30.562
@@ -472,8 +472,8 @@
   status: Click the centre and then a point of the rim.
   view: 6 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 618 numbers, sum 10660, length 254.708
-    - line #1d4ed8 width 2 onTop: 42 numbers, sum 1060, length 217.016
+    + line #1d4ed8 width 2 onTop: 618 numbers, sum 10660, length 254.708, squares [119456, 53106, 0]
+    - line #1d4ed8 width 2 onTop: 42 numbers, sum 1060, length 217.016, squares [39200, 6450, 0]
     + points #1d4ed8 size 7: 21 numbers, sum 1605
     - points #1d4ed8 size 7: 18 numbers, sum 1415
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 530 | 110 numbers, sum 7601.703
@@ -493,7 +493,7 @@
   status: Click the centre, the start and the end (counterclockwise).
   view: 6 scene(s) set
   scene:
-    + line #64748b width 1.5 dashed onTop: 150 numbers, sum 9111.686, length 30.846
+    + line #64748b width 1.5 dashed onTop: 150 numbers, sum 9111.686, length 30.846, squares [229027.45, 165112.208, 0]
   view: mark at [60, 50, 0]
   view: mark at [72, 50, 0]
 
@@ -515,15 +515,15 @@
     - p.hint: "Free (blue in the view): points p1, p2, p3, p4, p5, p6, p7; radius c8."
   view: 3 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
-    + line #1d4ed8 width 2 onTop: 762 numbers, sum 19439.686, length 273.554
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499
-    - line #1d4ed8 width 2 onTop: 618 numbers, sum 10660, length 254.708
-    - line #64748b width 1.5 dashed onTop: 150 numbers, sum 9111.686, length 30.846
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395, squares [10039.12, 10039.12, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395, squares [10039.12, 0, 10039.12]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395, squares [0, 10039.12, 10039.12]
+    + line #1d4ed8 width 2 onTop: 762 numbers, sum 19439.686, length 273.554, squares [339699.45, 213218.208, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499, squares [7472.5, 7472.5, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499, squares [7472.5, 0, 7472.5]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 244.499, squares [0, 7472.5, 7472.5]
+    - line #1d4ed8 width 2 onTop: 618 numbers, sum 10660, length 254.708, squares [119456, 53106, 0]
+    - line #64748b width 1.5 dashed onTop: 150 numbers, sum 9111.686, length 30.846, squares [229027.45, 165112.208, 0]
     + points #1d4ed8 size 7: 30 numbers, sum 2785
     - points #1d4ed8 size 7: 21 numbers, sum 1605
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.424
@@ -707,15 +707,15 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 5 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
-    + line #1d4ed8 width 2 onTop: 810 numbers, sum 21839.686, length 347.019
-    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 28800, length 75.374
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395
-    - line #1d4ed8 width 2 onTop: 762 numbers, sum 19439.686, length 273.554
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177, squares [18353.038, 18353.038, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177, squares [18353.038, 0, 18353.038]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177, squares [0, 18353.038, 18353.038]
+    + line #1d4ed8 width 2 onTop: 810 numbers, sum 21839.686, length 347.019, squares [534451.127, 220769.885, 0]
+    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 28800, length 75.374, squares [2337020.124, 90620.124, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395, squares [10039.12, 10039.12, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395, squares [10039.12, 0, 10039.12]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 283.395, squares [0, 10039.12, 10039.12]
+    - line #1d4ed8 width 2 onTop: 762 numbers, sum 19439.686, length 273.554, squares [339699.45, 213218.208, 0]
     + points #1d4ed8 size 7: 57 numbers, sum 7657.541
     - points #1d4ed8 size 7: 30 numbers, sum 2785
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 47.897
@@ -778,8 +778,8 @@
   status: New curves will be normal.
   view: 9 scene(s) set
   scene:
-    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29050, length 105.374
-    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 28800, length 75.374
+    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29050, length 105.374, squares [2338720.124, 95620.124, 0]
+    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 28800, length 75.374, squares [2337020.124, 90620.124, 0]
     + points #1d4ed8 size 7: 63 numbers, sum 8327.541
     - points #1d4ed8 size 7: 57 numbers, sum 7657.541
   view: mark at [10, 50, 0]
@@ -822,9 +822,9 @@
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
-    - line #1d4ed8 width 2 onTop: 810 numbers, sum 21839.686, length 347.019
-    + line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019, squares [532851.127, 220769.885, 0]
+    - line #1d4ed8 width 2 onTop: 810 numbers, sum 21839.686, length 347.019, squares [534451.127, 220769.885, 0]
+    + line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
 
 === 18. select: the bottom side
   engine: diagnoseSketch("s1")  (x3)
@@ -847,8 +847,8 @@
     -   button disabled title="Delete": "Delete"
   view: 2 scene(s) set
   scene:
-    + line #f97316 width 3 onTop: 6 numbers, sum 40, length 40
-    - line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40
+    + line #f97316 width 3 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
+    - line #0ea5e9 width 3 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
   view: mark at [20, 0, 0]
 
 === 19. a dimension of the selected line
@@ -898,10 +898,10 @@
     -   button title="Vertical distance of two points or of the ends of a line": "Dimension ↕"
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 798 numbers, sum 21659.686, length 277.019
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
-    + line #f97316 width 3 onTop: 12 numbers, sum 180, length 70
-    - line #f97316 width 3 onTop: 6 numbers, sum 40, length 40
+    + line #1d4ed8 width 2 onTop: 798 numbers, sum 21659.686, length 277.019, squares [529651.127, 219869.885, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019, squares [532851.127, 220769.885, 0]
+    + line #f97316 width 3 onTop: 12 numbers, sum 180, length 70, squares [4800, 900, 0]
+    - line #f97316 width 3 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
   view: mark at [40, 15, 0]
 
 === 21. a constraint the sketch already implies is refused or added as the engine says
@@ -968,10 +968,10 @@
     +   button.icon title="Delete the constraint": "✕"
   view: 5 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 40, length 40
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
-    - line #1d4ed8 width 2 onTop: 798 numbers, sum 21659.686, length 277.019
-    - line #f97316 width 3 onTop: 12 numbers, sum 180, length 70
+    + line #1c2430 width 2 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019, squares [532851.127, 220769.885, 0]
+    - line #1d4ed8 width 2 onTop: 798 numbers, sum 21659.686, length 277.019, squares [529651.127, 219869.885, 0]
+    - line #f97316 width 3 onTop: 12 numbers, sum 180, length 70, squares [4800, 900, 0]
     + points #1d4ed8 size 7: 57 numbers, sum 8483.318
     - points #1d4ed8 size 7: 63 numbers, sum 9483.93
     + points #f97316 size 10: 6 numbers, sum 825
@@ -1014,10 +1014,10 @@
   status: Dimension value changed.
   view: 1 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    - line #1c2430 width 2 onTop: 6 numbers, sum 40, length 40
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019
+    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45, squares [2025, 0, 0]
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    - line #1c2430 width 2 onTop: 6 numbers, sum 40, length 40, squares [1600, 0, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21799.686, length 307.019, squares [532851.127, 220769.885, 0]
     + points #1c2430 size 7: 3 numbers, sum 45
     + points #1d4ed8 size 7: 57 numbers, sum 8488.318
     - points #1c2430 size 7: 3 numbers, sum 40
@@ -1045,9 +1045,9 @@
     -     input type=checkbox checked
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 810 numbers, sum 21859.686, length 357.019
-    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
+    + line #1d4ed8 width 2 onTop: 810 numbers, sum 21859.686, length 357.019, squares [536151.127, 220769.885, 0]
+    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45, squares [2025, 0, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
     + points #1d4ed8 size 7: 60 numbers, sum 7581.93
     - points #1c2430 size 7: 3 numbers, sum 45
     - points #1d4ed8 size 7: 57 numbers, sum 8488.318
@@ -1072,9 +1072,9 @@
     -     input type=checkbox unchecked
   view: 1 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    - line #1d4ed8 width 2 onTop: 810 numbers, sum 21859.686, length 357.019
+    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45, squares [2025, 0, 0]
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    - line #1d4ed8 width 2 onTop: 810 numbers, sum 21859.686, length 357.019, squares [536151.127, 220769.885, 0]
     + points #1c2430 size 7: 3 numbers, sum 45
     + points #1d4ed8 size 7: 57 numbers, sum 8488.318
     - points #1d4ed8 size 7: 60 numbers, sum 7581.93
@@ -1095,17 +1095,17 @@
     + p.explain: "The constraint follows from the constraints: Horizontal (c1); Vertical (c2). Either it or any one of them can be removed without changing the geometry."
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 798 numbers, sum 21664.686, length 282.019
-    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    + line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
+    + line #1d4ed8 width 2 onTop: 798 numbers, sum 21664.686, length 282.019, squares [530076.127, 219869.885, 0]
+    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45, squares [2025, 0, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    + line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75, squares [6075, 900, 0]
 
 === 30. the pointer over a constraint highlights its operands
   engine: diagnoseSketch("s1")
   view: 1 scene(s) set
   scene:
-    + line #0ea5e9 width 3 onTop: 12 numbers, sum 195, length 75
-    - line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
+    + line #0ea5e9 width 3 onTop: 12 numbers, sum 195, length 75, squares [6075, 900, 0]
+    - line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75, squares [6075, 900, 0]
 
 === 31. Escape: the selection goes first
   engine: diagnoseSketch("s1")
@@ -1132,8 +1132,8 @@
     -   button title="Delete": "Delete"
   view: 2 scene(s) set
   scene:
-    + line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
-    - line #0ea5e9 width 3 onTop: 12 numbers, sum 195, length 75
+    + line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75, squares [6075, 900, 0]
+    - line #0ea5e9 width 3 onTop: 12 numbers, sum 195, length 75, squares [6075, 900, 0]
     + points #1d4ed8 size 7: 63 numbers, sum 9488.93
     - points #1d4ed8 size 7: 57 numbers, sum 8488.318
     - points #f97316 size 10: 6 numbers, sum 825
@@ -1152,10 +1152,10 @@
     - p.explain: "The constraint follows from the constraints: Horizontal (c1); Vertical (c2). Either it or any one of them can be removed without changing the geometry."
   view: 1 scene(s) set
   scene:
-    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    - line #1d4ed8 width 2 onTop: 798 numbers, sum 21664.686, length 282.019
-    - line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75
+    + line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45, squares [2025, 0, 0]
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    - line #1d4ed8 width 2 onTop: 798 numbers, sum 21664.686, length 282.019, squares [530076.127, 219869.885, 0]
+    - line #0ea5e9 width 4 onTop: 12 numbers, sum 195, length 75, squares [6075, 900, 0]
 
 === 33. the free entities are selected
   engine: getState("s1")
@@ -1169,9 +1169,9 @@
     -   button disabled title="Delete": "Delete"
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 228 numbers, sum 12214.686, length 274.327
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    + line #f97316 width 3 onTop: 576 numbers, sum 9600, length 37.692
+    + line #1d4ed8 width 2 onTop: 228 numbers, sum 12214.686, length 274.327, squares [453870.127, 174113.885, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    + line #f97316 width 3 onTop: 576 numbers, sum 9600, length 37.692, squares [80256, 46656, 0]
     - points #1d4ed8 size 7: 63 numbers, sum 9488.93
     + points #f97316 size 10: 63 numbers, sum 9488.93
 
@@ -1187,9 +1187,9 @@
     -   button title="Delete": "Delete"
   view: 2 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    - line #1d4ed8 width 2 onTop: 228 numbers, sum 12214.686, length 274.327
-    - line #f97316 width 3 onTop: 576 numbers, sum 9600, length 37.692
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    - line #1d4ed8 width 2 onTop: 228 numbers, sum 12214.686, length 274.327, squares [453870.127, 174113.885, 0]
+    - line #f97316 width 3 onTop: 576 numbers, sum 9600, length 37.692, squares [80256, 46656, 0]
     + points #1d4ed8 size 7: 60 numbers, sum 8658.93
     + points #0ea5e9 size 10: 3 numbers, sum 210
     - points #f97316 size 10: 63 numbers, sum 9488.93
@@ -1199,16 +1199,16 @@
   engine: diagnoseSketch("s1")
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
-    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29626, length 105.374
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019
-    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29050, length 105.374
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103, squares [19711.308, 19711.308, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103, squares [19711.308, 0, 19711.308]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103, squares [0, 19711.308, 19711.308]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177, squares [18353.038, 18353.038, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177, squares [18353.038, 0, 18353.038]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 383.177, squares [0, 18353.038, 18353.038]
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019, squares [544830.127, 220769.885, 0]
+    + line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29626, length 105.374, squares [2467168.124, 95620.124, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21814.686, length 312.019, squares [534126.127, 220769.885, 0]
+    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29050, length 105.374, squares [2338720.124, 95620.124, 0]
     + points #1d4ed8 size 7: 60 numbers, sum 8772.93
     - points #1d4ed8 size 7: 60 numbers, sum 8658.93
     + points #0ea5e9 size 10: 3 numbers, sum 237
@@ -1255,12 +1255,12 @@
     - radius c10: 11.998317540241189
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139, squares [20114.088, 20114.088, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139, squares [20114.088, 0, 20114.088]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139, squares [0, 20114.088, 20114.088]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103, squares [19711.308, 19711.308, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103, squares [19711.308, 0, 19711.308]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 397.103, squares [0, 19711.308, 19711.308]
     + points #1d4ed8 size 7: 63 numbers, sum 9707.93
     - points #1d4ed8 size 7: 60 numbers, sum 8772.93
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 50.142
@@ -1358,12 +1358,12 @@
   status: Deleted.
   view: 1 scene(s) set
   scene:
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684, squares [19079.208, 19079.208, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684, squares [19079.208, 0, 19079.208]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 390.684, squares [0, 19079.208, 19079.208]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139, squares [20114.088, 20114.088, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139, squares [20114.088, 0, 20114.088]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 401.139, squares [0, 20114.088, 20114.088]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 48.835
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 48.835
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 48.835
@@ -1400,9 +1400,9 @@
     -   button disabled title="Delete": "Delete"
   view: 3 scene(s) set
   scene:
-    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 29376, length 75.374
-    + line #f97316 width 3 onTop: 6 numbers, sum 250, length 30
-    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29626, length 105.374
+    + line #b45309 width 1.5 dashed onTop: 576 numbers, sum 29376, length 75.374, squares [2465468.124, 90620.124, 0]
+    + line #f97316 width 3 onTop: 6 numbers, sum 250, length 30, squares [1700, 5000, 0]
+    - line #b45309 width 1.5 dashed onTop: 582 numbers, sum 29626, length 105.374, squares [2467168.124, 95620.124, 0]
   view: mark at [20, 50, 0]
 
 === 45. and deleted by the button, with the points nothing else uses
@@ -1444,7 +1444,7 @@
     -   span.name
   view: 1 scene(s) set
   scene:
-    - line #f97316 width 3 onTop: 6 numbers, sum 250, length 30
+    - line #f97316 width 3 onTop: 6 numbers, sum 250, length 30, squares [1700, 5000, 0]
     + points #1d4ed8 size 7: 54 numbers, sum 8132.93
     - points #1d4ed8 size 7: 60 numbers, sum 8772.93
 
@@ -1513,8 +1513,8 @@
     +   span.name
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 810 numbers, sum 22112.686, length 342.019
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
+    + line #1d4ed8 width 2 onTop: 810 numbers, sum 22112.686, length 342.019, squares [546530.127, 225769.885, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019, squares [544830.127, 220769.885, 0]
     + points #1d4ed8 size 7: 60 numbers, sum 8772.93
     - points #1d4ed8 size 7: 54 numbers, sum 8132.93
 
@@ -1544,8 +1544,8 @@
     -   span.name
   view: 1 scene(s) set
   scene:
-    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
-    - line #1d4ed8 width 2 onTop: 810 numbers, sum 22112.686, length 342.019
+    + line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019, squares [544830.127, 220769.885, 0]
+    - line #1d4ed8 width 2 onTop: 810 numbers, sum 22112.686, length 342.019, squares [546530.127, 225769.885, 0]
     + points #1d4ed8 size 7: 54 numbers, sum 8132.93
     - points #1d4ed8 size 7: 60 numbers, sum 8772.93
 
@@ -1811,11 +1811,11 @@
   status: Sketch finished.
   view: 1 scene(s) set
   scene:
-    + line #f97316 width 2.5: 810 numbers, sum 21907.686, length 357.019
-    + line #f97316 width 1 dashed: 576 numbers, sum 29376, length 75.374
-    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45
-    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019
-    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 29376, length 75.374
+    + line #f97316 width 2.5: 810 numbers, sum 21907.686, length 357.019, squares [546855.127, 220769.885, 0]
+    + line #f97316 width 1 dashed: 576 numbers, sum 29376, length 75.374, squares [2465468.124, 90620.124, 0]
+    - line #1c2430 width 2 onTop: 6 numbers, sum 45, length 45, squares [2025, 0, 0]
+    - line #1d4ed8 width 2 onTop: 804 numbers, sum 21862.686, length 312.019, squares [544830.127, 220769.885, 0]
+    - line #b45309 width 1.5 dashed onTop: 576 numbers, sum 29376, length 75.374, squares [2465468.124, 90620.124, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     - points #1c2430 size 7: 3 numbers, sum 45

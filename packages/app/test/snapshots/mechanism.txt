@@ -202,12 +202,12 @@
   view: 41 scene(s) set
   scene:
       bodies: e1, e2, e3
-      line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-      line #5b7aa8 width 1.5: 600 numbers, sum 23440, length 171.41
-      line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90
+      line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 9824.5, 0]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 0, 9824.5]
+      line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [0, 9824.5, 9824.5]
+      line #5b7aa8 width 1.5: 600 numbers, sum 23440, length 171.41, squares [1564000, 49200, 0]
+      line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
       fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
@@ -476,9 +476,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0.707, -0.707, 0] [0.707, 0.707, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791, squares [1654149.999, 108550, 11968]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
 
 === 8. the slider released at 90°: one setPose, the status line says the view shows the pose
   engine: preview({"type":"setPose","values":{"joint1":1.5707963267948966}}) -> ok
@@ -493,9 +493,9 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
     - bodies: e1, e2, e3 posed [0.707, -0.707, 0] [0.707, 0.707, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791, squares [1654149.999, 108550, 11968]
 
 === 9. undo: the drag was one step, the arm is back as modelled
   engine: undo()
@@ -512,9 +512,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
     - bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
 
 === 10. redo: turned again
   engine: redo()
@@ -531,9 +531,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
 
 === 11. a click where the turned arm is drawn picks its top face
   panel:
@@ -674,9 +674,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
     - bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
 
 === 15. the query closed: the view shows the pose again
   toolbar:
@@ -705,9 +705,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
 
 === 16. at 45° the arm reaches into the plate: the pair picked, its two bodies highlighted where the pose puts them
   engine: execute({"type":"setPose","values":{"joint1":0.7853981633974483}}) -> ok
@@ -743,9 +743,9 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0.707, -0.707, 0] [0.707, 0.707, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791, squares [1654149.999, 108550, 11968]
     - bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
     + face e1 #0 #f97316 opacity 0.45
     + face e1 #1 #f97316 opacity 0.45
     + face e1 #2 #f97316 opacity 0.45
@@ -986,15 +986,15 @@
   view: 3 scene(s) set
   scene:
     + bodies: e1, e2
-    + line #26303c width 1.5: 672 numbers, sum 28560, length 382.791
+    + line #26303c width 1.5: 672 numbers, sum 28560, length 382.791, squares [1641699.999, 58300, 11200]
     - bodies: e1, e2, e3 posed [0.707, -0.707, 0] [0.707, 0.707, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791
-    + line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90
+    - line #26303c width 1.5: 744 numbers, sum 31436.011, length 594.791, squares [1654149.999, 108550, 11968]
+    + line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
     + axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     + axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     + points #1d4ed8 size 7: 12 numbers, sum 975
     + points #a21caf size 7: 3 numbers, sum 0
-    - line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90
+    - line #5b7aa8 width 1.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
     + fill #2563eb opacity 0.1 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 955
     - face e1 #0 #f97316 opacity 0.45
     - face e1 #1 #f97316 opacity 0.45
@@ -1227,11 +1227,11 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
     - bodies: e1, e2
-    - line #26303c width 1.5: 672 numbers, sum 28560, length 382.791
-    + line #f97316 width 2.5: 24 numbers, sum 640, length 90
-    - line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90
+    - line #26303c width 1.5: 672 numbers, sum 28560, length 382.791, squares [1641699.999, 58300, 11200]
+    + line #f97316 width 2.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
+    - line #1d4ed8 width 2 onTop: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [1, 0, 0]
     - axis #8b9bb4 width 1 through [0, 0, 0] along [0, 1, 0]
     - points #1d4ed8 size 7: 12 numbers, sum 975
@@ -1261,9 +1261,9 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0.878, -0.479, 0] [0.479, 0.878, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 31367.159, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 31367.159, length 594.791, squares [1669384.044, 93315.954, 11968]
     - bodies: e1, e2, e3 posed [0, -1, 0] [1, 0, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30588, length 594.791, squares [1650399.999, 112300, 11968]
 
 === 20. q = 3 is outside the limits: the joint is in error, the arm is drawn with it at zero and marked, the status line names the joint
   engine: execute({"type":"setParameter","name":"q","expr":"3"}) -> ok
@@ -1285,9 +1285,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
     - bodies: e1, e2, e3 posed [0.878, -0.479, 0] [0.479, 0.878, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 31367.159, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 31367.159, length 594.791, squares [1669384.044, 93315.954, 11968]
     + label "not posed: Elbow" problem at [45, 17.5, 8]
 
 === 21. the collisions cannot be asked in the pose: the arm is blocked, the form says why
@@ -1369,9 +1369,9 @@
   view: 2 scene(s) set
   scene:
     + bodies: e1, e2, e3 posed [0.866, -0.5, 0] [0.5, 0.866, 0] [0, 0, 1] + [0, 0, 0]
-    + line #26303c width 1.5: 744 numbers, sum 31380.769, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 31380.769, length 594.791, squares [1668007.118, 94692.88, 11968]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
 
 === 24. reset pose: one setPose, every value without an expression to zero
   engine: execute({"type":"setPose","values":{"joint1":0}}) -> ok
@@ -1385,9 +1385,9 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
+    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
     - bodies: e1, e2, e3 posed [0.866, -0.5, 0] [0.5, 0.866, 0] [0, 0, 1] + [0, 0, 0]
-    - line #26303c width 1.5: 744 numbers, sum 31380.769, length 594.791
+    - line #26303c width 1.5: 744 numbers, sum 31380.769, length 594.791, squares [1668007.118, 94692.88, 11968]
 
 === 25. the marker after the plate: the mechanism of that state, the arm has no body there
   engine: getState("e1")
@@ -1411,19 +1411,19 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1
-    + line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103
+    + line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103, squares [8918, 8918, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103, squares [8918, 0, 8918]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103, squares [0, 8918, 8918]
     - bodies: e1, e2, e3
-    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+    - line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 9824.5, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 0, 9824.5]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [0, 9824.5, 9824.5]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 33.388
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 33.388
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 33.388
-    - line #f97316 width 2.5: 24 numbers, sum 640, length 90
+    - line #f97316 width 2.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
     - fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044
@@ -1451,16 +1451,16 @@
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2, e3
-    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
-    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35
+    + line #26303c width 1.5: 744 numbers, sum 30768, length 594.791, squares [1695699.999, 67000, 11968]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 9824.5, 0]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [9824.5, 0, 9824.5]
+    + line #8b9bb4 width 1: 24 numbers, sum 0, length 280.35, squares [0, 9824.5, 9824.5]
     - bodies: e1
-    - line #26303c width 1.5: 72 numbers, sum 1560, length 320
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103
-    - line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103
-    + line #f97316 width 2.5: 24 numbers, sum 640, length 90
+    - line #26303c width 1.5: 72 numbers, sum 1560, length 320, squares [19200, 10800, 1200]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103, squares [8918, 8918, 0]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103, squares [8918, 0, 8918]
+    - line #8b9bb4 width 1: 24 numbers, sum 0, length 267.103, squares [0, 8918, 8918]
+    + line #f97316 width 2.5: 24 numbers, sum 640, length 90, squares [18000, 2900, 0]
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, 0, 1]: 8 numbers, sum 35.044
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [0, -1, 0]: 8 numbers, sum 35.044
     + fill #8b9bb4 opacity 0.08 at [0, 0, 0] normal [1, 0, 0]: 8 numbers, sum 35.044

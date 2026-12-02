@@ -23,7 +23,7 @@ import { exactBetween } from '../src/query/measure';
 import { closest, coordinatePrecisionAlong } from '../src/mesh-distance';
 import { type CutLoop, corners, nested } from '../src/query/section';
 import { box, cutOf, moved, planeAt, regular, together, turned, prism } from './section-kit';
-import { evaluateParameters } from '../src/expression';
+import { type Environment, analyzeExpression, evaluateNumber, evaluateParameters } from '../src/expression';
 import { namedBySections, takenOver } from '../src/sections/index';
 import { freshIds } from '../src/sketch-tools';
 import { edgeName, faceName } from '../src/validation';
@@ -2525,4 +2525,178 @@ describe('the undo stack holds a limited number of steps', () => {
     engine.undo();
     expect(engine.load(engine.save())).toMatchObject({ ok: true, state: { canUndo: false, canRedo: false } });
   });
+});
+
+describe('the reviews of 2026-11-30: the cycles of parameters are found in one pass', () => {
+  type Parameter = { name: string; expr: string };
+
+  // The names an expression uses, of a number or of a comparison; none when it does not parse.
+  const namesOf = (expr: string): string[] => {
+    const asNumber = analyzeExpression(expr);
+    if (asNumber.ok) return asNumber.names;
+    const asCheck = analyzeExpression(expr, { kind: 'check' });
+    return asCheck.ok ? asCheck.names : [];
+  };
+
+  // X30: evaluateParameters as it was before the fix, with its search for a cycle from each parameter
+  // apart (the square of the length of a chain); the reference of the differential test.
+  function referenceParameters(parameters: readonly Parameter[]): Environment {
+    const exprs = new Map(parameters.map((p) => [p.name, p.expr]));
+    const uses = new Map<string, string[]>();
+    for (const [name, expr] of exprs) uses.set(name, namesOf(expr).filter((used) => exprs.has(used)));
+    const onCycle = (start: string): boolean => {
+      const seen = new Set<string>();
+      const queue = [...(uses.get(start) as string[])];
+      while (queue.length > 0) {
+        const name = queue.pop() as string;
+        if (name === start) return true;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        queue.push(...(uses.get(name) as string[]));
+      }
+      return false;
+    };
+    const done = new Map<string, Environment[string]>();
+    for (const name of exprs.keys()) if (onCycle(name)) done.set(name, { ok: false, error: { code: 'cycle', message: `parameter "${name}" depends on itself` } });
+    // the lookup over what is done, as the old function read its map
+    const evaluate = (name: string): void => void done.set(name, evaluateNumber(exprs.get(name) as string, Object.fromEntries(done)));
+    for (const root of exprs.keys()) {
+      const path: { name: string; next: number }[] = [{ name: root, next: 0 }];
+      while (path.length > 0) {
+        const top = path[path.length - 1];
+        if (done.has(top.name)) {
+          path.pop();
+          continue;
+        }
+        const pending = uses.get(top.name) as string[];
+        while (top.next < pending.length && done.has(pending[top.next])) top.next++;
+        if (top.next < pending.length) path.push({ name: pending[top.next++], next: 0 });
+        else {
+          evaluate(top.name);
+          path.pop();
+        }
+      }
+    }
+    return Object.fromEntries(parameters.map((p) => [p.name, done.get(p.name) as Environment[string]]));
+  }
+
+  // A deterministic generator (the linear congruential one of outline.test.ts).
+  let seed = 20261202;
+  const random = (): number => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const pick = <T,>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
+
+  // A table of up to ten parameters p0, p1, …: sums, differences, products and quotients of small
+  // numbers, of the parameters (any of them, itself too) and of two names that are not parameters,
+  // now and then a choice, a comparison where a number is expected or an expression that does not parse.
+  function randomTable(): Parameter[] {
+    const names = Array.from({ length: Math.floor(random() * 11) }, (_, i) => `p${i}`);
+    const pool = [...names, ...names, 'x', 'nosuch'];
+    const term = (): string => (random() < 0.3 ? String(Math.floor(random() * 4)) : pick(pool));
+    const expression = (): string => {
+      const kind = random();
+      if (kind < 0.06) return pick(['(', `${pick(pool)} +`, '1 +* 2', 'nofunction(1)', '2 3', `${pick(pool)} ${pick(pool)}`]);
+      if (kind < 0.09) return `${term()} > 1`;
+      if (kind < 0.15) return `if(${term()} > 1, ${term()}, ${term()})`;
+      let expr = term();
+      for (let count = Math.floor(random() * 3); count > 0; count--) expr += ` ${pick(['+', '-', '*', '/'])} ${term()}`;
+      return expr;
+    };
+    return names.map((name) => ({ name, expr: expression() }));
+  }
+
+  const parses = (expr: string): boolean => analyzeExpression(expr).ok || analyzeExpression(expr, { kind: 'check' }).ok;
+  // every use of a name, as written
+  const namesIn = (expr: string): string[] => expr.match(/\b(p\d+|x|nosuch)\b/g) ?? [];
+
+  // What a table holds, for the count of the kinds the tables covered.
+  function kindsOf(table: readonly Parameter[]): string[] {
+    const inTable = new Set(table.map((p) => p.name));
+    const uses = new Map(table.map((p) => [p.name, namesOf(p.expr).filter((used) => inTable.has(used))]));
+    const reach = new Map<string, Set<string>>();
+    for (const start of inTable) {
+      const seen = new Set<string>();
+      const queue = [...(uses.get(start) as string[])];
+      while (queue.length > 0) {
+        const name = queue.pop() as string;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        queue.push(...(uses.get(name) as string[]));
+      }
+      reach.set(start, seen);
+    }
+    const reaches = (a: string, b: string): boolean => (reach.get(a) as Set<string>).has(b);
+    const cyclic = [...inTable].filter((name) => reaches(name, name));
+    const together = (a: string, b: string): boolean => a === b || (reaches(a, b) && reaches(b, a));
+    const sizes = cyclic.map((name) => cyclic.filter((other) => together(name, other)).length);
+    const plain = [...inTable].filter((name) => !reaches(name, name));
+    const kinds: [string, boolean][] = [
+      ['empty', table.length === 0],
+      ['no cycle', table.length > 0 && cyclic.length === 0],
+      ['a self reference', table.some((p) => (uses.get(p.name) as string[]).includes(p.name))],
+      ['a cycle of two', sizes.includes(2)],
+      ['a cycle of many', sizes.some((size) => size > 2)],
+      ['two cycles joined by a path', cyclic.some((a) => cyclic.some((b) => !together(a, b) && reaches(a, b)))],
+      ['depends on a cycle, not on it', plain.some((name) => cyclic.some((on) => reaches(name, on)))],
+      ['used by a cycle, not on it', plain.some((name) => cyclic.some((on) => reaches(on, name)))],
+      ['a name that is not a parameter', table.some((p) => namesOf(p.expr).some((used) => !inTable.has(used)))],
+      ['does not parse', table.some((p) => !parses(p.expr))],
+      ['a name used twice', table.some((p) => parses(p.expr) && new Set(namesIn(p.expr)).size < namesIn(p.expr).length)],
+    ];
+    return kinds.filter(([, holds]) => holds).map(([kind]) => kind);
+  }
+
+  // X30
+  it('the parameters on a cycle and every other answer are those of the search from each parameter, over 3000 random tables', () => {
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 3000; i++) {
+      const table = randomTable();
+      for (const kind of kindsOf(table)) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+      const expected = referenceParameters(table);
+      const actual = evaluateParameters(table);
+      expect(Object.keys(actual)).toEqual(Object.keys(expected));
+      expect(actual, JSON.stringify(table)).toStrictEqual(expected);
+    }
+    for (const kind of ['empty', 'no cycle', 'a self reference', 'a cycle of two', 'a cycle of many', 'two cycles joined by a path', 'depends on a cycle, not on it', 'used by a cycle, not on it', 'a name that is not a parameter', 'does not parse', 'a name used twice']) {
+      expect(counts.get(kind) ?? 0, kind).toBeGreaterThanOrEqual(200);
+    }
+  });
+
+  const chainOf = (n: number): Parameter[] => [{ name: 'p0', expr: '1' }, ...Array.from({ length: n - 1 }, (_, i) => ({ name: `p${i + 1}`, expr: `p${i} + 1` }))];
+
+  // X30
+  it('a chain of 100,000 parameters, in order and reversed, and a ring of as many, evaluate without running out of stack', () => {
+    const n = 100_000;
+    const chain = chainOf(n);
+    expect(evaluateParameters(chain)[`p${n - 1}`]).toEqual({ ok: true, value: n });
+    // the last one first: both walks go the whole length of the chain from the first root
+    const reversed = [...chain].reverse();
+    expect(evaluateParameters(reversed)[`p${n - 1}`]).toEqual({ ok: true, value: n });
+    // one component of 100,000 members
+    const ring = [{ name: 'p0', expr: `p${n - 1} + 1` }, ...chain.slice(1)];
+    const environment = evaluateParameters(ring);
+    expect(Object.values(environment).filter((result) => !result.ok && result.error.code === 'cycle')).toHaveLength(n);
+  }, 60_000);
+
+  // X30: the search from each parameter took 50, 173 and 728 ms for chains of 1,000, 2,000 and 4,000
+  it('the cost grows with the length of a chain, not with its square', () => {
+    // the best of three, each over a table of its own (the result is memoised by the identity of the table)
+    const best = (n: number): number => {
+      let least = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const table = chainOf(n);
+        const start = performance.now();
+        evaluateParameters(table);
+        least = Math.min(least, performance.now() - start);
+      }
+      return least;
+    };
+    best(10_000); // warm-up
+    const short = best(10_000);
+    const long = best(40_000);
+    // four times as long: linear is four times the time, the square sixteen times
+    expect(long / short).toBeLessThan(10);
+  }, 60_000);
 });

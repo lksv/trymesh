@@ -1,10 +1,11 @@
 // Findings of the review of the engine checked against the real adapters, and error codes that had no test yet.
 import type { Command, EngineState, FaceName, ImportedCurve, SketchFeature, SketchOutline } from '@trymesh/engine';
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { XY, addExtrude, addSketch, batch, cap, circle, constrain, dimension, expectAllOk, extrude, faceBox, faceNames, newEngine, onFace, rectLoop, rectangle, run, side, status, volume } from './kit';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
-import { booleanOfBodies, sheetTriangles } from '../../engine/src/recompute/body-boolean';
+import { booleanOfBodies, precisionOf, sheetTriangles, volumeSlack } from '../../engine/src/recompute/body-boolean';
+import { uniteTools } from '../../engine/src/recompute/edge-blend';
 import { isMoveProblem, movedOutwards } from '../../engine/src/recompute/moved-body';
 import { volumeOf as volumeOf56 } from '../../engine/src/solid';
 import { box as box56, cylinder as cylinder56, faceNumber as faceNumber56, infosOf as infosOf56, solidOf as solidOf56 } from './combine-kit';
@@ -12,9 +13,9 @@ import { faceKey, freshIds, readersOf, sketchTool, updateHolds } from '@trymesh/
 import { addOutline } from './board-kit';
 import { canonicalEdge } from '../../engine/src/util';
 import { projection } from '../../engine/src/references/projection';
-import { STEPPED, box, chamfer, edge, fillet, profileXZ } from './blend-kit';
-import { M10, box as boxOf, box as threadBox, m6, rod, rod as threadRod, rodSide, thread } from './thread-kit';
-import { type SolidKernel, createEngine } from '@trymesh/engine';
+import { BOX_BOTTOM, BOX_TOP, BOX_VERTICAL, BRACKET, STEPPED, TILTED, box, chamfer, edge, fillet, polygonLoop, polygonSketch, profileXZ } from './blend-kit';
+import { M10, bore as boreOf, box as boxOf, box as threadBox, hole as holeOf, m6, prism as prismOf, rod, rod as threadRod, rodSide, thread, top as topOf } from './thread-kit';
+import { type EdgeName, type Engine, type Id, type Solid, type SolidKernel, createEngine, emptySketch } from '@trymesh/engine';
 import { createPlanegcsSolver } from '@trymesh/solver-planegcs';
 import { createPakoDeflater } from '@trymesh/deflate-pako';
 
@@ -2356,5 +2357,267 @@ describe('the reviews of 2026-11-30: queries and exports', () => {
     const apart = run(plate, boxOf('e', 50, 10, 60, 20, 0, 10, 'add', 'P'));
     expect(status(apart).e).toBe('warning:notJoined');
     expect(piecesOf(plate, 'P')).toBe(2);
+  });
+});
+
+// R-P2.3: the old union of the tools of a chamfer or fillet, a chain over the whole list, is the
+// reference. BLEND_APART is read through its module, and while `blendApart.old` is set it is
+// infinite: every tool is then one group, which is the chain of the code before to the bit (the
+// bodies of the 20 models below were checked against fingerprints of the code before). Otherwise
+// the mock passes the value through, so the rest of this file sees the real module.
+const blendApart = vi.hoisted(() => ({ old: false }));
+vi.mock('../../engine/src/recompute/tool-edge', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  return {
+    ...original,
+    get BLEND_APART() {
+      return blendApart.old ? Infinity : original.BLEND_APART;
+    },
+  };
+});
+const solverP23 = await createPlanegcsSolver();
+
+describe('the reviews of 2026-11-30: the union of the tools of a chamfer or fillet', () => {
+  interface Union { a: Solid; b: Solid; r: Solid }
+  let unions: Union[] = [];
+  const differences = new Set<Solid>();
+  let recording = false;
+  const recorder: SolidKernel = {
+    ...kernel56,
+    boolean: (op, a, b) => {
+      const r = kernel56.boolean(op, a, b);
+      if (recording && op === 'union') unions.push({ a, b, r });
+      if (recording && op === 'difference') differences.add(r);
+      return r;
+    },
+  };
+  const engineP23 = (): Engine => createEngine({ solver: solverP23, kernel: recorder, deflater: createPakoDeflater() });
+  const triangles = (s: Solid): number => s.triangles.length / 3;
+  interface Outcome { status: string; code?: string; solid: Solid; unions: Union[]; chains: Solid[][] }
+  // The feature in a preview, by the code of now or by the old chain; the chains of the unions it
+  // asked the kernel for (a union whose left operand is not the result of the one before starts
+  // one), without the union of the body (cut, or as it was) with the added tools.
+  function blended(document: string, command: (engine: Engine) => Command, old: boolean): Outcome {
+    const engine = engineP23();
+    expect(engine.load(document).ok).toBe(true);
+    const feature = command(engine);
+    const { id, body } = (feature as { feature: { id: Id; body: Id } }).feature;
+    const before = engine.getState().evaluation.bodies[body].solid;
+    blendApart.old = old;
+    unions = [];
+    differences.clear();
+    recording = true;
+    try {
+      const result = engine.preview(feature);
+      if (!result.ok) throw new Error(result.error.message);
+      const outcome = result.state.evaluation.features[id];
+      const chains: Solid[][] = [];
+      let last: Solid | undefined;
+      for (const u of unions) {
+        if (u.a !== last) chains.push([u.a]);
+        chains[chains.length - 1].push(u.b);
+        last = u.r;
+      }
+      const tools = chains.filter((chain) => chain[0] !== before && !differences.has(chain[0]));
+      return { status: outcome.status, code: outcome.error?.code, solid: result.state.evaluation.bodies[body].solid, unions, chains: tools };
+    } finally {
+      recording = false;
+      blendApart.old = false;
+    }
+  }
+  const areasOf = (s: Solid): Map<number, number> => {
+    const out = new Map<number, number>();
+    const p = s.positions;
+    for (let t = 0; t < s.faceIds.length; t++) {
+      const [i, j, k] = [3 * s.triangles[3 * t], 3 * s.triangles[3 * t + 1], 3 * s.triangles[3 * t + 2]];
+      const u = [p[j] - p[i], p[j + 1] - p[i + 1], p[j + 2] - p[i + 2]];
+      const v = [p[k] - p[i], p[k + 1] - p[i + 1], p[k + 2] - p[i + 2]];
+      out.set(s.faceIds[t], (out.get(s.faceIds[t]) ?? 0) + Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2);
+    }
+    return out;
+  };
+  const areaOfP23 = (s: Solid): number => [...areasOf(s).values()].reduce((sum, a) => sum + a, 0);
+  // Two meshes of the same solid, compared as solids. The bound of a volume is the engine's own
+  // for the identity of the volumes of kernel results (volumeSlack, D56) over the surface `area`
+  // the tools bring: 0.001 mm³, or a tenth of the precision of the coordinates times that surface
+  // (the rounding of a new vertex grows with its distance from the origin). Both differences are
+  // made by the library without the adapter's shifts (`prepare: false`), which would move the
+  // flush faces of two equal solids by more than they differ; the second operand is renumbered,
+  // since its faces carry the same numbers. Per face number the areas agree within ten precisions
+  // times the outline of a square of that area, at least 0.001 mm², and the same numbers are there
+  // (not for the parts inside the wedges, which are only measured: where two of them lie flush,
+  // which number the common part keeps may change with the size of the operands).
+  function expectSameSolid(now: Solid, old: Solid, area: number, what: string, faces = true): void {
+    const precision = precisionOf(now, old);
+    const bound = volumeSlack(0, area, precision);
+    const minus = (x: Solid, y: Solid): number => volumeOf56(kernel56.boolean('difference', x, { ...y, faceIds: y.faceIds.map((f) => f + (1 << 20)) }, { prepare: false }));
+    expect(Math.abs(volumeOf56(now) - volumeOf56(old)), `${what}: the volumes`).toBeLessThanOrEqual(bound);
+    expect(minus(now, old), `${what}: now less the old`).toBeLessThanOrEqual(bound);
+    expect(minus(old, now), `${what}: the old less now`).toBeLessThanOrEqual(bound);
+    if (!faces) return;
+    const [a, b] = [areasOf(now), areasOf(old)];
+    expect([...a.keys()].sort((x, y) => x - y), `${what}: the face numbers`).toEqual([...b.keys()].sort((x, y) => x - y));
+    for (const [face, value] of a) expect(Math.abs(value - (b.get(face) ?? 0)), `${what}: the area of face ${face}`).toBeLessThanOrEqual(Math.max(1e-3, 40 * precision * Math.sqrt(value)));
+  }
+  // The feature by now and by the old chain: the same outcome; the lists the old code chained,
+  // joined by now against that chain; the finished bodies; and with as many unions as before
+  // (every list one group) the body of before to the bit.
+  function expectAsBefore(make: (engine: Engine) => void, command: (engine: Engine) => Command, what: string): Outcome {
+    const engine = engineP23();
+    make(engine);
+    const document = JSON.stringify(engine.getState().document);
+    const now = blended(document, command, false);
+    const old = blended(document, command, true);
+    expect([now.status, now.code], what).toEqual([old.status, old.code]);
+    // the old code chained each list of two or more: the cut tools, the added ones, then the parts
+    // inside the wedges of each (as many as the tools), so the first half of the chains are tools
+    expect(old.chains.length % 2, what).toBe(0);
+    let area = 0;
+    old.chains.forEach((leaves, i) => {
+      const tools = i < old.chains.length / 2;
+      const chain = leaves.reduce((sum, part) => kernel56.boolean('union', sum, part));
+      if (tools) area += areaOfP23(chain);
+      expectSameSolid(uniteTools(leaves, kernel56) as Solid, chain, areaOfP23(chain), `${what}: a union of ${leaves.length} ${tools ? 'tools' : 'parts inside the wedges'}`, tools);
+    });
+    if (now.status === 'ok') expectSameSolid(now.solid, old.solid, area, `${what}: the body`);
+    if (now.unions.length === old.unions.length) expect([now.solid.positions, now.solid.triangles, now.solid.faceIds], `${what}: one group, as before`).toEqual([old.solid.positions, old.solid.triangles, old.solid.faceIds]);
+    return now;
+  }
+
+  // the models: tools apart, touching at corners, tangent runs, convex and concave, run-outs
+  const sketchOf = (id: Id, plane = XY): Command => ({ type: 'addFeature', feature: emptySketch(id, id, plane) });
+  const free = (s: Id, points: [number, number][], prefix = ''): Command => batch(...points.map(([x, y], i): Command => ({ type: 'addPoint', sketch: s, id: `${prefix}p${i}`, x, y })), ...points.map((_, i): Command => ({ type: 'addCurve', sketch: s, id: `${prefix}l${i}`, curve: { type: 'line', a: `${prefix}p${i}`, b: `${prefix}p${(i + 1) % points.length}` } })));
+  const freeCircle = (s: Id, id: Id, x: number, y: number, radius: number): Command => batch({ type: 'addPoint', sketch: s, id: `${id}c`, x, y }, { type: 'addCurve', sketch: s, id, curve: { type: 'circle', center: `${id}c` }, radius });
+  const extrudeOf = (id: Id, s: Id, regions: Id[][], distance: number, operation: 'new' | 'add' | 'cut' = 'new'): Command => ({
+    type: 'addFeature',
+    feature: { id, name: id, suppressed: false, type: 'extrude', profile: { type: 'regions', sketch: s, regions: regions.map((outer) => ({ outerLoop: [...outer].sort() })) }, extent: { type: 'distance', start: 0, distance }, operation, ...(operation === 'new' ? {} : { targets: ['E'] }) },
+  });
+  const loop4 = (prefix = ''): Id[] => [0, 1, 2, 3].map((i) => `${prefix}l${i}`);
+  const fine = (engine: Engine): void => {
+    const state = engine.getState();
+    expect(engine.load(JSON.stringify({ ...state.document, settings: { ...state.document.settings, chordTolerance: 0.01 } })).ok).toBe(true);
+  };
+  const holes = (n: number, x0 = 0, y0 = 0) => (engine: Engine): void => {
+    const points: [Id, number, number][] = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) points.push([`p${i}_${j}`, x0 + 10 + 10 * i, y0 + 10 + 10 * j]);
+    run(engine, boxOf('E', x0, y0, x0 + 10 * n + 10, y0 + 10 * n + 10, 0, 5), holeOf('h', points, 4, 'E'));
+  };
+  const rims = (n: number): EdgeName[] => Array.from({ length: n * n }, (_, k) => edge(topOf('E'), boreOf('h', `p${Math.floor(k / n)}_${k % n}`)));
+  const square = (x: number, y: number, w: number): [number, number][] => [[x, y], [x + w, y], [x + w, y + w], [x, y + w]];
+  // a plate with k × k square posts (add) or pockets (cut), 10 wide and 20 apart
+  const squares = (k: number, operation: 'add' | 'cut', x0 = 0, y0 = 0) => (engine: Engine): void => {
+    run(engine, boxOf('E', x0, y0, x0 + 20 * k + 10, y0 + 20 * k + 10, 0, 8));
+    for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) run(engine, prismOf(`k${i}${j}`, XY, square(x0 + 10 + 20 * i, y0 + 10 + 20 * j, 10), 8, operation === 'add' ? 6 : -4, operation, 'E'));
+  };
+  // the edges of every square: its top loop (`top`: the cap of a post, the plate for a pocket),
+  // with `vertical` also the vertical edges of a post, three edges at each top corner
+  const squareEdges = (k: number, top: (id: Id) => FaceName, vertical = false): EdgeName[] =>
+    Array.from({ length: k * k }, (_, n) => `k${Math.floor(n / k)}${n % k}`).flatMap((id) => [
+      ...[0, 1, 2, 3].map((l) => edge(top(id), side(id, `${id}L${l}`))),
+      ...(vertical ? [0, 1, 2, 3].map((l) => edge(side(id, `${id}L${l}`), side(id, `${id}L${(l + 1) % 4}`))) : []),
+    ]);
+  const rounded = (engine: Engine): void => {
+    box(engine);
+    for (const corner of ['r1', 'r2', 'r3', 'r4']) {
+      const state = engine.getState();
+      const context = { sketch: state.document.features.find((f) => f.id === 's') as SketchFeature, result: state.evaluation.features.s.sketch!, parameters: state.evaluation.parameters, document: state.document, features: state.evaluation.features };
+      const made = sketchTool('fillet', context, { corner, radius: 6 }, freshIds(state.document, `f${corner}_`));
+      if (!made.ok) throw new Error(made.message);
+      run(engine, batch(...made.commands));
+    }
+  };
+  const topLoop = (engine: Engine): EdgeName[] => engine.getState().evaluation.bodies.E.edges.filter((e) => [e.name.a, e.name.b].some((name) => name.role === 'endCap')).map((e) => e.name);
+  const L = (engine: Engine): void => void run(engine, addSketch('s', XY), polygonSketch('s', [[0, 0], [60, 0], [60, 20], [20, 20], [20, 50], [0, 50]]), addExtrude('E', 's', [polygonLoop(6)], 20));
+  const lTop = [0, 1, 2, 3, 4, 5].map((i) => edge(cap('E'), side('E', `l${i}`)));
+  const cavity = (engine: Engine): void => {
+    box(engine);
+    run(engine, addSketch('t', onFace('E', cap('E'))), polygonSketch('t', [[2, 2], [58, 2], [58, 38], [2, 38]]), addExtrude('C', 't', [polygonLoop(4)], -18, 'cut', 'E'));
+  };
+  const floor = [0, 1, 2, 3].map((i) => edge(cap('C'), side('C', `l${i}`)));
+  const bracket = [edge(side('E', 'l2'), side('E', 'l3')), edge(side('E', 'l3'), side('E', 'l4')), edge(side('E', 'l1'), side('E', 'l2'))];
+  // D67: the rim of a bore broken by 16 pockets (16 arcs running out), the top-front edge cut in two
+  // by a hole, a slot across two shafts (two pieces running out into one gap)
+  const housing = (engine: Engine): void => {
+    fine(engine);
+    run(engine, sketchOf('s'), free('s', [[-40, -40], [40, -40], [40, 40], [-40, 40]]), extrudeOf('E', 's', [loop4()], 8), sketchOf('b', onFace('E', cap('E'))), freeCircle('b', 'h', 0, 0, 29.5), extrudeOf('H', 'b', [['h']], -10, 'cut'));
+    const pockets = Array.from({ length: 16 }, (_, k) => freeCircle('p', `k${k}`, 29 * Math.cos((2 * Math.PI * k) / 16), 29 * Math.sin((2 * Math.PI * k) / 16), 2.5));
+    run(engine, sketchOf('p', onFace('E', cap('E'))), ...pockets, extrudeOf('P', 'p', Array.from({ length: 16 }, (_, k) => [`k${k}`]), -4, 'cut'));
+  };
+  const holed = (engine: Engine): void => {
+    fine(engine);
+    run(engine, sketchOf('s'), free('s', [[0, 0], [60, 0], [60, 40], [0, 40]]), extrudeOf('E', 's', [loop4()], 20), sketchOf('h', onFace('E', cap('E'))), freeCircle('h', 'c', 30, 2, 4), extrudeOf('H', 'h', [['c']], -25, 'cut'));
+  };
+  const twin = (engine: Engine): void => {
+    fine(engine);
+    run(engine, sketchOf('s'), freeCircle('s', 'c', 0, 0, 6), freeCircle('s', 'd', 12.3, 0, 6), extrudeOf('E', 's', [['c'], ['d']], 20), sketchOf('t', onFace('E', cap('E'))), free('t', [[-7, -3], [19.3, -3], [19.3, -1], [-7, -1]], 't'), extrudeOf('S', 't', [loop4('t')], -2, 'cut'));
+  };
+  const twelve = [...BOX_TOP, ...BOX_VERTICAL, ...BOX_BOTTOM];
+  const MODELS: [string, (engine: Engine) => void, (engine: Engine) => Command][] = [
+    ['nine holes, chamfered (tools apart)', holes(3), () => chamfer('blend', 'E', rims(3), 0.5)],
+    ['nine holes, filleted', holes(3), () => fillet('blend', 'E', rims(3), 0.5)],
+    ['a box, all twelve edges chamfered (three at a corner)', (engine) => void box(engine), () => chamfer('blend', 'E', twelve, 3)],
+    ['a box, all twelve edges filleted', (engine) => void box(engine), () => fillet('blend', 'E', twelve, 4)],
+    ['a rounded box, the top loop chamfered (tangent lines and arcs)', rounded, (engine) => chamfer('blend', 'E', topLoop(engine), 1)],
+    ['a rounded box, the top loop filleted', rounded, (engine) => fillet('blend', 'E', topLoop(engine), 2)],
+    ['an L, its top loop chamfered (a reflex corner)', L, () => chamfer('blend', 'E', lTop, 3)],
+    ['an L, its top loop filleted', L, () => fillet('blend', 'E', lTop, 3)],
+    ['a bracket, a concave and two convex edges chamfered', (engine) => void profileXZ(BRACKET, 40, engine), () => chamfer('blend', 'E', bracket, 2)],
+    ['a bracket, filleted', (engine) => void profileXZ(BRACKET, 40, engine), () => fillet('blend', 'E', bracket, 2)],
+    ['the floor loop of a cavity filleted (concave edges at corners)', cavity, () => fillet('blend', 'E', floor, 3)],
+    ['the floor loop of a cavity chamfered', cavity, () => chamfer('blend', 'E', floor, 3)],
+    ['a tilted end, two edges at different angles', (engine) => void profileXZ(TILTED, 40, engine), () => chamfer('blend', 'E', [edge(side('E', 'l2'), cap('E', 'startCap')), edge(side('E', 'l2'), side('E', 'l1'))], 3)],
+    ['four pockets, their rims chamfered (groups of four, mitres at reflex corners)', squares(2, 'cut'), () => chamfer('blend', 'E', squareEdges(2, () => topOf('E')), 0.5)],
+    ['four posts, their tops filleted (groups of four, mitres at convex corners)', squares(2, 'add'), () => fillet('blend', 'E', squareEdges(2, (id) => cap(id)), 0.5)],
+    ['four posts, their feet filleted (concave)', squares(2, 'add'), () => fillet('blend', 'E', squareEdges(2, () => topOf('E')), 0.5)],
+    ['the rim of a bore broken by 16 pockets, chamfered (16 run-outs)', housing, () => chamfer('blend', 'E', [edge(cap('E'), side('H', 'h'))], 0.5)],
+    ['the rim of a bore broken by 16 pockets, filleted', housing, () => fillet('blend', 'E', [edge(cap('E'), side('H', 'h'))], 0.5)],
+    ['the top-front edge cut by a hole, chamfered (two run-outs)', holed, () => chamfer('blend', 'E', [edge(cap('E'), side('E', 'l0'))], 1)],
+    ['a slot across two shafts, its edge chamfered (two pieces into one gap)', twin, () => chamfer('blend', 'E', [edge(cap('E'), side('S', 'tl2'))], 1.5)],
+  ];
+
+  it('R-P2.3: tools apart are joined without the kernel, touching ones chained as before; the result is the old one as a solid', () => {
+    for (const [what, make, command] of MODELS) expect(expectAsBefore(make, command, what).status, what).toBe('ok');
+  });
+
+  it('R-P2.3: several groups of touching tools, near the origin and 30 mm from it, as the old chain decides', () => {
+    // from the sweep of the review (210 cases up to 1 000 mm from the origin: no outcome changed,
+    // the volumes within 1.7e-3 mm³ of the old chain, against the exact volume no worse than it)
+    const cases: [string, (engine: Engine) => void, () => Command][] = [
+      ['posts with three edges at every top corner, chamfer 0.5, 30 mm away', squares(2, 'add', 13.7, -5.3), () => chamfer('blend', 'E', squareEdges(2, (id) => cap(id), true), 0.5)],
+      ['posts with three edges at every top corner, fillet 1', squares(2, 'add', -31, 22.9), () => fillet('blend', 'E', squareEdges(2, (id) => cap(id), true), 1)],
+      ['pockets, chamfer 2, 30 mm away', squares(2, 'cut', -31, 22.9), () => chamfer('blend', 'E', squareEdges(2, () => topOf('E')), 2)],
+      ['pockets, fillet 1, 30 mm away', squares(2, 'cut', 13.7, -5.3), () => fillet('blend', 'E', squareEdges(2, () => topOf('E')), 1)],
+      ['holes and the outer top loop of the plate in one feature', holes(3, 13.7, -5.3), () => chamfer('blend', 'E', [...['a', 'b', 'c', 'd'].map((l) => edge(topOf('E'), side('E', `Er${l}`))), ...rims(3)], 1)],
+    ];
+    for (const [what, make, command] of cases) expectAsBefore(make, command, what);
+  });
+
+  it('R-P2.3: the kernel unites only tools that may touch: none for holes apart, k (m − 1) for k groups of m', () => {
+    // the chain over the whole list fed the kernel about n²/2 tools for n tools apart
+    const plate = engineP23();
+    holes(4)(plate);
+    const document = JSON.stringify(plate.getState().document);
+    const now = blended(document, () => chamfer('blend', 'E', rims(4), 0.5), false);
+    expect(now.status).toBe('ok');
+    expect(now.unions).toHaveLength(0);
+    const old = blended(document, () => chamfer('blend', 'E', rims(4), 0.5), true);
+    // 15 unions of the tools and 15 of the parts inside the wedges, each tool fed again to every later union
+    expect(old.unions).toHaveLength(30);
+    const fed = old.unions.reduce((sum, u) => sum + triangles(u.a) + triangles(u.b), 0);
+    const leaves = old.chains[0].reduce((sum, leaf) => sum + triangles(leaf), 0);
+    expect(fed).toBeGreaterThan(7 * leaves);
+    // four posts, their top loops: four groups of four tools, and of four parts inside the wedges
+    const posts = engineP23();
+    squares(2, 'add')(posts);
+    const four = blended(JSON.stringify(posts.getState().document), () => fillet('blend', 'E', squareEdges(2, (id) => cap(id)), 0.5), false);
+    expect(four.status).toBe('ok');
+    expect(four.unions).toHaveLength(2 * 4 * 3);
+    expect(four.chains.map((chain) => chain.length)).toEqual([4, 4, 4, 4, 4, 4, 4, 4]);
+    // every chain within one post: its leaves lie within the post's 10 mm and the overshoot (posts are
+    // 10 mm apart)
+    for (const chain of four.chains) {
+      const xs = chain.flatMap((leaf) => [...leaf.positions].filter((_, i) => i % 3 === 0));
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(15);
+    }
   });
 });

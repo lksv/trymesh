@@ -221,6 +221,25 @@ export function shapeOrigin(solid: Solid): MeshOrigin {
   return { solid: origin, mirrored };
 }
 
+// The solids one after another in one mesh: positions after positions, the triangles with their
+// indices moved, the face numbers as they are. For solids apart it is their union.
+export function joinedSolids(solids: readonly Solid[]): Solid {
+  const vertices = solids.reduce((sum, x) => sum + x.positions.length, 0);
+  const count = solids.reduce((sum, x) => sum + x.triangles.length, 0);
+  const positions = new Float32Array(vertices);
+  const triangles = new Uint32Array(count);
+  const faceIds = new Uint32Array(count / 3);
+  let [v, t] = [0, 0];
+  for (const x of solids) {
+    positions.set(x.positions, v);
+    for (let k = 0; k < x.triangles.length; k++) triangles[t + k] = x.triangles[k] + v / 3;
+    faceIds.set(x.faceIds, t / 3);
+    v += x.positions.length;
+    t += x.triangles.length;
+  }
+  return { positions, triangles, faceIds };
+}
+
 export function volumeOf(s: Solid): number {
   let volume = 0;
   const p = s.positions;

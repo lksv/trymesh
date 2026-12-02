@@ -76,15 +76,17 @@ export function faceOf(candidates: readonly FaceCandidate[], face: OnshapeFace, 
 // What the extent of a converted extrusion is made of: the Onshape end (`BLIND`, `THROUGH_ALL` or
 // an end at a face), `symmetric`, the direction (`dir`, ±1, and `s`, the sign of the Onshape normal
 // against the trymesh one), the start along the Onshape normal from the sketch (`start`, for a face
-// its offset), the depth, the face the extent starts at when one was found (`from`), the end at
-// a face (`end`: its plane when one was found, and its offset from the sketch less the gap), and how
-// to get a plane feature at the level of a numeric start.
+// its offset; `startExpr` the same as an expression of the parameters, where Onshape gives it so),
+// the depth, the face the extent starts at when one was found (`from`), the end at a face (`end`:
+// its plane when one was found, and its offset from the sketch less the gap), and how to get a
+// plane feature at the level of a numeric start.
 export interface ExtentInput {
   endBound: 'BLIND' | 'THROUGH_ALL' | 'UP_TO';
   symmetric: boolean;
   dir: number;
   s: number;
   start: number;
+  startExpr?: string;
   depth?: number | string;
   from?: PlaneRef;
   end?: { plane?: PlaneRef; level: number };
@@ -97,12 +99,15 @@ export interface ExtentInput {
 export function extentFor(x: ExtentInput): any {
   const neg = (v: number | string) => (typeof v === 'number' ? -v : `-(${v})`);
   const numeric = x.s * x.start;
+  // the start as the extent's input: its expression where it has one (a length up to a face is
+  // reckoned from the number)
+  const startInput = x.startExpr === undefined ? numeric : x.s > 0 ? x.startExpr : `-(${x.startExpr})`;
   const along = (forward: boolean) => (forward ? x.depth : neg(x.depth!));
   switch (x.endBound) {
     case 'BLIND':
       if (x.from) return { type: 'distance', from: x.from, start: startFromFace(x.symmetric, x.depth!, x.s), distance: along(x.symmetric ? x.s > 0 : x.dir * x.s > 0) };
-      if (x.symmetric) return { type: 'distance', start: typeof x.depth === 'number' ? x.s * (x.start - x.depth / 2) : `${numeric} ${x.s > 0 ? '-' : '+'} (${x.depth}) / 2`, distance: along(x.s > 0) };
-      return { type: 'distance', start: numeric, distance: along(x.dir * x.s > 0) };
+      if (x.symmetric) return { type: 'distance', start: typeof x.depth === 'number' && x.startExpr === undefined ? x.s * (x.start - x.depth / 2) : `${startInput} ${x.s > 0 ? '-' : '+'} (${x.depth}) / 2`, distance: along(x.s > 0) };
+      return { type: 'distance', start: startInput, distance: along(x.dir * x.s > 0) };
     case 'THROUGH_ALL': {
       if (x.symmetric) return { type: 'throughAll', side: 'both' };
       const side = x.dir * x.s > 0 ? 'forward' : 'backward';
@@ -112,7 +117,7 @@ export function extentFor(x: ExtentInput): any {
     }
     default: {
       const end = x.end as NonNullable<ExtentInput['end']>;
-      if (end.plane) return { type: 'upTo', ...(x.from ? { from: x.from } : {}), start: x.from ? 0 : numeric, plane: end.plane };
+      if (end.plane) return { type: 'upTo', ...(x.from ? { from: x.from } : {}), start: x.from ? 0 : startInput, plane: end.plane };
       return { type: 'distance', ...(x.from ? { from: x.from, start: 0 } : { start: numeric }), distance: x.s * (end.level - x.start) };
     }
   }

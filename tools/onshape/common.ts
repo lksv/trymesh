@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPakoDeflater } from '../../packages/deflate-pako/src/index';
-import { type Command, type Engine, type EngineDeps, createEngine } from '../../packages/engine/src/index';
+import { type Command, EXPRESSION_CONSTANTS, EXPRESSION_FUNCTIONS, type Engine, type EngineDeps, createEngine } from '../../packages/engine/src/index';
 import { createManifoldKernel } from '../../packages/kernel-manifold/src/index';
 import { createPlanegcsSolver } from '../../packages/solver-planegcs/src/index';
 import type { ConstraintRecord, OutcomeSummary, PartSummary, SketchSummary } from './fates';
@@ -28,15 +28,21 @@ export class Input {
   elementName(id: string): string {
     return (this.json('elements.json') as any[]).find((e) => e.id === id)?.name ?? id;
   }
-  // The variables of every variable studio of the document, as parameters (`3.4 mm` -> `3.4`).
-  variables(): { name: string; expr: string }[] {
-    const out: { name: string; expr: string }[] = [];
+  // The variables of every variable studio of the document, as parameters (`3.4 mm` -> `3.4`); `expr`
+  // is undefined where the expression does not convert (`source` is Onshape's).
+  variables(): { name: string; expr: string | undefined; source: string }[] {
+    const out: { name: string; expr: string | undefined; source: string }[] = [];
     for (const e of (this.json('elements.json') as any[]).filter((e) => e.elementType === 'VARIABLESTUDIO'))
-      for (const v of this.json(`variables/${e.id}.json`)[0]?.variables ?? []) {
-        const expr = expression(v.expression);
-        if (expr !== undefined) out.push({ name: v.name, expr });
-      }
+      for (const v of this.json(`variables/${e.id}.json`)[0]?.variables ?? []) out.push({ name: v.name, expr: expression(v.expression), source: v.expression });
     return out;
+  }
+}
+
+// The variables as the parameters of a document; one whose expression does not convert is noted.
+export function setVariables(engine: Engine, report: Report, input: Input) {
+  for (const v of input.variables()) {
+    if (v.expr === undefined) report.note(`parameter ${v.name}: the expression \`${v.source}\` does not convert, left out`);
+    else exec(engine, report, { type: 'setParameter', name: v.name, expr: v.expr }, `parameter ${v.name}`);
   }
 }
 
@@ -112,7 +118,8 @@ export function exec(engine: Engine, report: Report, cmd: Command, what: string)
 // leaves the expression unconverted (undefined). A digit inside a name (`#gap_2mm`) is no number: a
 // number starts where no letter, digit, `_`, `#` or `.` stands before it.
 const UNITS: Record<string, string | undefined> = { '°': 'deg(1)', mm: '', millimeter: '', cm: '10', centimeter: '10', m: '1000', meter: '1000', in: '25.4', inch: '25.4', ft: '304.8', foot: '304.8', deg: 'deg(1)', degree: 'deg(1)', rad: '', radian: '' };
-const WORDS = new Set(['pi', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sqrt', 'abs', 'min', 'max', 'round', 'floor', 'ceil', 'exp', 'log', 'deg']);
+// The functions and constants are the engine's, so a word it does not know is no expression here.
+const WORDS = new Set([...Object.keys(EXPRESSION_FUNCTIONS), ...Object.keys(EXPRESSION_CONSTANTS)]);
 export const NUMBER = String.raw`(?<![A-Za-z0-9_#.])(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?`;
 const VARIABLE = String.raw`#[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])`;
 export function expression(e: string | undefined): string | undefined {
@@ -137,6 +144,14 @@ export const numberOr = (s: string): number | string => (isNumber(s) ? Number(s)
 
 // An Onshape ID or name as an ID of trymesh: no `/`, no spaces.
 export const sane = (s: string) => s.replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^_+|_+$/g, '');
+
+// The file of the converted document in the output folder: the name of the model, unless that is a
+// file the run writes beside it (`summary.json`, `comparison.json`; compared without case, as the
+// file system of macOS does).
+export function documentFile(name: string): string {
+  const base = sane(name);
+  return ['summary', 'comparison'].includes(base.toLowerCase()) ? `${base}_document.json` : `${base}.json`;
+}
 
 // ---------------------------------------------------------------- geometry
 

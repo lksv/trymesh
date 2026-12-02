@@ -5,24 +5,27 @@
 //     npx vitest run --config tools/onshape/vitest.config.ts
 //
 // Writes <out>/<name>.json (the document; the studios and subassemblies are stored inside it and
-// inserted), <out>/report.md (what was converted, how, what was left out, the volumes against
-// Onshape, the count of the constraints by cause, the document's probe), <out>/summary.json (what
-// the acceptance compares; ONSHAPE_BASELINE compares it with another run's) and
-// <out>/section-xz.svg (the model cut by the plane XZ, for a look). ONSHAPE_PROBE=0 leaves out the
-// document's probe (minutes on a large model).
+// inserted; `<name>_document.json` for a model named `summary` or `comparison`), <out>/report.md
+// (what was converted, how, what was left out, the volumes against Onshape, the count of the
+// constraints by cause, the document's probe), <out>/summary.json (what the acceptance compares;
+// ONSHAPE_BASELINE compares it with another run's, read when the run starts, so it may be the
+// summary.json of the last run in <out>, which this run replaces), <out>/comparison.json (with a
+// baseline) and <out>/section-xz.svg (the model cut by the plane XZ, for a look). ONSHAPE_PROBE=0
+// leaves out the document's probe (minutes on a large model).
 import { execSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { AssemblyConverter } from './assembly';
-import { Input, Report, engineNow, newEngine, sane, settings } from './common';
-import { type Summary, compareSummaries, fingerprint, finalFate, recordForSummary, sourceFingerprint, tally, tallyTables } from './fates';
+import { Input, Report, documentFile, engineNow, newEngine, settings } from './common';
+import { type Summary, compareSummaries, fingerprint, finalFate, readBaseline, recordForSummary, sourceFingerprint, tally, tallyTables } from './fates';
 import { FAILING, documentProbe, probeLines } from './probe';
 import { type Overrides, convertStudio } from './studio';
 
 test('convert', async () => {
   const dir = process.env.ONSHAPE_IN;
   if (!dir) throw new Error('ONSHAPE_IN: the folder fetch.ts wrote');
+  const baseline = readBaseline(process.env.ONSHAPE_BASELINE);
   const t0 = performance.now();
   const input = new Input(resolve(dir));
   const out = resolve(process.env.ONSHAPE_OUT ?? join(dir, 'trymesh'));
@@ -33,7 +36,7 @@ test('convert', async () => {
   const document = meta.type === 'ASSEMBLY' ? await new AssemblyConverter(input, report, overrides).root() : (await convertStudio(input, meta.element, report, overrides)).document;
   const seconds = (performance.now() - t0) / 1000;
   mkdirSync(out, { recursive: true });
-  const file = join(out, `${sane(meta.name)}.json`);
+  const file = join(out, documentFile(meta.name));
   writeFileSync(file, JSON.stringify(document));
 
   // the document as a fresh engine loads it, and a section for a look
@@ -103,8 +106,8 @@ test('convert', async () => {
     probe,
   };
   writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 1));
-  if (process.env.ONSHAPE_BASELINE) {
-    const c = compareSummaries(JSON.parse(readFileSync(resolve(process.env.ONSHAPE_BASELINE), 'utf8')), summary);
+  if (baseline) {
+    const c = compareSummaries(baseline, summary);
     report.section('Against the baseline');
     report.note(`strict: ${c.strict.length ? '' : 'no difference'}`);
     for (const l of c.strict) report.note(`  ${l}`);

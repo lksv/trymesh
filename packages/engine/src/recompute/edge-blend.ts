@@ -1131,10 +1131,11 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
 // ---------------------------------------------------------------- the union of the tools
 
 // The union of the tools of a chamfer or fillet, or of the parts inside their wedges. Tools that
-// may touch (their boxes grown by BLEND_APART bands overlap, transitively) form a group, which the
-// kernel unites one tool after another in the order of the list, as before; the groups are then
-// put side by side in one mesh without the kernel, in the order of their first tools, which for
-// solids apart is their union (ports.md, guarantee 5). One group is the chain of before to the bit.
+// may touch (their boxes, each grown by BLEND_APART bands, overlap; transitively) form a group,
+// which the kernel unites one tool after another in the order of the list, as before; the groups
+// are then put side by side in one mesh without the kernel, in the order of their first tools:
+// their boxes are more than 2 · 10⁻³ D apart, and boxes more than 10⁻⁴ D apart are the solids side
+// by side in a union (ports.md, guarantee 5). One group is the chain of before to the bit.
 // The chain over the whole list fed the kernel about n²/2 tools for n tools apart (49 holes: the
 // unions 8.9 s of the chamfer's 9.2 s). Pairs, level by level, were tried and dropped: a union of
 // two unions touches flush at several places at once, and at a corner of three edges the restore of

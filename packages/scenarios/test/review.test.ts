@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { XY, addExtrude, addSketch, batch, cap, circle, constrain, dimension, expectAllOk, extrude, faceBox, faceNames, newEngine, onFace, rectLoop, rectangle, run, side, status, volume } from './kit';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
-import { booleanOfBodies, precisionOf, sheetTriangles, volumeSlack } from '../../engine/src/recompute/body-boolean';
+import { bandOf, booleanOfBodies, precisionOf, sheetTriangles, volumeSlack } from '../../engine/src/recompute/body-boolean';
+import { BLEND_APART } from '../../engine/src/recompute/tool-edge';
 import { uniteTools } from '../../engine/src/recompute/edge-blend';
 import { isMoveProblem, movedOutwards } from '../../engine/src/recompute/moved-body';
 import { volumeOf as volumeOf56 } from '../../engine/src/solid';
@@ -2619,5 +2620,70 @@ describe('the reviews of 2026-11-30: the union of the tools of a chamfer or fill
       const xs = chain.flatMap((leaf) => [...leaf.positions].filter((_, i) => i % 3 === 0));
       expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(15);
     }
+  });
+
+  it('R-P2.3: the margin: tools within the reach of the kernel, and up to twice the margin, are united by it; farther apart they are put side by side', () => {
+    // a box with the face numbers base … base + 5 (a tool is any closed solid with numbers of its own)
+    const cube = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, base: number): Solid => {
+      const p = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+      const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+      return {
+        positions: Float32Array.from(p.flat()),
+        triangles: Uint32Array.from(quads.flatMap((q) => [q[0], q[1], q[2], q[0], q[2], q[3]])),
+        faceIds: Uint32Array.from(quads.flatMap((_, f) => [base + f, base + f])),
+      };
+    };
+    // the shells of a mesh: its parts joined by shared vertices
+    const shells = (s: Solid): number => {
+      const root = Array.from({ length: s.positions.length / 3 }, (_, i) => i);
+      const find = (i: number): number => {
+        while (root[i] !== i) i = root[i] = root[root[i]];
+        return i;
+      };
+      for (let t = 0; t < s.triangles.length; t += 3) for (let k = 1; k < 3; k++) root[find(s.triangles[t + k])] = find(s.triangles[t]);
+      return new Set([...s.triangles].map(find)).size;
+    };
+    let calls = 0;
+    const counting: SolidKernel = {
+      ...kernel56,
+      boolean: (op, a, b) => {
+        if (op === 'union') calls++;
+        return kernel56.boolean(op, a, b);
+      },
+    };
+    // two boxes 10 mm wide facing each other across a gap along x (`flat`: plates 1 mm high, their
+    // tops in one plane), at x0
+    const pair = (x0: number, gap: number, flat: boolean): [Solid, Solid] => [cube(x0, 0, 0, x0 + 10, 10, flat ? 1 : 10, 10), cube(x0 + 10 + gap, 0, 0, x0 + 20 + gap, 10, flat ? 1 : 10, 20)];
+    for (const x0 of [0, 1000])
+      for (const flat of [false, true]) {
+        const band = bandOf(...pair(x0, 0, flat)); // 10⁻⁵ D, the kernel's tolerance of one plane
+        const what = (gap: number): string => `${flat ? 'plates' : 'boxes'} at ${x0}, ${gap / band} bands apart`;
+        const unite = (gap: number) => {
+          const [a, b] = pair(x0, gap, flat);
+          calls = 0;
+          return { a, b, now: uniteTools([a, b], counting) as Solid, calls, margin: BLEND_APART * bandOf(a, b) };
+        };
+        // under the kernel's tolerance the kernel fuses them: one shell, as the chain made it
+        const fused = unite(0.25 * band);
+        expect(fused.calls, what(0.25 * band)).toBe(1);
+        expect(shells(fused.now), what(0.25 * band)).toBe(1);
+        // within the reach of the adapter (it takes faces in one plane up to 8 bands apart as
+        // flush), at the promise of the port (10 bands), at ten times that (10⁻³ D), and just under
+        // twice the margin: the kernel unites them, whatever it makes of them, as the chain did
+        for (const gap of [0.25, 2, 8, 10, 100].map((n) => n * band).concat(1.9 * BLEND_APART * band)) {
+          const { a, b, now, calls: made, margin } = unite(gap);
+          expect(made, what(gap)).toBe(1);
+          expect(gap, what(gap)).toBeLessThan(2 * margin);
+          const chain = kernel56.boolean('union', a, b);
+          expect([now.positions, now.triangles, now.faceIds], what(gap)).toEqual([chain.positions, chain.triangles, chain.faceIds]);
+        }
+        // just over twice the margin (each box is grown by it): side by side, without the kernel
+        const gap = 2.1 * BLEND_APART * band;
+        const { a, b, now, calls: made, margin } = unite(gap);
+        expect(gap, what(gap)).toBeGreaterThan(2 * margin);
+        expect(made, what(gap)).toBe(0);
+        expect(shells(now), what(gap)).toBe(2);
+        expect(volumeOf56(now), what(gap)).toBeCloseTo(volumeOf56(a) + volumeOf56(b), 6);
+      }
   });
 });

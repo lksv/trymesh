@@ -8,45 +8,61 @@
 // Needs ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY (API keys of the account), ONSHAPE_API
 // (default https://cad.onshape.com). Only Node built-ins; Node 23.6+ runs the file as it is.
 // A file that is already in the output folder is not downloaded again, so a run that stopped on the
-// rate limit can be repeated.
+// rate limit can be repeated; a folder that holds the download of another element (or of another
+// version or workspace) is refused.
+//
+// The download runs only when node starts this file; a test imports the functions.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const [url, out] = process.argv.slice(2);
-if (!url || !out) {
-  console.error('usage: node tools/onshape/fetch.ts <onshape url> <output folder>');
-  process.exit(2);
-}
+const [url = '', out = ''] = process.argv.slice(2);
 const API = process.env.ONSHAPE_API ?? 'https://cad.onshape.com';
 const AUTH = 'Basic ' + Buffer.from(`${process.env.ONSHAPE_ACCESS_KEY}:${process.env.ONSHAPE_SECRET_KEY}`).toString('base64');
 const m = /documents\/([0-9a-f]+)\/([wvm])\/([0-9a-f]+)\/e\/([0-9a-f]+)/.exec(url);
-if (!m) throw new Error(`not an URL of an Onshape element: ${url}`);
-const [, did, wvmKind, wvmId, eid] = m;
+const [, did, wvmKind, wvmId, eid] = m ?? [];
 const WVM = `${wvmKind}/${wvmId}`;
+
+// Which of the two keys is not set, as a message that names the variables; undefined when both are.
+export function missingKeys(env: Record<string, string | undefined>): string | undefined {
+  const missing = ['ONSHAPE_ACCESS_KEY', 'ONSHAPE_SECRET_KEY'].filter((k) => !env[k]);
+  return missing.length ? `set ${missing.join(' and ')} (the API keys of the account, from the developer portal of Onshape)` : undefined;
+}
+
+// Why the output folder cannot take this download: it holds the download of another document,
+// version or workspace, or element (`meta.json` of the earlier run), whose cached files would be
+// read as this one's. Undefined for an empty folder or the same download (a run repeated). A run
+// that stopped before it knew its element left a `meta.json` without one: what it has is compared.
+export function folderProblem(earlier: { document?: string; wvm?: string; element?: string } | undefined, now: { document: string; wvm: string; element: string }, folder: string): string | undefined {
+  if (!earlier) return undefined;
+  const differs = (['document', 'wvm', 'element'] as const).filter((k) => earlier[k] !== undefined && earlier[k] !== now[k]);
+  return differs.length ? `${folder} holds the download of another element (${differs.map((k) => `${k} ${earlier[k]}, not ${now[k]}`).join('; ')}); use another folder` : undefined;
+}
 
 // ---------------------------------------------------------------- requests
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Onshape answers 429 when a rate limit is reached; the FeatureScript endpoint has a budget of its
 // own that runs out long before the others, and its cool-down can take tens of minutes.
-// An export (STL) answers with a redirect to another host; fetch drops the Authorization header on
-// such a redirect, so redirects are followed here, with the header.
-async function request(path: string, init: { method?: string; body?: unknown; accept?: string } = {}): Promise<Response> {
+// An export (STL) answers with a redirect to another host of Onshape; fetch drops the Authorization
+// header on such a redirect, so redirects are followed here: with the header to a host the keys
+// are for (`sendsKeys`), without it elsewhere.
+export async function request(path: string, init: { method?: string; body?: unknown; accept?: string } = {}): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
-    let target = API + path;
+    let hop: Hop = { url: API + path, method: init.method ?? 'GET', body: init.body ? JSON.stringify(init.body) : undefined };
     let res: Response;
     for (let hops = 0; ; hops++) {
-      res = await fetch(target, {
-        method: init.method ?? 'GET',
-        headers: { Authorization: AUTH, Accept: init.accept ?? 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
-        body: init.body ? JSON.stringify(init.body) : undefined,
+      res = await fetch(hop.url, {
+        method: hop.method,
+        headers: { ...(sendsKeys(hop.url, API) ? { Authorization: AUTH } : {}), Accept: init.accept ?? 'application/json', ...(hop.body ? { 'Content-Type': 'application/json' } : {}) },
+        body: hop.body,
         redirect: 'manual',
         signal: AbortSignal.timeout(120_000),
       });
-      const location = res.headers.get('location');
-      if (res.status < 300 || res.status >= 400 || !location || hops > 5) break;
-      target = new URL(location, target).toString();
+      const next = nextHop(hop, res.status, res.headers.get('location'));
+      if (!next || hops > 5) break;
+      hop = next;
     }
     if (res.status !== 429 || attempt >= 10) {
       if (!res.ok) throw new Error(`${res.status} ${path}: ${(await res.text()).slice(0, 300)}`);
@@ -56,6 +72,20 @@ async function request(path: string, init: { method?: string; body?: unknown; ac
     console.error(`rate limit, waiting ${Math.round(wait / 1000)} s (${path.slice(0, 80)})`);
     await sleep(wait);
   }
+}
+// The keys go only over https, to the host of the API or a host of Onshape.
+export function sendsKeys(target: string, api: string): boolean {
+  const u = new URL(target);
+  const host = u.hostname.toLowerCase();
+  return u.protocol === 'https:' && (host === new URL(api).hostname.toLowerCase() || host === 'onshape.com' || host.endsWith('.onshape.com'));
+}
+// A request and where a redirect sends it: a 303 is followed with GET and no body, any other
+// redirect with the same method and body. Undefined when the answer is no redirect.
+export interface Hop { url: string; method: string; body?: string }
+export function nextHop(hop: Hop, status: number, location: string | null): Hop | undefined {
+  if (status < 300 || status >= 400 || !location) return undefined;
+  const url = new URL(location, hop.url).toString();
+  return status === 303 ? { url, method: 'GET' } : { ...hop, url };
 }
 const getJson = async (path: string) => (await request(path)).json();
 function save(file: string, data: unknown) {
@@ -135,7 +165,9 @@ function(context is Context, queries) {
   }
   return { "ids" : out, "created" : created, "parts" : parts };
 }`;
-const dumpScript = (ids: string[], features: string[]) => DUMP.replace('IDS', JSON.stringify(ids)).replace('FEATURES', JSON.stringify(features));
+// One pass with a function: an ID is put in as it is (no `$` patterns), and no placeholder is looked
+// for inside what was put in.
+export const dumpScript = (ids: string[], features: string[]) => DUMP.replace(/\b(IDS|FEATURES)\b/g, (w) => JSON.stringify(w === 'IDS' ? ids : features));
 const queryIds = (f: any): string[] =>
   (f.parameters ?? []).filter((p: any) => p.btType.startsWith('BTMParameterQueryList') && p.parameterId !== 'parts').flatMap((p: any) => p.queries.flatMap((q: any) => q.deterministicIds ?? []));
 
@@ -158,56 +190,79 @@ async function dump(studio: string, features: any[]) {
 
 // ---------------------------------------------------------------- the document
 
-const elements: any[] = await cached('elements.json', () => getJson(`/api/v10/documents/d/${did}/${WVM}/elements`));
-const root = elements.find((e) => e.id === eid);
-if (!root) throw new Error(`the document has no element ${eid}`);
-save('meta.json', { url, document: did, wvm: WVM, element: eid, name: root.name, type: root.elementType, fetched: new Date().toISOString() });
-
-const studios = new Set<string>();
-const external = new Map<string, any>(); // key -> part instance of another document
-const partKey = (i: any) => createHash('sha1').update(JSON.stringify([i.documentId, i.documentVersion ?? i.documentMicroversion, i.elementId, i.partId, i.configuration ?? 'default'])).digest('hex').slice(0, 12);
-if (root.elementType === 'ASSEMBLY') {
-  const asm = await cached('assembly.json', () => getJson(`/api/v10/assemblies/d/${did}/${WVM}/e/${eid}?includeMateFeatures=true&includeMateConnectors=true&includeNonSolids=false`));
-  for (const i of [...asm.rootAssembly.instances, ...asm.subAssemblies.flatMap((s: any) => s.instances)]) {
-    if (i.type !== 'Part' || i.suppressed) continue;
-    if (i.documentId === did) studios.add(i.elementId);
-    else external.set(partKey(i), i);
+async function main() {
+  if (!url || !out) {
+    console.error('usage: node tools/onshape/fetch.ts <onshape url> <output folder>');
+    process.exit(2);
   }
-} else if (root.elementType === 'PARTSTUDIO') studios.add(eid);
-else throw new Error(`the element is a ${root.elementType}; an assembly or a part studio is expected`);
-
-// variable studios: their variables become parameters
-for (const e of elements.filter((e) => e.elementType === 'VARIABLESTUDIO')) await cached(`variables/${e.id}.json`, () => getJson(`/api/v10/variables/d/${did}/${WVM}/e/${e.id}/variables`));
-
-// part studios, with the studios they derive from (`importDerived`; namespace `e<element>::m<microversion>`)
-const queue = [...studios];
-while (queue.length) {
-  const s = queue.shift()!;
-  const features = (await cached(`studios/${s}/features.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/features`))).features as any[];
-  for (const f of features.filter((f) => f.featureType === 'importDerived')) {
-    const ns: string = f.parameters.find((p: any) => p.parameterId === 'buildFunction')?.namespace ?? '';
-    const src = /^e([0-9a-f]+)::/.exec(ns)?.[1];
-    if (src && !studios.has(src)) { studios.add(src); queue.push(src); }
-    if (!src) console.error(`${s}: ${f.name} derives from another document (${ns}); not supported`);
+  const keys = missingKeys(process.env);
+  if (keys) {
+    console.error(keys);
+    process.exit(2);
   }
-}
-for (const s of studios) {
-  const name = elements.find((e) => e.id === s)?.name;
-  console.error(`part studio ${name}`);
-  const features = (await cached(`studios/${s}/features.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/features`))).features as any[];
-  await cached(`studios/${s}/sketches.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/sketches?includeGeometry=true`));
-  await cached(`studios/${s}/parts.json`, () => getJson(`/api/v10/parts/d/${did}/${WVM}/e/${s}`));
-  await cached(`studios/${s}/mass.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/massproperties?massAsGroup=false&useMassPropertyOverrides=false`));
-  await cached(`studios/${s}/fs.json`, () => dump(s, features));
+  if (!m) throw new Error(`not an URL of an Onshape element: ${url}`);
+  const folder = folderProblem(have('meta.json') ? JSON.parse(readFileSync(join(out, 'meta.json'), 'utf8')) : undefined, { document: did, wvm: WVM, element: eid }, out);
+  if (folder) {
+    console.error(folder);
+    process.exit(2);
+  }
+
+  // Before the first file is cached the folder is marked as this document's: a run that stops on
+  // the next lines (an element the document does not have) must not leave files nothing names.
+  if (!have('meta.json')) save('meta.json', { url, document: did, wvm: WVM });
+  const elements: any[] = await cached('elements.json', () => getJson(`/api/v10/documents/d/${did}/${WVM}/elements`));
+  const root = elements.find((e) => e.id === eid);
+  if (!root) throw new Error(`the document has no element ${eid}`);
+  save('meta.json', { url, document: did, wvm: WVM, element: eid, name: root.name, type: root.elementType, fetched: new Date().toISOString() });
+
+  const studios = new Set<string>();
+  const external = new Map<string, any>(); // key -> part instance of another document
+  const partKey = (i: any) => createHash('sha1').update(JSON.stringify([i.documentId, i.documentVersion ?? i.documentMicroversion, i.elementId, i.partId, i.configuration ?? 'default'])).digest('hex').slice(0, 12);
+  if (root.elementType === 'ASSEMBLY') {
+    const asm = await cached('assembly.json', () => getJson(`/api/v10/assemblies/d/${did}/${WVM}/e/${eid}?includeMateFeatures=true&includeMateConnectors=true&includeNonSolids=false`));
+    for (const i of [...asm.rootAssembly.instances, ...asm.subAssemblies.flatMap((s: any) => s.instances)]) {
+      if (i.type !== 'Part' || i.suppressed) continue;
+      if (i.documentId === did) studios.add(i.elementId);
+      else external.set(partKey(i), i);
+    }
+  } else if (root.elementType === 'PARTSTUDIO') studios.add(eid);
+  else throw new Error(`the element is a ${root.elementType}; an assembly or a part studio is expected`);
+
+  // variable studios: their variables become parameters
+  for (const e of elements.filter((e) => e.elementType === 'VARIABLESTUDIO')) await cached(`variables/${e.id}.json`, () => getJson(`/api/v10/variables/d/${did}/${WVM}/e/${e.id}/variables`));
+
+  // part studios, with the studios they derive from (`importDerived`; namespace `e<element>::m<microversion>`)
+  const queue = [...studios];
+  while (queue.length) {
+    const s = queue.shift()!;
+    const features = (await cached(`studios/${s}/features.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/features`))).features as any[];
+    for (const f of features.filter((f) => f.featureType === 'importDerived')) {
+      const ns: string = f.parameters.find((p: any) => p.parameterId === 'buildFunction')?.namespace ?? '';
+      const src = /^e([0-9a-f]+)::/.exec(ns)?.[1];
+      if (src && !studios.has(src)) { studios.add(src); queue.push(src); }
+      if (!src) console.error(`${s}: ${f.name} derives from another document (${ns}); not supported`);
+    }
+  }
+  for (const s of studios) {
+    const name = elements.find((e) => e.id === s)?.name;
+    console.error(`part studio ${name}`);
+    const features = (await cached(`studios/${s}/features.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/features`))).features as any[];
+    await cached(`studios/${s}/sketches.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/sketches?includeGeometry=true`));
+    await cached(`studios/${s}/parts.json`, () => getJson(`/api/v10/parts/d/${did}/${WVM}/e/${s}`));
+    await cached(`studios/${s}/mass.json`, () => getJson(`/api/v10/partstudios/d/${did}/${WVM}/e/${s}/massproperties?massAsGroup=false&useMassPropertyOverrides=false`));
+    await cached(`studios/${s}/fs.json`, () => dump(s, features));
+  }
+
+  // parts of other documents (standard content, bought parts): an STL each, in the frame of its studio
+  for (const [key, i] of external) {
+    if (have(`stl/${key}.stl`)) continue;
+    const v = i.documentVersion ? `v/${i.documentVersion}` : `m/${i.documentMicroversion}`;
+    const q = new URLSearchParams({ units: 'millimeter', mode: 'binary', configuration: i.configuration ?? 'default', linkDocumentId: did });
+    const res = await request(`/api/v10/parts/d/${i.documentId}/${v}/e/${i.elementId}/partid/${encodeURIComponent(i.partId)}/stl?${q}`, { accept: 'application/vnd.onshape.v1+octet-stream' });
+    save(`stl/${key}.stl`, new Uint8Array(await res.arrayBuffer()));
+    console.error(`stl ${i.name}`);
+  }
+  console.error(`done: ${studios.size} part studios, ${external.size} parts of other documents`);
 }
 
-// parts of other documents (standard content, bought parts): an STL each, in the frame of its studio
-for (const [key, i] of external) {
-  if (have(`stl/${key}.stl`)) continue;
-  const v = i.documentVersion ? `v/${i.documentVersion}` : `m/${i.documentMicroversion}`;
-  const q = new URLSearchParams({ units: 'millimeter', mode: 'binary', configuration: i.configuration ?? 'default', linkDocumentId: did });
-  const res = await request(`/api/v10/parts/d/${i.documentId}/${v}/e/${i.elementId}/partid/${encodeURIComponent(i.partId)}/stl?${q}`, { accept: 'application/vnd.onshape.v1+octet-stream' });
-  save(`stl/${key}.stl`, new Uint8Array(await res.arrayBuffer()));
-  console.error(`stl ${i.name}`);
-}
-console.error(`done: ${studios.size} part studios, ${external.size} parts of other documents`);
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

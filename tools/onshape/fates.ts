@@ -3,7 +3,7 @@
 // comparator.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import type { Command, Id } from '../../packages/engine/src/index';
 
 // The fate of an Onshape constraint, final only after the last step of its sketch.
@@ -235,6 +235,12 @@ export interface Comparison {
 }
 
 const near = (a: number | null | undefined, b: number | null | undefined, tol: number) => typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
+
+// The baseline of a run (ONSHAPE_BASELINE), read when the run starts: it may be the summary.json the
+// run replaces (the summary of the last run in the same output folder).
+export function readBaseline(file: string | undefined): Summary | undefined {
+  return file ? JSON.parse(readFileSync(resolve(file), 'utf8')) : undefined;
+}
 
 // Compares a run's summary with a baseline's, by scope (design of 6h, "The report and summary.json").
 export function compareSummaries(base: Summary, run: Summary): Comparison {

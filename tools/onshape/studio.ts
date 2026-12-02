@@ -1,8 +1,8 @@
 // An Onshape part studio as a document of trymesh, in the frame of the studio: sketches, extrusions,
 // chamfers and fillets; derived sketches are copied in. The document says which of its bodies is
 // which Onshape part, for the insertions of the assembly.
-import { type Engine, type EdgeName, type Id, type PlaneRef, type RegionRef, faceKey } from '../../packages/engine/src/index';
-import { type Input, type Report, type V3, dot, exec, expression, near, newEngine, numberOr, sane, settings, sub } from './common';
+import { type Engine, type EdgeName, type Id, type PlaneRef, type RegionRef, expressionValue, faceKey } from '../../packages/engine/src/index';
+import { type Input, type Report, type V3, dot, exec, expression, near, newEngine, numberOr, sane, setVariables, settings, sub } from './common';
 import { type BoundaryEdge, type FaceCandidate, type OnshapeFace, extentFor, faceOf } from './extent-start';
 import { type IdClass, StudioOperations } from './operands';
 import { parametersNamed } from './probe';
@@ -40,7 +40,22 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
   const sketchesOf = (s: string) => input.json(`studios/${s}/sketches.json`).sketches as any[];
   const dump = input.json(`studios/${eid}/fs.json`);
   const parts = input.json(`studios/${eid}/parts.json`) as any[];
-  for (const v of input.variables()) exec(engine, report, { type: 'setParameter', name: v.name, expr: v.expr }, `parameter ${v.name}`);
+  setVariables(engine, report, input);
+  // The ID of a feature: `base`, or with a suffix when the document has a feature of that ID already
+  // (two Onshape names that sanitize alike, `Front A` and `Front_A`, or a name that sanitizes to an
+  // ID derived from another's).
+  const fresh = (base: Id): Id => {
+    const taken = (x: Id) => engine.getState().document.features.some((g) => g.id === x);
+    let id = base;
+    for (let n = 2; taken(id); n++) id = `${base}_${n}`;
+    return id;
+  };
+  // The value of a quantity of a feature over the parameters, where the converter computes with it;
+  // undefined when its expression does not convert or has no value.
+  const valueOf = (P: any, k: string): number | undefined => {
+    const e = expression(P[k]?.expression);
+    return e === undefined ? undefined : expressionValue(e, engine.getState().document.parameters);
+  };
 
   // planes: a base plane, or a plane feature offset from one (one per offset)
   const planes = new Map<string, PlaneRef>();
@@ -48,7 +63,9 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
     if (Math.abs(f.offset) < 1e-9) return { kind: 'base', plane: f.base.plane };
     const key = `${f.base.plane}:${f.offset.toFixed(6)}`;
     if (!planes.has(key)) {
-      const id = `plane_${f.base.plane}_${String(Math.round(f.offset * 1000) / 1000).replace('-', 'm').replace('.', '_')}`;
+      // the ID from the offset to three decimals, as it always was; two planes the key tells apart
+      // within those (0.0003 mm apart) are two IDs by the suffix of `fresh`
+      const id = fresh(`plane_${f.base.plane}_${String(Math.round(f.offset * 1000) / 1000).replace('-', 'm').replace('.', '_')}`);
       exec(engine, report, { type: 'addFeature', feature: { id, name: `${f.base.plane} ${f.offset}`, suppressed: false, type: 'plane', base: { kind: 'base', plane: f.base.plane }, offset: f.offset } as any }, `plane ${key}`);
       planes.set(key, { kind: 'plane', feature: id });
     }
@@ -93,7 +110,7 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
     const val = (k: string) => P[k]?.value;
     const num = (k: string) => { const e = expression(P[k]?.expression); return e === undefined ? undefined : numberOr(e); };
     const name = `${f.name}`;
-    const id = sane(f.name);
+    const id = fresh(sane(f.name));
     const hook = overrides[studioName]?.[f.name];
     if (hook && hook({ engine, report, feature: f, id, sketches, bodies, dump, planeOf: planeOf as any }) !== false) continue;
     if (f.suppressed) { report.note(`${name}: suppressed in Onshape, left out`); continue; }
@@ -123,9 +140,9 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
             const g = srcFeatures.find((y) => y.featureId === cls.feature);
             if (!g) continue;
             report.note(`${name}: "${g.name}" of "${input.elementName(src)}" copied as a helper: the derived sketch is held on it`);
-            sketchFrom(f.featureId, `${id}_${sane(g.name)}`, `${name} (${input.elementName(src)}: ${g.name}, a helper)`, g, sketchesOf(src).find((y) => y.featureId === g.featureId), `helper:${g.featureId}`, { studio: studioName, ops: srcOps, helper: true, onshapeRegions: srcCreated[g.featureId]?.faces?.length, derivedFrom: `${input.elementName(src)}/${g.featureId}`, sketchesFor: sketchesFor(src), sketchOf }, [`${src}:${g.featureId}`]);
+            sketchFrom(f.featureId, fresh(`${id}_${sane(g.name)}`), `${name} (${input.elementName(src)}: ${g.name}, a helper)`, g, sketchesOf(src).find((y) => y.featureId === g.featureId), `helper:${g.featureId}`, { studio: studioName, ops: srcOps, helper: true, onshapeRegions: srcCreated[g.featureId]?.faces?.length, derivedFrom: `${input.elementName(src)}/${g.featureId}`, sketchesFor: sketchesFor(src), sketchOf }, [`${src}:${g.featureId}`]);
           }
-          sketchFrom(f.featureId, `${id}_${sane(sf.name)}`, `${name} (${input.elementName(src)}: ${sf.name})`, sf, sketchesOf(src).find((s) => s.featureId === sf.featureId), f.featureId, { studio: studioName, ops: srcOps, helper: false, onshapeRegions: srcCreated[sf.featureId]?.faces?.length, derivedFrom: `${input.elementName(src)}/${sf.featureId}`, sketchesFor: sketchesFor(src), sketchOf }, [`${src}:${sf.featureId}`, `${eid}:derived:${f.featureId}`]);
+          sketchFrom(f.featureId, fresh(`${id}_${sane(sf.name)}`), `${name} (${input.elementName(src)}: ${sf.name})`, sf, sketchesOf(src).find((s) => s.featureId === sf.featureId), f.featureId, { studio: studioName, ops: srcOps, helper: false, onshapeRegions: srcCreated[sf.featureId]?.faces?.length, derivedFrom: `${input.elementName(src)}/${sf.featureId}`, sketchesFor: sketchesFor(src), sketchOf }, [`${src}:${sf.featureId}`, `${eid}:derived:${f.featureId}`]);
         }
         report.note(`${name}: sketches derived from "${input.elementName(src)}" copied in`);
         break;
@@ -166,13 +183,21 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
     const frame = [...bySketch.keys()][0].frame;
     const along = (p: V3) => dot(sub(p, frame.origin), frame.normal);
     let start = 0;
+    let startExpr: string | undefined; // the start as an expression of the parameters, when Onshape gives it so
     let startEntity: any; // the Onshape face the extrusion starts at
     if (val('startOffset')) {
       if (val('startOffsetBound') === 'ENTITY') {
         const e = at.ids[P.startOffsetEntity.queries[0].deterministicIds[0]];
         start = along(e.plane?.origin ?? e.a);
         startEntity = { id: P.startOffsetEntity.queries[0].deterministicIds[0], e };
-      } else start = (val('startOffsetOppositeDirection') ? -1 : 1) * Number(num('startOffsetDistance'));
+      } else {
+        const distance = valueOf(P, 'startOffsetDistance');
+        if (distance === undefined) { report.note(`${name}: the start offset \`${P.startOffsetDistance?.expression}\` has no value, left out`); return; }
+        const opposite = !!val('startOffsetOppositeDirection');
+        start = (opposite ? -1 : 1) * distance;
+        const e = num('startOffsetDistance');
+        if (typeof e === 'string') startExpr = opposite ? `-(${e})` : e;
+      }
     }
     const dir = val('oppositeDirection') ? -1 : 1;
     const depth = num('depth');
@@ -206,6 +231,7 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
         dir,
         s,
         start: bothSides ? 0 : start,
+        startExpr: bothSides ? undefined : startExpr,
         depth,
         from: useFrom ? from : undefined,
         end: { plane: useEnd ? endFace : undefined, level: endLevel },
@@ -223,7 +249,9 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
         const did = P.endBoundEntityFace.queries[0]?.deterministicIds?.[0];
         const e = at.ids[did];
         if (!e?.plane) { report.note(`${name}: up to a face that is not planar, left out`); return; }
-        const gap = val('hasOffset') ? (val('offsetOppositeDirection') ? -1 : 1) * Number(num('offsetDistance')) : 0;
+        const offset = val('hasOffset') ? valueOf(P, 'offsetDistance') : 0;
+        if (offset === undefined) { report.note(`${name}: the offset from the face \`${P.offsetDistance?.expression}\` has no value, left out`); return; }
+        const gap = (val('offsetOppositeDirection') ? -1 : 1) * offset;
         endLevel = along(e.plane.origin) - gap;
         const found = gap === 0 ? trymeshFace(did, e) : { reason: 'an offset from the face is not converted' };
         if ('ref' in found) endFace = found.ref;
@@ -280,12 +308,12 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
     const extent = extentOf(useFrom, useEnd);
     let k = 0;
     for (const [conv, refs] of bySketch) {
-      const fid = bySketch.size === 1 ? id : `${id}_${k++}`;
+      const fid = bySketch.size === 1 ? id : fresh(`${id}_${k++}`);
       // One extrusion of Onshape with the operation new makes a part of every separate piece; trymesh
       // makes one body: an extrusion per group of touching regions, matched to the parts by bounds.
       const groups = operation === 'new' && created.length > 1 ? groupsOf(conv, refs) : [{ refs, centre: undefined }];
       for (const [j, g] of groups.entries()) {
-        const gid = groups.length === 1 ? fid : `${fid}_${j + 1}`;
+        const gid = groups.length === 1 ? fid : fresh(`${fid}_${j + 1}`);
         const feature = featureOf(gid, groups.length === 1 ? f.name : `${f.name} (${j + 1})`, conv, g.refs, extent);
         if (!exec(engine, report, { type: 'addFeature', feature: feature as any }, name)) continue;
         made.set(f.featureId, [...(made.get(f.featureId) ?? []), gid]);
@@ -422,7 +450,7 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
     const keptAll: EdgeName[] = [];
     for (const [body, edges] of byBody) {
       const make = (fid: Id, list: EdgeName[]) => ({ id: fid, name: f.name, suppressed: false, type: f.featureType, body, edges: list, ...(isChamfer ? { distance: size } : { radius: size }) }) as any;
-      const fid = byBody.size === 1 ? id : `${id}_${k++}`;
+      const fid = byBody.size === 1 ? id : fresh(`${id}_${k++}`);
       const ok = (fid2: Id) => engine.getState().evaluation.features[fid2]?.status === 'ok';
       if (exec(engine, report, { type: 'addFeature', feature: make(fid, edges) }, name) && ok(fid)) { report.note(`${name}: ${edges.length} edge(s) of ${body}`); converted.push(...edges); continue; }
       const why = engine.getState().evaluation.features[fid]?.error;
@@ -431,7 +459,7 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
       const keptEdges: EdgeName[] = [];
       const reasons = new Set<string>();
       edges.forEach((edge, j) => {
-        const one = `${fid}_e${j + 1}`;
+        const one = fresh(`${fid}_e${j + 1}`);
         if (exec(engine, report, { type: 'addFeature', feature: make(one, [edge]) }, name) && ok(one)) { kept++; keptEdges.push(edge); }
         else { const e = engine.getState().evaluation.features[one]?.error; if (e) reasons.add(`${e.code}: ${e.message}`); engine.execute({ type: 'removeFeature', id: one }); }
       });

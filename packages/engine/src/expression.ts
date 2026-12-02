@@ -532,21 +532,9 @@ export function evaluateParameters(parameters: readonly Parameter[]): Environmen
     const parsed = parse(expr);
     uses.set(name, parsed.ok ? parsed.parsed.names.filter((used) => exprs.has(used)) : []);
   }
-  // A parameter is on a cycle when it can be reached from itself.
-  const onCycle = (start: string): boolean => {
-    const seen = new Set<string>();
-    const queue = [...(uses.get(start) as string[])];
-    while (queue.length > 0) {
-      const name = queue.pop() as string;
-      if (name === start) return true;
-      if (seen.has(name)) continue;
-      seen.add(name);
-      queue.push(...(uses.get(name) as string[]));
-    }
-    return false;
-  };
+  const cyclic = onCycles(uses);
   const done = new Map<string, ParameterResult>();
-  for (const name of exprs.keys()) if (onCycle(name)) done.set(name, { ok: false, error: { code: 'cycle', message: `parameter "${name}" depends on itself` } });
+  for (const name of exprs.keys()) if (cyclic.has(name)) done.set(name, { ok: false, error: { code: 'cycle', message: `parameter "${name}" depends on itself` } });
   const evaluate = (name: string): void => {
     const outcome = run(exprs.get(name) as string, 'number', (used, position) => {
       const value = done.get(used);
@@ -567,8 +555,12 @@ export function evaluateParameters(parameters: readonly Parameter[]): Environmen
       }
       const pending = uses.get(top.name) as string[];
       while (top.next < pending.length && done.has(pending[top.next])) top.next++;
-      if (top.next < pending.length) path.push({ name: pending[top.next++], next: 0 });
-      else {
+      if (top.next < pending.length) {
+        // The path holds a parameter once, those on a cycle being done before the walk. A path as
+        // long as the table that still grows is a cycle `onCycles` missed, and would grow for ever.
+        if (path.length >= exprs.size) throw new Error(`the parameter "${top.name}" lies on a cycle that was not found`);
+        path.push({ name: pending[top.next++], next: 0 });
+      } else {
         evaluate(top.name);
         path.pop();
       }
@@ -577,6 +569,55 @@ export function evaluateParameters(parameters: readonly Parameter[]): Environmen
   const environment: Environment = Object.fromEntries(parameters.map((p) => [p.name, done.get(p.name) as ParameterResult]));
   environments.set(parameters, environment);
   return environment;
+}
+
+// The parameters that can be reached from themselves: the members of a strongly connected component
+// of more than one, and those that use themselves. One pass of Tarjan's algorithm with its own stack;
+// a search from each parameter apart cost the square of the length of a chain (the reviews of
+// 2026-11-30). `uses` holds every parameter as a key and only parameters in its lists.
+function onCycles(uses: ReadonlyMap<string, readonly string[]>): Set<string> {
+  const index = new Map<string, number>(); // order of discovery
+  const low = new Map<string, number>(); // the lowest index reachable that is still on `open`
+  const open: string[] = []; // visited, component not closed yet
+  const isOpen = new Set<string>();
+  const cyclic = new Set<string>();
+  const enter = (name: string): void => {
+    const at = index.size;
+    index.set(name, at);
+    low.set(name, at);
+    open.push(name);
+    isOpen.add(name);
+  };
+  for (const root of uses.keys()) {
+    if (index.has(root)) continue;
+    enter(root);
+    const path: { name: string; next: number }[] = [{ name: root, next: 0 }];
+    while (path.length > 0) {
+      const top = path[path.length - 1];
+      const used = uses.get(top.name) as readonly string[];
+      if (top.next < used.length) {
+        const name = used[top.next++];
+        if (!index.has(name)) {
+          enter(name);
+          path.push({ name, next: 0 });
+        } else if (isOpen.has(name)) low.set(top.name, Math.min(low.get(top.name) as number, index.get(name) as number));
+        continue;
+      }
+      path.pop();
+      const lowest = low.get(top.name) as number;
+      if (path.length > 0) {
+        const parent = path[path.length - 1].name;
+        low.set(parent, Math.min(low.get(parent) as number, lowest));
+      }
+      if (lowest !== index.get(top.name)) continue;
+      // top.name is the root of a component: its members are the open ones above it
+      const from = open.lastIndexOf(top.name);
+      const members = open.splice(from);
+      for (const member of members) isOpen.delete(member);
+      if (members.length > 1 || used.includes(top.name)) for (const member of members) cyclic.add(member);
+    }
+  }
+  return cyclic;
 }
 
 // A parameter name is an identifier: it is used in expressions. It must not be the name of a constant

@@ -41,6 +41,15 @@ export const BLEND_SLIVER = 1e-4;
 // strips the blends eat (twice the setback times the length of each piece), plus 10⁻³ mm³.
 export const BLEND_VOLUME = 0.5;
 
+// By how much the box of each tool is grown, in bands of the kernel (bandOf: 10⁻⁵ of the size D
+// the adapter scales its tolerances by, taken over all the tools of the union), before tools whose
+// boxes then do not overlap are joined without the kernel (`uniteTools` of edge-blend.ts): 100
+// bands, 10⁻³ D, so their boxes are more than 2 · 10⁻³ D apart. It must stay well above what the
+// port promises (ports.md, guarantee 5: boxes more than 10 bands apart are left side by side; the
+// Manifold adapter reaches 8 bands, the gap at which faces in one plane count as flush). A larger
+// value only costs speed: more tools go into a chain.
+export const BLEND_APART = 100;
+
 export type BlendKind = 'chamfer' | 'fillet';
 
 // The corner of a piece of an edge, in the plane across a straight edge or in the half plane

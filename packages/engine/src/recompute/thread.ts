@@ -2,7 +2,7 @@
 // a thread is made on, how its ends end, where its helix lies, the records the state keeps, and
 // what the evaluation publishes of them. The step of the feature is features/thread.ts; the design
 // is docs/d36/7a-thread/design.md, the rules as implemented docs/architecture/thread.md.
-import { type FaceInfo, type RigidTransform, compose, mirrors, transformPoint, transformVector } from '../solid';
+import { type FaceInfo, type RigidTransform, compose, joinedSolids, mirrors, transformPoint, transformVector } from '../solid';
 import type { CopyTag, FaceName, Facts, Id, Solid, ThreadFeature, ThreadResult, Vec3 } from '../types';
 import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, add3, cross3, dot3, faceKey, len3, mul3, sub3, unit3 } from '../util';
 import { bandOf } from './body-boolean';
@@ -632,24 +632,6 @@ export function threadToolPlan(feature: ThreadFeature, made: Extract<ThreadStepR
       return { solid: joinedSolids(solids), faces };
     },
   };
-}
-
-// The solids one after another in one mesh.
-function joinedSolids(solids: Solid[]): Solid {
-  const vertices = solids.reduce((sum, x) => sum + x.positions.length, 0);
-  const count = solids.reduce((sum, x) => sum + x.triangles.length, 0);
-  const positions = new Float32Array(vertices);
-  const triangles = new Uint32Array(count);
-  const faceIds = new Uint32Array(count / 3);
-  let [v, t] = [0, 0];
-  for (const x of solids) {
-    positions.set(x.positions, v);
-    for (let k = 0; k < x.triangles.length; k++) triangles[t + k] = x.triangles[k] + v / 3;
-    faceIds.set(x.faceIds, t / 3);
-    v += x.positions.length;
-    t += x.triangles.length;
-  }
-  return { positions, triangles, faceIds };
 }
 
 // The smallest distance of two segments.

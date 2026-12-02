@@ -3,7 +3,7 @@
 // the temporary face numbers, the renumbering and the result. The rules are in
 // docs/architecture/edge-blend.md; the design is docs/d36/4b-edge-chamfer-fillet/design.md, and
 // for the ends that run out past a round face (D67) docs/d36/4c-blend-round-ends/design.md.
-import { type EdgeData, type FaceInfo, analyzeBody, normalAt, surfaceOf, toWorld, volumeOf } from '../solid';
+import { type EdgeData, type FaceInfo, analyzeBody, joinedSolids, normalAt, surfaceOf, toWorld, volumeOf } from '../solid';
 import { type Circle3, circleBetween } from '../surfaces';
 import type { EdgeName, FaceName, Facts, Frame, Id, IssueCode, Solid, SolidKernel, Vec2, Vec3 } from '../types';
 import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, add3, cross3, dot2, dot3, edgeKey, faceKey, len3, mul3, sameEdgeName, sub3, unit3 } from '../util';
@@ -11,6 +11,7 @@ import { isImported, lookup, reach } from './services';
 import type { ResolvedProfile, Step, StepContext } from './state';
 import { bandOf } from './body-boolean';
 import {
+  BLEND_APART,
   BLEND_LIFT,
   BLEND_MIN_ANGLE,
   BLEND_MIN_CROSSING,
@@ -951,7 +952,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
   }
 
   // ------------------------------------------------ 9, 10. the tools and the booleans
-  const unite = (solids: Solid[]): Solid | undefined => (solids.length === 0 ? undefined : solids.reduce((sum, part) => kernel.boolean('union', sum, part)));
+  const unite = (solids: Solid[]): Solid | undefined => uniteTools(solids, kernel);
   const cutBuilds = builds.filter((build) => build.piece.convex);
   const addBuilds = builds.filter((build) => !build.piece.convex);
   const cutTool = unite(cutBuilds.map((build) => build.tool()));
@@ -1125,6 +1126,52 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
     const tb = add3(start, mul3(sidesOf.alongB, profile.setback));
     return { planar: true, origin: ta, y: direction, normal: unit3(cross3(d, sub3(tb, ta))) };
   }
+}
+
+// ---------------------------------------------------------------- the union of the tools
+
+// The union of the tools of a chamfer or fillet, or of the parts inside their wedges. Tools that
+// may touch (their boxes, each grown by BLEND_APART bands, overlap; transitively) form a group,
+// which the kernel unites one tool after another in the order of the list, as before; the groups
+// are then put side by side in one mesh without the kernel, in the order of their first tools:
+// their boxes are more than 2 · 10⁻³ D apart, and boxes more than 10⁻⁴ D apart are the solids side
+// by side in a union (ports.md, guarantee 5). One group is the chain of before to the bit.
+// The chain over the whole list fed the kernel about n²/2 tools for n tools apart (49 holes: the
+// unions 8.9 s of the chamfer's 9.2 s). Pairs, level by level, were tried and dropped: a union of
+// two unions touches flush at several places at once, and at a corner of three edges the restore of
+// the adapter left a mitre vertex 1.4e-4 mm off its plane and changed which blends were accepted.
+export function uniteTools(solids: readonly Solid[], kernel: SolidKernel): Solid | undefined {
+  if (solids.length <= 1) return solids[0];
+  const margin = BLEND_APART * bandOf(...solids);
+  const boxes = solids.map((solid) => {
+    const low: Vec3 = [Infinity, Infinity, Infinity];
+    const high: Vec3 = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < solid.positions.length; i++) {
+      low[i % 3] = Math.min(low[i % 3], solid.positions[i]);
+      high[i % 3] = Math.max(high[i % 3], solid.positions[i]);
+    }
+    return { low: low.map((x) => x - margin), high: high.map((x) => x + margin) };
+  });
+  // the groups by a union-find; the root of a group is its first tool
+  const root = solids.map((_, i) => i);
+  const find = (i: number): number => {
+    while (root[i] !== i) i = root[i] = root[root[i]];
+    return i;
+  };
+  for (let i = 0; i < solids.length; i++)
+    for (let j = i + 1; j < solids.length; j++) {
+      if (![0, 1, 2].every((k) => boxes[i].low[k] <= boxes[j].high[k] && boxes[j].low[k] <= boxes[i].high[k])) continue;
+      const [a, b] = [find(i), find(j)];
+      if (a !== b) root[Math.max(a, b)] = Math.min(a, b);
+    }
+  const groups = new Map<number, Solid[]>();
+  solids.forEach((solid, i) => {
+    const group = groups.get(find(i));
+    if (group) group.push(solid);
+    else groups.set(find(i), [solid]);
+  });
+  const united = [...groups.values()].map((group) => group.reduce((sum, part) => kernel.boolean('union', sum, part)));
+  return united.length === 1 ? united[0] : joinedSolids(united);
 }
 
 // ---------------------------------------------------------------- run-outs (D67)

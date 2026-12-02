@@ -63,8 +63,9 @@ export async function convertStudio(input: Input, eid: string, report: Report, o
     if (Math.abs(f.offset) < 1e-9) return { kind: 'base', plane: f.base.plane };
     const key = `${f.base.plane}:${f.offset.toFixed(6)}`;
     if (!planes.has(key)) {
-      // the ID from the offset as the key has it, so that two planes the key tells apart are two IDs
-      const id = fresh(`plane_${f.base.plane}_${String(Number(f.offset.toFixed(6))).replace('-', 'm').replace('.', '_')}`);
+      // the ID from the offset to three decimals, as it always was; two planes the key tells apart
+      // within those (0.0003 mm apart) are two IDs by the suffix of `fresh`
+      const id = fresh(`plane_${f.base.plane}_${String(Math.round(f.offset * 1000) / 1000).replace('-', 'm').replace('.', '_')}`);
       exec(engine, report, { type: 'addFeature', feature: { id, name: `${f.base.plane} ${f.offset}`, suppressed: false, type: 'plane', base: { kind: 'base', plane: f.base.plane }, offset: f.offset } as any }, `plane ${key}`);
       planes.set(key, { kind: 'plane', feature: id });
     }

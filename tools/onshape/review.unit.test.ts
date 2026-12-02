@@ -511,7 +511,7 @@ describe('the reviews of 2026-11-30: the converter from Onshape', () => {
     write(dir, `stl/${partKey(part('lv1'))}.stl`, box(10, 8)); // 800 mm³
     write(dir, `stl/${partKey(part('lv2'))}.stl`, box(10, 16)); // 1600 mm³
     const sub = (microversion: string, version: string) => ({ documentId: 'dsub', elementId: 'esub', documentMicroversion: microversion, configuration: 'default', fullConfiguration: 'default', instances: [part(version)] });
-    const instance = (id: string, version: string, microversion: string) => ({ id, type: 'Assembly', documentId: 'dsub', elementId: 'esub', documentVersion: version, documentMicroversion: microversion, configuration: 'default', fullConfiguration: 'default', name: `Sub <${id}>`, suppressed: false });
+    const instance = (id: string, version: string, microversion: string) => ({ id, type: 'Assembly', documentId: 'dsub', elementId: 'esub', documentVersion: version, documentMicroversion: microversion, configuration: 'default', fullConfiguration: 'default', name: `Sub <${id.slice(1)}>`, suppressed: false });
     write(dir, 'assembly.json', {
       rootAssembly: {
         instances: [instance('S1', 'v1', 'm1'), instance('S2', 'v2', 'm2')],
@@ -522,6 +522,11 @@ describe('the reviews of 2026-11-30: the converter from Onshape', () => {
     await newEngine();
     const document = await new AssemblyConverter(input, report, {}).root();
     expect(Object.keys(document.documents)).toHaveLength(2);
+    // the first keeps the ID it had before versions were told apart, the second gets a suffix
+    // (the review of B10: the microversion must not rename the document of every subassembly)
+    const [one, other] = Object.keys(document.documents);
+    expect(one).toMatch(/^asm_Sub_[0-9a-f]{6}$/);
+    expect(other).toBe(`${one}_2`);
     const [first, second] = await volumes(document);
     expect(first).toBeCloseTo(800, 3);
     expect(second).toBeCloseTo(1600, 3);
@@ -543,6 +548,8 @@ describe('the reviews of 2026-11-30: the converter from Onshape', () => {
     expect(planes.map((f: any) => f.offset)).toEqual([1.0001, 1.0004]);
     const sketches = document.features.filter((f: any) => f.type === 'sketch');
     expect(sketches.map((f: any) => f.plane.feature)).toEqual(planes.map((f: any) => f.id));
+    // the ID is of three decimals as before, the second with a suffix (the review of B10)
+    expect(planes.map((f: any) => f.id)).toEqual(['plane_XY_1', 'plane_XY_1_2']);
     expect(refused(report)).toEqual([]);
   });
 
@@ -640,6 +647,10 @@ describe('the reviews of 2026-11-30: the converter from Onshape', () => {
     expect(folderProblem({ ...now }, now, '/m')).toBeUndefined();
     expect(folderProblem({ ...now, element: 'aaa' }, now, '/m')).toBe('/m holds the download of another element (element aaa, not bbb); use another folder');
     expect(folderProblem({ ...now, wvm: 'v/v1' }, now, '/m')).toMatch(/wvm v\/v1, not w\/w1/);
+    // a run that stopped before it knew its element (the review of B10): the document and the
+    // version still decide
+    expect(folderProblem({ document: 'd1', wvm: 'w/w1' }, now, '/m')).toBeUndefined();
+    expect(folderProblem({ document: 'd0', wvm: 'w/w1' }, now, '/m')).toMatch(/document d0, not d1/);
   });
 
   test('the keys go over https to Onshape only; a 303 is followed with GET and no body; missing keys are named', async () => {

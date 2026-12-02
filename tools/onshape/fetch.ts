@@ -32,10 +32,11 @@ export function missingKeys(env: Record<string, string | undefined>): string | u
 
 // Why the output folder cannot take this download: it holds the download of another document,
 // version or workspace, or element (`meta.json` of the earlier run), whose cached files would be
-// read as this one's. Undefined for an empty folder or the same download (a run repeated).
+// read as this one's. Undefined for an empty folder or the same download (a run repeated). A run
+// that stopped before it knew its element left a `meta.json` without one: what it has is compared.
 export function folderProblem(earlier: { document?: string; wvm?: string; element?: string } | undefined, now: { document: string; wvm: string; element: string }, folder: string): string | undefined {
   if (!earlier) return undefined;
-  const differs = (['document', 'wvm', 'element'] as const).filter((k) => earlier[k] !== now[k]);
+  const differs = (['document', 'wvm', 'element'] as const).filter((k) => earlier[k] !== undefined && earlier[k] !== now[k]);
   return differs.length ? `${folder} holds the download of another element (${differs.map((k) => `${k} ${earlier[k]}, not ${now[k]}`).join('; ')}); use another folder` : undefined;
 }
 
@@ -206,6 +207,9 @@ async function main() {
     process.exit(2);
   }
 
+  // Before the first file is cached the folder is marked as this document's: a run that stops on
+  // the next lines (an element the document does not have) must not leave files nothing names.
+  if (!have('meta.json')) save('meta.json', { url, document: did, wvm: WVM });
   const elements: any[] = await cached('elements.json', () => getJson(`/api/v10/documents/d/${did}/${WVM}/elements`));
   const root = elements.find((e) => e.id === eid);
   if (!root) throw new Error(`the document has no element ${eid}`);

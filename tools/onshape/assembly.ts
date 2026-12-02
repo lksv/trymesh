@@ -58,6 +58,20 @@ export class AssemblyConverter {
       }
       return studioDocs.get(eid)!;
     };
+    // The stored document of a converted subassembly. Its ID is as it was before versions were told
+    // apart (`named`, without the microversion), so a model with one version of each keeps its IDs;
+    // a second version of the same subassembly in the same layout gets a suffix.
+    const assemblyDocs = new Map<string, Id>();
+    const assemblyDoc = (converted: { name: string; key: string; named: string }) => {
+      if (!assemblyDocs.has(converted.key)) {
+        const base = `asm_${sane(converted.name)}_${converted.named.slice(0, 6)}`;
+        const taken = new Set(assemblyDocs.values());
+        let doc = base;
+        for (let n = 2; taken.has(doc); n++) doc = `${base}_${n}`;
+        assemblyDocs.set(converted.key, doc);
+      }
+      return assemblyDocs.get(converted.key)!;
+    };
     for (const i of def.instances) {
       if (i.suppressed) { report.note(`${i.name}: suppressed, left out`); continue; }
       const placement = { frame: { kind: 'base', plane: 'XY' }, ...placementOf(multiply(frame, this.occurrences.get([...path, i.id].join('/'))!)) };
@@ -89,7 +103,7 @@ export class AssemblyConverter {
         const sub = this.asm.subAssemblies.find((s: any) => s.documentId === i.documentId && s.elementId === i.elementId && (s.fullConfiguration ?? s.configuration) === (i.fullConfiguration ?? i.configuration) && sameVersion(s));
         if (!sub) { report.note(`${i.name}: the subassembly is not in the download, left out`); continue; }
         const converted = await this.subassembly([...path, i.id], sub, i.name.replace(/ <\d+>$/, ''));
-        const doc = `asm_${sane(converted.name)}_${converted.key.slice(0, 6)}`;
+        const doc = assemblyDoc(converted);
         if (!stored.has(doc)) { exec(engine, report, { type: 'addDocument', id: doc, name: converted.name, document: converted.document }, `document ${doc}`); stored.add(doc); }
         exec(engine, report, { type: 'addFeature', feature: { id, name: i.name, suppressed: false, type: 'insert', document: doc, placement } as any }, i.name);
       } else report.note(`${i.name}: an instance of the type ${i.type}, left out`);
@@ -103,13 +117,15 @@ export class AssemblyConverter {
   // A subassembly is converted once per layout (and per microversion, where it has one). Onshape
   // positions the parts of a subassembly that is not rigid by the mates of the parent, so two
   // instances of one subassembly may hold their parts differently: those are two documents.
-  private async subassembly(path: string[], def: any, name: string): Promise<{ document: any; name: string; key: string }> {
+  private async subassembly(path: string[], def: any, name: string): Promise<{ document: any; name: string; key: string; named: string }> {
     const prefix = path.join('/') + '/';
     const frame = invert(this.occurrences.get(path.join('/'))!);
     const layout = [...this.occurrences].filter(([p]) => p.startsWith(prefix)).map(([p, t]) => [p.slice(prefix.length).split('/').map((x) => this.instances.get(x)?.name), multiply(frame, t).flat().map((v) => Math.round(v * 1e6) / 1e6)]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    const key = hash([def.documentId, def.elementId, def.configuration, layout, ...(def.documentMicroversion ? [def.documentMicroversion] : [])]);
+    // `named` is the key without the microversion: the ID of the stored document is made of it.
+    const named = hash([def.documentId, def.elementId, def.configuration, layout]);
+    const key = def.documentMicroversion ? hash([named, def.documentMicroversion]) : named;
     if (!this.subassemblies.has(key)) this.subassemblies.set(key, await this.convert(path, def, name));
-    return { ...this.subassemblies.get(key)!, key };
+    return { ...this.subassemblies.get(key)!, key, named };
   }
 }
 

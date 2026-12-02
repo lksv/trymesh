@@ -292,7 +292,7 @@ export function onSurface(result: Solid, first: number, before: Solid, eps: numb
 // - Whether a triangle has a partner is a question of existence, so the partners are looked for
 //   only among the triangles whose box, grown by `eps`, holds the centroid by the test below (a
 //   tree of the boxes, box-tree.ts); a triangle with a coordinate that is not a finite number is
-//   always looked at.
+//   always looked at (its own area is then not finite, and so is the sum).
 export function areaOf(s: Solid, eps?: number): number {
   const p = s.positions;
   const count = s.triangles.length / 3;
@@ -364,12 +364,17 @@ export function areaOf(s: Solid, eps?: number): number {
 //   pass runs, in the order of the triangles, over every triangle whose squared gap, as the pass
 //   computes it, is below r², r a millionth above √m plus a billionth of the largest coordinate
 //   (of a millimetre at least). A triangle farther out can be taken only while the best is still
-//   above r². The first triangle nearer than m plus a hair is met by both passes with a best
-//   above it and above its gap, so both take it; from there they hold the same best, and a
-//   triangle farther out no longer passes the gate of the box.
-// - That rests on the gap to the box of a triangle being no larger than its distance, up to
-//   rounding: the point `closestOnTriangle` gives lies in the box of the triangle (on a vertex or
-//   an edge exactly, inside up to rounding). The margin of r covers that rounding.
+//   above r².
+// - Why the two passes agree. The gap to the box of a triangle exceeds its distance by a rounding
+//   δ at most (below). Take a threshold θ between m and r² such that no triangle has its distance
+//   in [θ, θ + δ): one exists, since the margin of r is far wider than δ times the few triangles
+//   that lie that near. Every triangle nearer than θ then has a gap below θ + δ < r², so it is in
+//   the list, and every other one is at θ + δ or farther. The first triangle nearer than θ is met
+//   by both passes with a best of at least θ + δ (all they took before was that far), so both
+//   take it by both tests; from there they hold the same best, below θ, and a triangle off the
+//   list no longer passes the gate of the box.
+// - δ: the point `closestOnTriangle` gives lies in the box of the triangle, on a vertex or an
+//   edge exactly (then the gap is never above the distance) and inside up to rounding.
 // - A point with a coordinate that is not a finite number, and a bound that is not finite, are
 //   left to the pass over every triangle; a triangle with such a coordinate is always passed over.
 // Exported for the tests, which compare it with the pass over every triangle.

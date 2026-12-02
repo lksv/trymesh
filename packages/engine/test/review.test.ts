@@ -2813,6 +2813,23 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
     }
     return b;
   };
+  // Triangles with a corner at an infinite coordinate (faces 50 and above) among finite ones of
+  // a box: the box of such a triangle is not finite, so it is passed over always, and it can still
+  // answer (its nearest point a finite vertex) where a NaN triangle never does.
+  const withInfinity = (count: number, size: number, random: () => number): Built => {
+    const b = cuboid([size, size, size], [3, 3, 3, 3, 3, 3]);
+    const point = (): number[] => [0, 1, 2].map(() => Math.fround((random() * 1.4 - 0.2) * size));
+    for (let t = 0; t < count; t++) {
+      const [a, c] = [point(), point()];
+      const far = [...a];
+      far[t % 3] = t % 2 ? Infinity : -Infinity;
+      const first = b.positions.length / 3;
+      b.positions.push(...a, ...c, ...far);
+      b.triangles.push(first, first + 1, first + 2);
+      b.faceIds.push(50 + (t % 4));
+    }
+    return b;
+  };
   // turned about a random axis and moved by `by`
   const turnedBy = (random: () => number, by: Vec3): ((p: Vec3) => Vec3) => {
     const q = [random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5];
@@ -2926,12 +2943,14 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
   add('a box with every triangle twice, of another face', { positions: twice.positions, triangles: [...twice.triangles, ...twice.triangles], faceIds: [...twice.faceIds, ...twice.faceIds.map((face) => face + 10)] });
   add('one triangle', { positions: [0, 0, 0, 3, 0, 0, 0, 2, 0], triangles: [0, 1, 2], faceIds: [3] });
   add('one triangle of zero area', { positions: [0, 0, 0, 3, 0, 0, 6, 0, 0], triangles: [0, 1, 2], faceIds: [3] });
+  add('triangles with a corner at an infinite coordinate', withInfinity(150, 20, random));
+  add('triangles with a corner at an infinite coordinate, at 1,000 mm', withInfinity(150, 20, random), shifted([1000, -1000, 1000]));
   add('one point', { positions: [1, 1, 1], triangles: [0, 0, 0], faceIds: [3] });
   add('no triangles', empty());
 
   it('the same distance and face as the pass over every triangle, with a region, with `only`, in any order', () => {
     const differ: string[] = [];
-    let [compared, exact, rounding] = [0, 0, 0];
+    let [compared, exact, rounding, infinite] = [0, 0, 0, 0];
     for (const [name, s, extra] of solids) {
       const points = pointsOf(s, random, 3000, extra);
       const { center, size, scale } = sizeOf(s);
@@ -2951,6 +2970,8 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
         const reversed = [...points].reverse().map((point) => backwards.nearest(point)).reverse();
         points.forEach((point, i) => {
           const expected = was.nearest(point);
+          // a triangle with an infinite corner is the nearest
+          if (expected.face >= 50 && Number.isFinite(expected.distance)) infinite++;
           for (const got of [answers[i], reversed[i]]) {
             compared++;
             if (!Object.is(got.distance, expected.distance) || got.face !== expected.face) differ.push(`${name}${option} at ${point.join(', ')}: ${got.distance} on ${got.face} against ${expected.distance} on ${expected.face}`);
@@ -2963,12 +2984,14 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
         if (tie === 'rounding') rounding++;
       }
     }
-    console.log(`nearestOnSurface against the pass over every triangle: ${compared} answers, ${differ.length} differ; ${exact} points at an exact tie of two faces, ${rounding} at a tie within rounding`);
+    console.log(`nearestOnSurface against the pass over every triangle: ${compared} answers, ${differ.length} differ; ${exact} points at an exact tie of two faces, ${rounding} at a tie within rounding; ${infinite} answered by a triangle with an infinite corner`);
     expect(differ.slice(0, 10)).toEqual([]);
     expect(compared).toBeGreaterThan(200_000);
     // the ties: two triangles of different faces exactly at the least distance, or within rounding of it
     expect(exact).toBeGreaterThan(5000);
     expect(rounding).toBeGreaterThan(1000);
+    // the triangles that are always passed over do answer
+    expect(infinite).toBeGreaterThan(500);
   }, 120_000);
 
   it('the equality rests on the point closestOnTriangle gives lying in the box of its triangle, degenerate triangles too', () => {
@@ -3023,6 +3046,10 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
     const sheets: Built = { positions: [...stacked.positions, ...upper.positions], triangles: [...stacked.triangles, ...upper.triangles.map((v) => v + offset)], faceIds: [...stacked.faceIds, ...upper.faceIds.map((face) => face + 10)] };
     const next = rng(9);
     const cases: [string, Solid][] = [...solids.map(([name, s]): [string, Solid] => [name, s]), ['two boxes stacked', solidOf(sheets)], ['two boxes stacked, turned at 1,000 mm', solidOf(sheets, turnedBy(next, [1000, 0, -1000]))]];
+    // A mesh with a triangle that has a coordinate that is not finite has an area that is not
+    // finite (that triangle is never a sheet and its own area is Infinity or NaN), so the triangles
+    // `areaOf` always looks at cannot change its answer; the solids with an infinite corner are
+    // compared all the same.
     let sheetsFound = 0;
     for (const [name, s] of cases) {
       for (const eps of [undefined, 0, 1e-9, 1e-6, 1e-3, 0.5, Number.NaN]) {

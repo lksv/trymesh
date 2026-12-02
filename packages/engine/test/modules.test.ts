@@ -92,6 +92,11 @@ describe('modules of the engine', () => {
     expect(runtimeImports(join(SRC, 'common-end.ts'), MODULES, (file) => readFileSync(file, 'utf8'))).toEqual([]);
   });
 
+  // the tree of boxes (B11) that solid.ts narrows its measures by
+  it('box-tree.ts is a leaf: it imports nothing at run time', () => {
+    expect(runtimeImports(join(SRC, 'box-tree.ts'), MODULES, (file) => readFileSync(file, 'utf8'))).toEqual([]);
+  });
+
   it('the adapters import no value of the engine but commonEnd, in the solver adapter', () => {
     const PACKAGES = resolve(SRC, '../..');
     const found: Record<string, string[]> = {};

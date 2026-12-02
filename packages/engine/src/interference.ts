@@ -53,7 +53,7 @@ const SHEET = 1e-3;
 // - The mean thickness of the thickest connected piece of what they share, twice its volume over
 //   its surface. It finds a volume enclosed by coincident surfaces. Sheets would thin a piece
 //   out; they are left out of the surface, but only when the depth is at most `limit` without
-//   that, since looking for them is the slow part and can only raise the result.
+//   that, since looking for them costs a search of its own and can only raise the result.
 function depthOf(common: Solid, a: Solid, b: Solid, isPlanar: (face: number) => boolean, limit: number, slack: number): Reach {
   const reached = penetration(common, a, b, isPlanar, limit);
   const rough = Math.max(reached.depth, thickestPiece(common));
@@ -74,9 +74,9 @@ function measure(common: Solid, volume: number, a: BodyResult, b: BodyResult, to
 }
 
 // The most triangles of an intersection as computed that the second opinion measures (D50). The
-// measure is the slow part (the search for sheets in `depthOf` grows with the square of the
-// triangles of a piece); above the bound the pair stays failed, which is always allowed. Measured
-// (2026-11-16): the arm of scenario 13 gives 512 to 888 triangles with the axis of its joint along
+// measure is the slow part; above the bound the pair stays failed, which is always allowed. Measured
+// (2026-11-16, when the search for sheets in `depthOf` and the nearest triangle of `penetration`
+// still passed over every triangle; both search by place since B11, 2026-12-02): the arm of scenario 13 gives 512 to 888 triangles with the axis of its joint along
 // a coordinate axis (0.1 to 0.2 s) and 1,806 to 7,452 askew (0.7 to 2.4 s); the largest
 // intersection of two parts of the joint of scenario 9 (the housing and itself turned a little)
 // has 9,174 and takes 3.7 s, as much through the kernel's verified answer. A fit askew near the

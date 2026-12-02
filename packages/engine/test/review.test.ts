@@ -20,7 +20,7 @@ import type { ArgSpecs } from '../src/query/args';
 import { checkArgs } from '../src/query/check';
 import type { EntityShape } from '../src/query/entity';
 import { exactBetween } from '../src/query/measure';
-import { closest, coordinatePrecisionAlong } from '../src/mesh-distance';
+import { closest, closestOnTriangle, coordinatePrecisionAlong } from '../src/mesh-distance';
 import { type CutLoop, corners, nested } from '../src/query/section';
 import { box, cutOf, moved, planeAt, regular, together, turned, prism } from './section-kit';
 import { type Environment, analyzeExpression, evaluateNumber, evaluateParameters } from '../src/expression';
@@ -41,7 +41,8 @@ import type { QueryName } from '../src/query/spec';
 import type { State } from '../src/recompute/state';
 import { DOCUMENT_SECTIONS } from '../src/sections/index';
 import { blockedText, poseNote } from '../src/sections/mechanism';
-import { type FaceInfo, IDENTITY, analyzeBody, volumeOf } from '../src/solid';
+import { type FaceInfo, IDENTITY, analyzeBody, areaOf, nearestOnSurface, penetration, volumeOf } from '../src/solid';
+import { areaOfReference, nearestOnSurfaceReference, penetrationReference } from './nearest-reference';
 import { INTERFERENCE_THRESHOLD, bodyPieces, interferenceReport, pieceCount, sharedBy } from '../src/interference';
 import type { BodyResult, Id, Joint, Mechanism } from '../src/types';
 import type { Command, Curve, Document, EngineState, Evaluation, ExtrudeFeature, Feature, Input, PatternFeature, PlaneFeature, SketchFeature, SketchSolver, Solid, SolidKernel, Vec3 } from '../src/types';
@@ -51,7 +52,7 @@ import type { Frame } from '../src/types';
 import { faceKey } from '../src/face-roles';
 import { type ExactCurve, exactStart, planeLevel } from '../src/recompute/extent';
 import type { Loop } from '../src/sketch';
-import { LENGTH_TOLERANCE } from '../src/util';
+import { LENGTH_TOLERANCE, add3, cross3, dot3, mul3, sub3 } from '../src/util';
 import { splinePolyline } from '../src/spline';
 import type { ImportedCurve, Vec2 } from '../src/types';
 import type { EdgeProjection, FaceName } from '../src/types';
@@ -2723,4 +2724,340 @@ describe('the reviews of 2026-11-30: the cycles of parameters are found in one p
     // four times as long: linear is four times the time, the square sixteen times
     expect(long / short).toBeLessThan(10);
   }, 60_000);
+});
+
+describe('the reviews of 2026-11-30: the nearest triangle of a surface is searched by place', () => {
+  // R-P2.3: `nearestOnSurface` narrows the triangles it measures by a tree of boxes, and `areaOf`
+  // with `eps` the partners of a sheet. Both must answer as the passes over every triangle did
+  // (nearest-reference.ts), to the bit: the same distance by Object.is and the same face, since the
+  // face of the nearest triangle decides `planar` of `penetration`, and at an edge two faces share
+  // the two candidates differ by rounding alone. The solids are made by hand and by a seeded
+  // generator; the points are where ties and rounding live.
+  const rng = (start: number) => {
+    let state = start >>> 0;
+    return (): number => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  interface Built {
+    positions: number[];
+    triangles: number[];
+    faceIds: number[];
+  }
+  const empty = (): Built => ({ positions: [], triangles: [], faceIds: [] });
+  const solidOf = (b: Built, move: (p: Vec3) => Vec3 = (p) => p): Solid => {
+    const positions = new Float32Array(b.positions.length);
+    for (let v = 0; v < b.positions.length; v += 3) positions.set(move([b.positions[v], b.positions[v + 1], b.positions[v + 2]]), v);
+    return { positions, triangles: Uint32Array.from(b.triangles), faceIds: Uint32Array.from(b.faceIds) };
+  };
+  // n × n cells of two triangles from `o` along u and v, with vertices of their own
+  const quad = (b: Built, o: Vec3, u: Vec3, v: Vec3, n: number, face: number): void => {
+    const first = b.positions.length / 3;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) b.positions.push(...[0, 1, 2].map((k) => o[k] + (u[k] * i) / n + (v[k] * j) / n));
+    const at = (i: number, j: number): number => first + i * (n + 1) + j;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        b.triangles.push(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i, j + 1));
+        b.faceIds.push(face, face);
+      }
+    }
+  };
+  // a box with a face of its own per side, each divided into its own number of cells
+  const cuboid = ([x, y, z]: Vec3, cells: number[], origin: Vec3 = [0, 0, 0]): Built => {
+    const b = empty();
+    const o = (dx: number, dy: number, dz: number): Vec3 => [origin[0] + dx, origin[1] + dy, origin[2] + dz];
+    quad(b, o(0, 0, 0), [0, y, 0], [x, 0, 0], cells[0], 0);
+    quad(b, o(0, 0, z), [x, 0, 0], [0, y, 0], cells[1], 1);
+    quad(b, o(0, 0, 0), [x, 0, 0], [0, 0, z], cells[2], 2);
+    quad(b, o(0, y, 0), [0, 0, z], [x, 0, 0], cells[3], 3);
+    quad(b, o(0, 0, 0), [0, 0, z], [0, y, 0], cells[4], 4);
+    quad(b, o(x, 0, 0), [0, y, 0], [0, 0, z], cells[5], 5);
+    return b;
+  };
+  // a cylinder of k sides along z: one round face, two caps as fans about their centres
+  const cylinder = (radius: number, height: number, k: number): Built => {
+    const b = empty();
+    for (const z of [0, height]) {
+      b.positions.push(0, 0, z);
+      for (let i = 0; i < k; i++) b.positions.push(radius * Math.cos((2 * Math.PI * i) / k), radius * Math.sin((2 * Math.PI * i) / k), z);
+    }
+    const [low, high] = [(i: number): number => 1 + (i % k), (i: number): number => k + 2 + (i % k)];
+    for (let i = 0; i < k; i++) {
+      b.triangles.push(low(i), low(i + 1), high(i + 1), low(i), high(i + 1), high(i), 0, low(i + 1), low(i), k + 1, high(i), high(i + 1));
+      b.faceIds.push(6, 6, 7, 8);
+    }
+    return b;
+  };
+  // triangles at random with the degenerate ones a mesh may hold: a repeated vertex, three on
+  // a line, a needle, a coordinate that is not a number, and triangles repeated with another face
+  const soup = (count: number, size: number, random: () => number): Built => {
+    const b = empty();
+    const point = (): number[] => [0, 1, 2].map(() => Math.fround(random() * size));
+    for (let t = 0; t < count; t++) {
+      const [a, c] = [point(), point()];
+      const kind = t % 8;
+      const middle = a.map((value, k) => value + (c[k] - value) * random());
+      const second = kind === 1 ? a : kind === 2 ? middle : kind === 3 ? middle.map((value) => value + (random() - 0.5) * 1e-6 * size) : kind === 4 ? [Number.NaN, a[1], a[2]] : point();
+      const first = b.positions.length / 3;
+      b.positions.push(...a, ...second, ...c);
+      b.triangles.push(first, first + 1, first + 2);
+      b.faceIds.push(Math.floor(random() * 6));
+      if (kind === 5) {
+        b.triangles.push(first, first + 1, first + 2, first + 1, first + 2, first);
+        b.faceIds.push(7, 8);
+      }
+    }
+    return b;
+  };
+  // Triangles with a corner at an infinite coordinate (faces 50 and above) among finite ones of
+  // a box: the box of such a triangle is not finite, so it is passed over always, and it can still
+  // answer (its nearest point a finite vertex) where a NaN triangle never does.
+  const withInfinity = (count: number, size: number, random: () => number): Built => {
+    const b = cuboid([size, size, size], [3, 3, 3, 3, 3, 3]);
+    const point = (): number[] => [0, 1, 2].map(() => Math.fround((random() * 1.4 - 0.2) * size));
+    for (let t = 0; t < count; t++) {
+      const [a, c] = [point(), point()];
+      const far = [...a];
+      far[t % 3] = t % 2 ? Infinity : -Infinity;
+      const first = b.positions.length / 3;
+      b.positions.push(...a, ...c, ...far);
+      b.triangles.push(first, first + 1, first + 2);
+      b.faceIds.push(50 + (t % 4));
+    }
+    return b;
+  };
+  // turned about a random axis and moved by `by`
+  const turnedBy = (random: () => number, by: Vec3): ((p: Vec3) => Vec3) => {
+    const q = [random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5];
+    const n = Math.sqrt(q.reduce((sum, value) => sum + value * value, 0));
+    const [w, x, y, z] = q.map((value) => value / n);
+    const m = [
+      [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+      [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+      [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+    ];
+    return (p) => [0, 1, 2].map((k) => m[k][0] * p[0] + m[k][1] * p[1] + m[k][2] * p[2] + by[k]) as Vec3;
+  };
+  const shifted = (by: Vec3) => (p: Vec3): Vec3 => [p[0] + by[0], p[1] + by[1], p[2] + by[2]];
+  const corner = (s: Solid, t: number, k: number): Vec3 => {
+    const v = 3 * s.triangles[3 * t + k];
+    return [s.positions[v], s.positions[v + 1], s.positions[v + 2]];
+  };
+  const sizeOf = (s: Solid): { center: Vec3; size: number; scale: number } => {
+    const [min, max] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    for (const value of s.positions.keys()) {
+      const x = s.positions[value];
+      if (!Number.isFinite(x)) continue;
+      min[value % 3] = Math.min(min[value % 3], x);
+      max[value % 3] = Math.max(max[value % 3], x);
+    }
+    const size = Math.max(1e-3, ...[0, 1, 2].map((k) => max[k] - min[k]).filter(Number.isFinite));
+    return { center: [0, 1, 2].map((k) => (Number.isFinite(min[k]) ? (min[k] + max[k]) / 2 : 0)) as Vec3, size, scale: Math.max(1, ...[...min, ...max].filter(Number.isFinite).map(Math.abs)) };
+  };
+  const unit = (v: Vec3): Vec3 | undefined => {
+    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return length > 0 && Number.isFinite(length) ? [v[0] / length, v[1] / length, v[2] / length] : undefined;
+  };
+  const along = (p: Vec3, d: Vec3, by: number): Vec3 => [p[0] + d[0] * by, p[1] + d[1] * by, p[2] + d[2] * by];
+  // Points on the surface (vertices, middles of edges, centroids, the corners of the box of a
+  // triangle), off it along the normal and along the bisector of an edge two faces share (outside
+  // and inside), a hair off a vertex, inside and around the box, far away, and points that are
+  // not finite. At most `limit` of them, in a random order.
+  const pointsOf = (s: Solid, random: () => number, limit: number, extra: Vec3[] = []): Vec3[] => {
+    const { center, size } = sizeOf(s);
+    const points: Vec3[] = [...extra];
+    const byEdge = new Map<string, { face: number; normal: Vec3 }[]>();
+    for (let t = 0; t < s.faceIds.length; t++) {
+      const [a, b, c] = [corner(s, t, 0), corner(s, t, 1), corner(s, t, 2)];
+      const normal = unit(cross3(sub3(b, a), sub3(c, a)));
+      points.push(a, mul3(add3(add3(a, b), c), 1 / 3));
+      const box: Vec3[] = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) => [0, 1, 2].map((k) => ((bits >> k) & 1 ? Math.max : Math.min)(a[k], b[k], c[k])) as Vec3);
+      points.push(box[Math.floor(random() * 8)]);
+      points.push(along(a, [random() - 0.5, random() - 0.5, random() - 0.5], size * 1e-7));
+      if (normal) for (const by of [1e-6, -1e-6, 1e-3, -1e-3, 0.3, -0.3]) points.push(along(mul3(add3(add3(a, b), c), 1 / 3), normal, by * size));
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+        points.push(mul3(add3(p, q), 0.5));
+        const key = [p.join(), q.join()].sort().join(' ');
+        if (normal) byEdge.set(key, [...(byEdge.get(key) ?? []), { face: s.faceIds[t], normal }]);
+      }
+    }
+    for (const [key, sides] of byEdge) {
+      const [p, q] = key.split(' ').map((text) => text.split(',').map(Number) as Vec3);
+      for (let i = 1; i < sides.length; i++) {
+        if (sides[i].face === sides[0].face) continue;
+        const bisector = unit(add3(sides[0].normal, sides[i].normal));
+        if (bisector) for (const by of [1e-5, 1e-3, 0.01, 0.1, 1]) for (const where of [0.5, random()]) for (const side of [1, -1]) points.push(along(along(p, sub3(q, p), where), bisector, side * by * size));
+      }
+    }
+    for (let i = 0; i < 200; i++) points.push([0, 1, 2].map((k) => center[k] + (random() - 0.5) * 1.5 * size) as Vec3);
+    for (const far of [1e3, 1e4]) for (let i = 0; i < 10; i++) points.push(along(center, unit([random() - 0.5, random() - 0.5, random() - 0.5]) ?? [1, 0, 0], far * size));
+    for (let i = points.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [points[i], points[j]] = [points[j], points[i]];
+    }
+    return [...points.slice(0, limit), [Number.NaN, 0, 0], [Infinity, 0, 0], [-Infinity, Infinity, 1]];
+  };
+  // Whether two triangles of different faces lie within rounding of the least squared distance
+  // the pass computes, and whether exactly at it.
+  const tieAt = (s: Solid, point: Vec3, scale: number): 'none' | 'exact' | 'rounding' => {
+    const squared: number[] = [];
+    for (let t = 0; t < s.faceIds.length; t++) {
+      const away = sub3(point, closestOnTriangle(point, corner(s, t, 0), corner(s, t, 1), corner(s, t, 2)));
+      squared.push(dot3(away, away));
+    }
+    const least = Math.min(...squared.filter((value) => !Number.isNaN(value)));
+    if (!Number.isFinite(least)) return 'none';
+    const within = Math.sqrt(least) * (1 + 1e-12) + 1e-12 * scale;
+    const faces = new Set<number>();
+    const atLeast = new Set<number>();
+    squared.forEach((value, t) => {
+      if (Math.sqrt(value) <= within) faces.add(s.faceIds[t]);
+      if (value === least) atLeast.add(s.faceIds[t]);
+    });
+    return atLeast.size > 1 ? 'exact' : faces.size > 1 ? 'rounding' : 'none';
+  };
+
+  const random = rng(20261202);
+  const solids: [string, Solid, Vec3[]][] = [];
+  const add = (name: string, b: Built, move?: (p: Vec3) => Vec3, extra: Vec3[] = []): void => {
+    solids.push([name, solidOf(b, move), move ? extra.map(move) : extra]);
+  };
+  const plateMiddle = [...Array(60)].map((): Vec3 => [random() * 30, random() * 30, 0.005]);
+  add('box', cuboid([10, 20, 5], [3, 3, 3, 3, 3, 3]));
+  add('box of fine and coarse faces', cuboid([10, 20, 5], [1, 12, 1, 6, 2, 1]));
+  add('box turned', cuboid([10, 20, 5], [2, 3, 2, 3, 2, 3]), turnedBy(random, [0, 0, 0]));
+  add('box turned at 1,000 mm', cuboid([10, 20, 5], [2, 3, 2, 3, 2, 3]), turnedBy(random, [1000, -1000, 1000]));
+  add('box turned at 100,000 mm', cuboid([10, 20, 5], [2, 2, 2, 2, 2, 2]), turnedBy(random, [1e5, 1e5, -1e5]));
+  add('box at 100,000 mm', cuboid([10, 20, 5], [2, 2, 2, 2, 2, 2]), shifted([1e5, 0, 1e5]));
+  add('plate 0.01 thick', cuboid([30, 30, 0.01], [4, 4, 1, 1, 1, 1]), undefined, plateMiddle);
+  add('plate 0.01 thick, turned at 1,000 mm', cuboid([30, 30, 0.01], [4, 4, 1, 1, 1, 1]), turnedBy(random, [1000, 1000, 0]), plateMiddle);
+  add('cylinder', cylinder(4, 10, 48));
+  add('cylinder turned at 1,000 mm', cylinder(4, 10, 48), turnedBy(random, [-1000, 1000, 1000]));
+  add('triangles at random with degenerate ones', soup(240, 20, random));
+  add('triangles at random at 100,000 mm', soup(240, 20, random), shifted([1e5, 1e5, 1e5]));
+  const twice = cuboid([4, 4, 4], [1, 1, 1, 1, 1, 1]);
+  add('a box with every triangle twice, of another face', { positions: twice.positions, triangles: [...twice.triangles, ...twice.triangles], faceIds: [...twice.faceIds, ...twice.faceIds.map((face) => face + 10)] });
+  add('one triangle', { positions: [0, 0, 0, 3, 0, 0, 0, 2, 0], triangles: [0, 1, 2], faceIds: [3] });
+  add('one triangle of zero area', { positions: [0, 0, 0, 3, 0, 0, 6, 0, 0], triangles: [0, 1, 2], faceIds: [3] });
+  add('triangles with a corner at an infinite coordinate', withInfinity(150, 20, random));
+  add('triangles with a corner at an infinite coordinate, at 1,000 mm', withInfinity(150, 20, random), shifted([1000, -1000, 1000]));
+  add('one point', { positions: [1, 1, 1], triangles: [0, 0, 0], faceIds: [3] });
+  add('no triangles', empty());
+
+  it('the same distance and face as the pass over every triangle, with a region, with `only`, in any order', () => {
+    const differ: string[] = [];
+    let [compared, exact, rounding, infinite] = [0, 0, 0, 0];
+    for (const [name, s, extra] of solids) {
+      const points = pointsOf(s, random, 3000, extra);
+      const { center, size, scale } = sizeOf(s);
+      const options: [string, { min: Vec3; max: Vec3 } | undefined, ((face: number) => boolean) | undefined][] = [
+        ['', undefined, undefined],
+        [' in a region', { min: center.map((value) => value - 0.3 * size) as Vec3, max: [center[0] + 0.1 * size, center[1] + 0.3 * size, center[2] + 0.3 * size] }, undefined],
+        [' of the faces of an even number', undefined, (face) => face % 2 === 0],
+        [' of no face', undefined, () => false],
+        [' of the faces of an odd number in a region', { min: center, max: center.map((value) => value + size) as Vec3 }, (face) => face % 2 === 1],
+      ];
+      for (const [option, region, only] of options) {
+        const was = nearestOnSurfaceReference(s, region, only);
+        const now = nearestOnSurface(s, region, only);
+        const backwards = nearestOnSurface(s, region, only);
+        expect(now.all, name + option).toBe(was.all);
+        const answers = points.map((point) => now.nearest(point));
+        const reversed = [...points].reverse().map((point) => backwards.nearest(point)).reverse();
+        points.forEach((point, i) => {
+          const expected = was.nearest(point);
+          // a triangle with an infinite corner is the nearest
+          if (expected.face >= 50 && Number.isFinite(expected.distance)) infinite++;
+          for (const got of [answers[i], reversed[i]]) {
+            compared++;
+            if (!Object.is(got.distance, expected.distance) || got.face !== expected.face) differ.push(`${name}${option} at ${point.join(', ')}: ${got.distance} on ${got.face} against ${expected.distance} on ${expected.face}`);
+          }
+        });
+      }
+      for (const point of points) {
+        const tie = tieAt(s, point, scale);
+        if (tie === 'exact') exact++;
+        if (tie === 'rounding') rounding++;
+      }
+    }
+    console.log(`nearestOnSurface against the pass over every triangle: ${compared} answers, ${differ.length} differ; ${exact} points at an exact tie of two faces, ${rounding} at a tie within rounding; ${infinite} answered by a triangle with an infinite corner`);
+    expect(differ.slice(0, 10)).toEqual([]);
+    expect(compared).toBeGreaterThan(200_000);
+    // the ties: two triangles of different faces exactly at the least distance, or within rounding of it
+    expect(exact).toBeGreaterThan(5000);
+    expect(rounding).toBeGreaterThan(1000);
+    // the triangles that are always passed over do answer
+    expect(infinite).toBeGreaterThan(500);
+  }, 120_000);
+
+  it('the equality rests on the point closestOnTriangle gives lying in the box of its triangle, degenerate triangles too', () => {
+    // with it the squared gap to the box the pass computes is never above the squared distance
+    const next = rng(77);
+    let [worst, measured] = [0, 0];
+    for (let i = 0; i < 200_000; i++) {
+      const scale = [1, 100, 1e4][i % 3];
+      const size = scale * 10 ** (-next() * 5);
+      const origin: Vec3 = [next() * scale, next() * scale, next() * scale];
+      const [u, w]: Vec3[] = [unit([next() - 0.5, next() - 0.5, next() - 0.5]) ?? [1, 0, 0], unit([next() - 0.5, next() - 0.5, next() - 0.5]) ?? [0, 1, 0]];
+      const flat = 10 ** (-next() * 14);
+      const [a, b, c] = [0, 1, 2].map(() => along(along(origin, u, (next() - 0.3) * size), w, (next() - 0.5) * size * flat).map(Math.fround) as Vec3);
+      const off: Vec3 = unit([next() - 0.5, next() - 0.5, next() - 0.5]) ?? [0, 0, 1];
+      const tiny = size * 10 ** (-next() * 12);
+      const base = [a, along(a, sub3(b, a), next() * 3 - 1), along(b, sub3(c, b), next() * 3 - 1), along(a, sub3(c, a), next() * 3 - 1), c][i % 5];
+      const point = i % 7 === 0 ? along(origin, off, size * 10 ** (next() * 4)) : along(base, off, tiny);
+      const q = closestOnTriangle(point, a, b, c);
+      if (q.some(Number.isNaN)) continue;
+      measured++;
+      for (let k = 0; k < 3; k++) worst = Math.max(worst, (Math.min(a[k], b[k], c[k]) - q[k]) / scale, (q[k] - Math.max(a[k], b[k], c[k])) / scale);
+    }
+    expect(measured).toBeGreaterThan(150_000);
+    expect(worst).toBeLessThanOrEqual(1e-15);
+  });
+
+  it('penetration gives the same depth and planar part as with the pass over every triangle', () => {
+    const next = rng(5);
+    const pairs: [string, Solid, Solid, Solid][] = [];
+    const turn = turnedBy(next, [1000, -1000, 1000]);
+    const at = (move: (p: Vec3) => Vec3) => (by: Vec3) => (p: Vec3): Vec3 => move(shifted(by)(p));
+    pairs.push(['two boxes', solidOf(cuboid([10, 10, 10], [2, 2, 2, 2, 2, 2])), solidOf(cuboid([10, 10, 10], [3, 3, 3, 3, 3, 3], [5, 5, 5])), solidOf(cuboid([5, 5, 5], [2, 2, 2, 2, 2, 2], [5, 5, 5]))]);
+    pairs.push(['two boxes turned at 1,000 mm', solidOf(cuboid([10, 10, 10], [2, 2, 2, 2, 2, 2]), turn), solidOf(cuboid([10, 10, 10], [3, 3, 3, 3, 3, 3]), at(turn)([5, 5, 5])), solidOf(cuboid([5, 5, 5], [2, 2, 2, 2, 2, 2]), at(turn)([5, 5, 5]))]);
+    pairs.push(['a box inside another', solidOf(cuboid([40, 30, 10], [1, 1, 1, 1, 1, 1])), solidOf(cuboid([5, 5, 5], [1, 1, 1, 1, 1, 1], [25, 2, 2])), solidOf(cuboid([5, 5, 5], [1, 1, 1, 1, 1, 1], [25, 2, 2]))]);
+    pairs.push(['a pin through a plate', solidOf(cuboid([20, 20, 4], [3, 3, 3, 3, 3, 3], [-10, -10, 0])), solidOf(cylinder(4, 10, 40)), solidOf(cylinder(4, 4, 40))]);
+    pairs.push(['a pin through a plate turned at 1,000 mm', solidOf(cuboid([20, 20, 4], [3, 3, 3, 3, 3, 3], [-10, -10, 0]), turn), solidOf(cylinder(4, 10, 40), turn), solidOf(cylinder(4.005, 4, 37), turn)]);
+    pairs.push(['triangles at random', solidOf(soup(150, 10, next)), solidOf(soup(150, 10, next)), solidOf(soup(60, 10, next))]);
+    for (const [name, common, a, b] of pairs) {
+      for (const excuse of [0, 0.01, 1]) {
+        const isPlanar = (face: number): boolean => face < 6 || face > 7;
+        const [now, was] = [penetration(common, a, b, isPlanar, excuse), penetrationReference(common, a, b, isPlanar, excuse)];
+        expect([Object.is(now.depth, was.depth), Object.is(now.planar, was.planar)], `${name}, ${excuse}: ${JSON.stringify([now, was])}`).toEqual([true, true]);
+      }
+    }
+  });
+
+  it('areaOf with eps gives the same number as when it compared every triangle with every other', () => {
+    // sheets: the top of a box lies back to back on the bottom of the box above it, both of one mesh
+    const stacked = cuboid([10, 10, 10], [2, 3, 2, 2, 2, 2]);
+    const upper = cuboid([10, 10, 5], [3, 2, 2, 2, 2, 2], [0, 0, 10]);
+    const offset = stacked.positions.length / 3;
+    const sheets: Built = { positions: [...stacked.positions, ...upper.positions], triangles: [...stacked.triangles, ...upper.triangles.map((v) => v + offset)], faceIds: [...stacked.faceIds, ...upper.faceIds.map((face) => face + 10)] };
+    const next = rng(9);
+    const cases: [string, Solid][] = [...solids.map(([name, s]): [string, Solid] => [name, s]), ['two boxes stacked', solidOf(sheets)], ['two boxes stacked, turned at 1,000 mm', solidOf(sheets, turnedBy(next, [1000, 0, -1000]))]];
+    // A mesh with a triangle that has a coordinate that is not finite has an area that is not
+    // finite (that triangle is never a sheet and its own area is Infinity or NaN), so the triangles
+    // `areaOf` always looks at cannot change its answer; the solids with an infinite corner are
+    // compared all the same.
+    let sheetsFound = 0;
+    for (const [name, s] of cases) {
+      for (const eps of [undefined, 0, 1e-9, 1e-6, 1e-3, 0.5, Number.NaN]) {
+        const [now, was] = [areaOf(s, eps), areaOfReference(s, eps)];
+        expect(Object.is(now, was), `${name}, ${eps}: ${now} against ${was}`).toBe(true);
+        if (eps === 1e-3 && name.startsWith('two boxes stacked')) sheetsFound += areaOfReference(s) - was;
+      }
+    }
+    expect(sheetsFound).toBeGreaterThan(150); // the sheets were found: twice 100 mm² of each pair
+  });
 });

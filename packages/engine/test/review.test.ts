@@ -2667,8 +2667,9 @@ describe('the reviews of 2026-11-30: the cycles of parameters are found in one p
   const chainOf = (n: number): Parameter[] => [{ name: 'p0', expr: '1' }, ...Array.from({ length: n - 1 }, (_, i) => ({ name: `p${i + 1}`, expr: `p${i} + 1` }))];
 
   // X30
-  it('a chain of 100,000 parameters, in order and reversed, and a ring of as many, evaluate without running out of stack', () => {
+  it('a chain of 100,000 parameters, in order and reversed, and a ring of as many, evaluate without running out of stack, in seconds', () => {
     const n = 100_000;
+    const start = performance.now();
     const chain = chainOf(n);
     expect(evaluateParameters(chain)[`p${n - 1}`]).toEqual({ ok: true, value: n });
     // the last one first: both walks go the whole length of the chain from the first root
@@ -2678,7 +2679,30 @@ describe('the reviews of 2026-11-30: the cycles of parameters are found in one p
     const ring = [{ name: 'p0', expr: `p${n - 1} + 1` }, ...chain.slice(1)];
     const environment = evaluateParameters(ring);
     expect(Object.values(environment).filter((result) => !result.ok && result.error.code === 'cycle')).toHaveLength(n);
+    // The three take about a second; the search from each parameter would take minutes for one. The
+    // bound is asserted here because the time limit of a test does not stop one that never awaits
+    // (the review of X30).
+    expect(performance.now() - start).toBeLessThan(20_000);
   }, 60_000);
+
+  // X30, its review: the table is read into a map, so of two parameters of one name the first keeps
+  // the place and the last the expression; the random tables never repeat a name.
+  it('a table that repeats a name gives the answers of the search from each parameter', () => {
+    const tables: Parameter[][] = [
+      [{ name: 'a', expr: '1' }, { name: 'a', expr: '2' }],
+      [{ name: 'a', expr: 'b + 1' }, { name: 'b', expr: '2' }, { name: 'a', expr: 'a + 1' }],
+      [{ name: 'a', expr: 'a' }, { name: 'b', expr: 'a + 1' }, { name: 'a', expr: '3' }],
+      [{ name: 'a', expr: '1' }, { name: 'b', expr: 'a' }, { name: 'c', expr: 'b' }, { name: 'a', expr: 'c' }, { name: 'd', expr: 'a + nosuch' }],
+    ];
+    for (const table of tables) {
+      const expected = referenceParameters(table);
+      const actual = evaluateParameters(table);
+      expect(Object.keys(actual), JSON.stringify(table)).toEqual(Object.keys(expected));
+      expect(actual, JSON.stringify(table)).toStrictEqual(expected);
+    }
+    // the last expression of `a` closes the ring a, b, c; d depends on it and on an unknown name
+    expect(Object.values(evaluateParameters(tables[3])).map((result) => (result.ok ? 'ok' : result.error.code))).toEqual(['cycle', 'cycle', 'cycle', 'dependsOnError']);
+  });
 
   // X30: the search from each parameter took 50, 173 and 728 ms for chains of 1,000, 2,000 and 4,000
   it('the cost grows with the length of a chain, not with its square', () => {

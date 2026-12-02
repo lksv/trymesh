@@ -555,8 +555,12 @@ export function evaluateParameters(parameters: readonly Parameter[]): Environmen
       }
       const pending = uses.get(top.name) as string[];
       while (top.next < pending.length && done.has(pending[top.next])) top.next++;
-      if (top.next < pending.length) path.push({ name: pending[top.next++], next: 0 });
-      else {
+      if (top.next < pending.length) {
+        // The path holds a parameter once, those on a cycle being done before the walk. A path as
+        // long as the table that still grows is a cycle `onCycles` missed, and would grow for ever.
+        if (path.length >= exprs.size) throw new Error(`the parameter "${top.name}" lies on a cycle that was not found`);
+        path.push({ name: pending[top.next++], next: 0 });
+      } else {
         evaluate(top.name);
         path.pop();
       }

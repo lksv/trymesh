@@ -2687,3 +2687,152 @@ describe('the reviews of 2026-11-30: the union of the tools of a chamfer or fill
       }
   });
 });
+
+// R-P2.3: the nearest triangle of a surface is searched by place (`nearestOnSurface` and `areaOf`
+// with `eps` in solid.ts). The pass over every triangle is the reference (nearest-reference.ts of
+// the engine's tests). While `nearestSeam.both` is set, `penetration` and `thickestPiece` run the
+// code of today and the reference on the same arguments, record where the two differ (by Object.is)
+// and return what the reference gave, so the whole check of collisions answers as the code before
+// did; otherwise they pass the code of today through, so the rest of this file sees the real module.
+const nearestSeam = vi.hoisted(() => ({ both: false, calls: 0, differ: [] as string[] }));
+vi.mock('../../engine/src/solid', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../engine/src/solid')>();
+  const { areaOfReference, penetrationReference } = await import('../../engine/test/nearest-reference');
+  // `thickestPiece` as it was, over the area as it was
+  const thickestReference = (solid: Solid, eps?: number): number => {
+    let thickest = 0;
+    for (const piece of actual.pieceSolids(solid)) {
+      const volume = Math.abs(actual.volumeOf(piece));
+      if (!(volume > 0)) continue;
+      const area = areaOfReference(piece, eps);
+      if (area > 0) thickest = Math.max(thickest, (2 * volume) / area);
+    }
+    return thickest;
+  };
+  return {
+    ...actual,
+    penetration: (...args: Parameters<typeof actual.penetration>) => {
+      const now = actual.penetration(...args);
+      if (!nearestSeam.both) return now;
+      const was = penetrationReference(...args);
+      nearestSeam.calls++;
+      if (!Object.is(now.depth, was.depth) || !Object.is(now.planar, was.planar)) nearestSeam.differ.push(`penetration ${JSON.stringify(now)} against ${JSON.stringify(was)}`);
+      return was;
+    },
+    thickestPiece: (solid: Solid, eps?: number) => {
+      const now = actual.thickestPiece(solid, eps);
+      if (!nearestSeam.both) return now;
+      const was = thickestReference(solid, eps);
+      nearestSeam.calls++;
+      if (!Object.is(now, was)) nearestSeam.differ.push(`thickestPiece with ${eps}: ${now} against ${was}`);
+      return was;
+    },
+  };
+});
+const { penetration: penetrationNow } = await import('../../engine/src/solid');
+const solverNearest = await createPlanegcsSolver();
+
+describe('the reviews of 2026-11-30: the nearest triangle of a surface is searched by place', () => {
+  const span = (id: Id, sketch: Id, curves: Id[][], start: number, distance: number, operation: 'new' | 'add' | 'cut' = 'new', targets?: Id[]): Command => ({
+    type: 'addFeature',
+    feature: { ...extrude(id, sketch, curves, distance, operation), extent: { type: 'distance', start, distance }, ...(targets ? { targets } : {}) },
+  });
+  const turned = (id: Id, body: Id, count: number, angle?: number): Command => ({
+    type: 'addFeature',
+    feature: { id, name: id, suppressed: false, type: 'pattern', source: { type: 'body', body }, transform: { type: 'circular', axis: { kind: 'base', axis: 'Z' }, count, span: angle === undefined ? { type: 'full' } : { type: 'angle', angle } } },
+  });
+  // a kernel that refuses every intersection, so that the second opinion (D50) measures the mesh as computed
+  const refusing: SolidKernel = {
+    ...kernel56,
+    boolean: (op, a, b) => {
+      if (op === 'intersection') throw new Error('the kernel gave up');
+      return kernel56.boolean(op, a, b);
+    },
+  };
+  // The models of the tests of collisions (bodies.test.ts, thread-collisions.test.ts,
+  // thread-mate.test.ts), each checked whole in a new engine: once through the reference, once as
+  // today.
+  const models: [string, Command[], SolidKernel?][] = [
+    ['plates, blocks and pins that touch, fit, overlap, nest and coincide', [
+      addSketch('S1', XY), rectangle('S1', 'r', 0, 0, 40, 30), span('A', 'S1', [rectLoop('r')], 0, 10), addSketch('S2', XY), rectangle('S2', 'q', 30, 20, 20, 20, null), span('B', 'S2', [rectLoop('q')], 5, 10),
+      span('C', 'S1', [rectLoop('r')], 10, 5), addSketch('S3', XY), rectangle('S3', 'd', 40, 0, 10, 30, null), span('D', 'S3', [rectLoop('d')], 0, 10),
+      addSketch('S4', XY), circle('S4', 'k', 12, 12, 4), span('H', 'S4', [['k']], 0, 10, 'cut', ['A']), span('PIN', 'S4', [['k']], 0, 10), span('PIN2', 'S4', [['k']], 0, 10),
+      addSketch('S5', XY), circle('S5', 'w', 12, 12, 5), span('WIDE', 'S5', [['w']], 0, 10),
+      addSketch('S6', XY), rectangle('S6', 'n', 25, 2, 5, 5, null), span('IN', 'S6', [rectLoop('n')], 2, 5), span('A2', 'S1', [rectLoop('r')], 0, 10),
+    ]],
+    ['a pin turned by half a turn in a hole of the same circle, and one with a key', [
+      addSketch('S1', XY), rectangle('S1', 'r', -20, -10, 40, 20, null), circle('S1', 'h1', 10, 0, 4), circle('S1', 'h2', -10, 0, 4),
+      span('PLATE', 'S1', [rectLoop('r'), ['h1'], ['h2']], 0, 10), span('holes', 'S1', [['h1'], ['h2']], 0, 10, 'cut', ['PLATE']), span('PIN', 'S1', [['h1']], 0, 10), turned('PP', 'PIN', 2),
+      span('KPIN', 'S1', [['h1']], 0, 10), addSketch('S2', XY), rectangle('S2', 'k', 13.5, -0.5, 1.5, 1, null), span('KEY', 'S2', [rectLoop('k')], 0, 1, 'add', ['KPIN']), turned('KP', 'KPIN', 2),
+    ]],
+    ['pins of radius 25 turned in their holes, a pin 0.005 thicker than its hole', [
+      addSketch('S1', XY), rectangle('S1', 'r', -150, -150, 300, 300, null), ...[0, 1, 2].map((k) => circle('S1', `h${k}`, 75 * Math.cos(1.234 * k), 75 * Math.sin(1.234 * k), 25)),
+      span('PLATE', 'S1', [rectLoop('r'), ['h0'], ['h1'], ['h2']], 0, 10), span('holes', 'S1', [['h0'], ['h1'], ['h2']], 0, 10, 'cut', ['PLATE']), span('PIN', 'S1', [['h0']], 0, 10), turned('PP', 'PIN', 3, 2 * 1.234),
+      addSketch('S2', XY), circle('S2', 'p', 75, 0, 25.005), span('THICK', 'S2', [['p']], 0, 10),
+    ]],
+    ['cosmetic threads: a rod thicker than the major diameter, a head in a counterbore beside the thread', [
+      boxOf('plate', -10, -10, 10, 10, 0, 8), holeOf('taps', [['h', 0, 0]], 5, 'plate'), thread('m6', m6('plate', [boreOf('taps', 'h')])), rod('bolt', 0, 0, 3.2, -2, 10),
+      boxOf('plate2', 20, -10, 40, 10, 0, 8), holeOf('taps2', [['h2', 30, 0]], 5, 'plate2', 'forward', XY, { type: 'counterbore', diameter: 5, headDiameter: 10, headDepth: 3 }), thread('m62', m6('plate2', [boreOf('taps2', 'h2')])),
+      rod('bolt2', 30, 0, 5.005, 0, 3), rod('shank2', 30, 0, 3, 3, 8, 'add', 'bolt2'),
+    ]],
+    ['an M6 bolt in an M6 nut, both modelled', [boxOf('nut', -8, -8, 8, 8, 0, 10), holeOf('h', [['p', 0, 0]], 5, 'nut'), thread('ti', m6('nut', [boreOf('h', 'p')], { modelled: true })), rod('r', 0, 0, 3, -5, 15), thread('te', m6('r', [rodSide('r')], { modelled: true }))]],
+    ['an M10 stud and nut, both modelled, turned against each other by half a pitch', [
+      rod('stud', 0, 0, 5, 0, 20), boxOf('nut', -10, -10, 10, 10, 8, 16), holeOf('nh', [['h', 0, 0]], 10 - 2 * 0.811899 + 0.4, 'nut'),
+      thread('st', { body: 'stud', faces: [rodSide('stud')], modelled: true, ...M10, length: 14 }), thread('nt', { body: 'nut', faces: [boreOf('nh', 'h')], modelled: true, ...M10, clearance: 0.2, phase: (2 * Math.PI * 4) / 1.5 + Math.PI }),
+    ]],
+  ];
+  models.push(['the pins turned by half a turn, refused by the kernel and measured as computed', models[1][1], refusing]);
+
+  // One test a model, each starting with a turn of the event loop, so that no worker stays in
+  // synchronous code long under the load of the full suite (the old pass takes 15 s on the M6 pair).
+  const answers: string[] = [];
+  it.each(models.map(([name, commands, kernel]) => ({ name, commands, kernel })))('the check of collisions answers as before, every measure of a depth the same by Object.is: $name', { timeout: 300_000 }, async ({ name, commands, kernel }) => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const built = newEngine();
+    run(built, ...commands);
+    const saved = built.save();
+    const fresh = (): Engine => {
+      const engine = kernel ? createEngine({ solver: solverNearest, kernel }) : newEngine();
+      expect(engine.load(saved).ok, name).toBe(true);
+      return engine;
+    };
+    const [calls, differ] = [nearestSeam.calls, nearestSeam.differ.length];
+    let was: ReturnType<Engine['interference']>;
+    try {
+      nearestSeam.both = true;
+      was = fresh().interference();
+    } finally {
+      nearestSeam.both = false;
+    }
+    expect(nearestSeam.calls).toBeGreaterThan(calls);
+    expect(nearestSeam.differ.slice(differ, differ + 10)).toEqual([]);
+    const now = fresh().interference();
+    expect(now).toEqual(was);
+    answers.push(`${name}: ${now.pairs.length} collisions, ${now.fits.length} fits, ${now.failed.length} failed, ${(now.cleared ?? []).length} cleared`);
+  });
+
+  it('the models reach collisions, fits and a refused pair cleared by the second opinion', () => {
+    console.log(`the check of collisions against the pass over every triangle: ${nearestSeam.calls} measures compared, ${nearestSeam.differ.length} differ\n${answers.join('\n')}`);
+    // when the models ran (a filter by name may leave them out)
+    if (answers.length < models.length) return;
+    expect(answers.join('\n')).toMatch(/[1-9]\d* collisions/);
+    expect(answers.join('\n')).toMatch(/[1-9]\d* fits/);
+    expect(answers.join('\n')).toMatch(/[1-9]\d* cleared/);
+  });
+
+  it('the depth of an M6 bolt in an M6 nut, both modelled, is measured in well under 5 s (it took 15 s)', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const engine = newEngine();
+    const state = run(engine, ...models[4][1]);
+    const [nut, bolt] = [state.evaluation.bodies.nut, state.evaluation.bodies.r];
+    const common = kernel56.boolean('intersection', nut.solid, bolt.solid);
+    expect(common.triangles.length / 3).toBeGreaterThan(20_000);
+    const planar = new Map([...nut.faces, ...bolt.faces].map((face) => [face.id, face.planar]));
+    const start = performance.now();
+    const reach = penetrationNow(common, nut.solid, bolt.solid, (face) => planar.get(face) === true, 0.01);
+    const elapsed = performance.now() - start;
+    expect(reach.depth).toBeGreaterThan(0);
+    // 0.7 s on the machine it was written on, 14.5 s with the pass over every triangle
+    expect(elapsed).toBeLessThan(5000);
+  });
+});

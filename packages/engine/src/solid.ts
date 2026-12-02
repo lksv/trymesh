@@ -3,6 +3,7 @@
 // The rules are in docs/architecture/naming.md, section "Naming", and
 // docs/architecture/extrude.md, section "Extrude".
 import type { BodyResult, EdgeKind, EdgeName, FaceName, Frame, IssueCode, Projected, ProjectionKind, RigidTransform, Solid, Surface, Vec2, Vec3 } from './types';
+import { type BoxTree, boxTree, nearestItems, searchBoxes } from './box-tree';
 import { closestOnTriangle } from './mesh-distance';
 import { circleBetween } from './surfaces';
 import { ANGLE_TOLERANCE, LENGTH_TOLERANCE, add3, cross3, dot3, edgeKey, faceKey, len3, mul3, sameEdgeName, sub3, unit3 } from './util';
@@ -288,6 +289,10 @@ export function onSurface(result: Solid, first: number, before: Solid, eps: numb
 // The area of the surface of a solid. With `eps` the sheets are left out: triangles that lie back
 // to back on another triangle of the solid within `eps` and enclose nothing. The kernel leaves
 // such sheets in an intersection where faces of the two bodies coincide.
+// - Whether a triangle has a partner is a question of existence, so the partners are looked for
+//   only among the triangles whose box, grown by `eps`, holds the centroid by the test below (a
+//   tree of the boxes, box-tree.ts); a triangle with a coordinate that is not a finite number is
+//   always looked at.
 export function areaOf(s: Solid, eps?: number): number {
   const p = s.positions;
   const count = s.triangles.length / 3;
@@ -300,14 +305,38 @@ export function areaOf(s: Solid, eps?: number): number {
     areas[t] = len3(normal) / 2;
     normals.push(areas[t] > 0 ? mul3(normal, 1 / (2 * areas[t])) : [0, 0, 0]);
   }
+  let near: ((centroid: Vec3) => number[]) | undefined;
+  if (eps !== undefined) {
+    const boxes = new Float64Array(6 * count);
+    const [finite, always]: number[][] = [[], []];
+    for (let t = 0; t < count; t++) {
+      const [d, e, f] = [corner(t, 0), corner(t, 1), corner(t, 2)];
+      for (let axis = 0; axis < 3; axis++) [boxes[6 * t + axis], boxes[6 * t + 3 + axis]] = [Math.min(d[axis], e[axis], f[axis]), Math.max(d[axis], e[axis], f[axis])];
+      (boxes.subarray(6 * t, 6 * t + 6).every(Number.isFinite) ? finite : always).push(t);
+    }
+    const tree = boxTree(boxes, finite);
+    // the test of the loop below on a box: a box of a node holds the boxes of its triangles, so
+    // when it fails, it fails for each of them
+    const holds = (at: ArrayLike<number>, offset: number, centroid: Vec3): boolean => {
+      for (let axis = 0; axis < 3; axis++) if (centroid[axis] < at[offset + axis] - eps || centroid[axis] > at[offset + 3 + axis] + eps) return false;
+      return true;
+    };
+    near = (centroid) => {
+      const found = [...always];
+      searchBoxes(tree, boxes, (at, offset) => holds(at, offset, centroid), (t) => found.push(t));
+      return found;
+    };
+  }
   let area = 0;
   for (let t = 0; t < count; t++) {
     if (areas[t] === 0) continue;
     let sheet = false;
-    if (eps !== undefined) {
+    if (eps !== undefined && near) {
       const [a, b, c] = [corner(t, 0), corner(t, 1), corner(t, 2)];
       const centroid: Vec3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-      for (let other = 0; other < count && !sheet; other++) {
+      const others = near(centroid);
+      for (let i = 0; i < others.length && !sheet; i++) {
+        const other = others[i];
         if (other === t || areas[other] === 0 || dot3(normals[t], normals[other]) > -0.999) continue;
         const [d, e, f] = [corner(other, 0), corner(other, 1), corner(other, 2)];
         let outside = false;
@@ -325,11 +354,30 @@ export function areaOf(s: Solid, eps?: number): number {
 // With `region` only the triangles whose box touches it are used: the answer is then right for
 // points whose nearest triangle is one of them. With `only` the surface is just the faces it
 // accepts. `all` says that no triangle was left out for the region.
-interface Nearest {
+// - The answer is that of a pass over every triangle in their order (`pass`): a triangle is taken
+//   when the squared gap to its box and its squared distance are both below the best so far, and
+//   the last one taken answers. The two numbers are computed by different formulas, so where two
+//   triangles are within rounding of each other (an edge two faces share) which one answers
+//   depends on the order, and the face it gives decides `planar` of `penetration`.
+// - A tree of the boxes (box-tree.ts, built on the first point) only narrows the triangles that
+//   pass runs over, to the same answer to the bit. It finds the least squared distance m, and the
+//   pass runs, in the order of the triangles, over every triangle whose squared gap, as the pass
+//   computes it, is below r², r a millionth above √m plus a billionth of the largest coordinate
+//   (of a millimetre at least). A triangle farther out can be taken only while the best is still
+//   above r². The first triangle nearer than m plus a hair is met by both passes with a best
+//   above it and above its gap, so both take it; from there they hold the same best, and a
+//   triangle farther out no longer passes the gate of the box.
+// - That rests on the gap to the box of a triangle being no larger than its distance, up to
+//   rounding: the point `closestOnTriangle` gives lies in the box of the triangle (on a vertex or
+//   an edge exactly, inside up to rounding). The margin of r covers that rounding.
+// - A point with a coordinate that is not a finite number, and a bound that is not finite, are
+//   left to the pass over every triangle; a triangle with such a coordinate is always passed over.
+// Exported for the tests, which compare it with the pass over every triangle.
+export interface Nearest {
   distance: number;
   face: number;
 }
-function nearestOnSurface(solid: Solid, region?: { min: Vec3; max: Vec3 }, only?: (face: number) => boolean): { all: boolean; nearest: (point: Vec3) => Nearest } {
+export function nearestOnSurface(solid: Solid, region?: { min: Vec3; max: Vec3 }, only?: (face: number) => boolean): { all: boolean; nearest: (point: Vec3) => Nearest } {
   const p = solid.positions;
   const corners: number[] = []; // 9 numbers a triangle
   const boxes: number[] = []; // 6 numbers a triangle
@@ -354,10 +402,13 @@ function nearestOnSurface(solid: Solid, region?: { min: Vec3; max: Vec3 }, only?
     faces.push(solid.faceIds[t / 3]);
   }
   const count = faces.length;
-  const nearest = (point: Vec3): Nearest => {
+  // the pass over the triangles listed (all of them without a list), in the order of the list
+  const pass = (point: Vec3, list?: ArrayLike<number>): Nearest => {
     let best = Infinity; // squared
     let face = -1;
-    for (let t = 0; t < count && best > 0; t++) {
+    const length = list ? list.length : count;
+    for (let i = 0; i < length && best > 0; i++) {
+      const t = list ? list[i] : i;
       let far = 0;
       for (let axis = 0; axis < 3; axis++) {
         const gap = Math.max(boxes[6 * t + axis] - point[axis], point[axis] - boxes[6 * t + 3 + axis], 0);
@@ -371,6 +422,68 @@ function nearestOnSurface(solid: Solid, region?: { min: Vec3; max: Vec3 }, only?
       if (squared < best) [best, face] = [squared, faces[t]];
     }
     return { distance: Math.sqrt(best), face };
+  };
+  // the squared distance of the pass, for the search of the least one
+  const squaredTo = (point: Vec3, t: number): number => {
+    const k = 9 * t;
+    const away = sub3(point, closestOnTriangle(point, [corners[k], corners[k + 1], corners[k + 2]], [corners[k + 3], corners[k + 4], corners[k + 5]], [corners[k + 6], corners[k + 7], corners[k + 8]]));
+    return dot3(away, away);
+  };
+  let index: { tree: BoxTree; always: number[]; scale: number } | undefined;
+  const indexed = (): { tree: BoxTree; always: number[]; scale: number } => {
+    const [finite, always]: number[][] = [[], []];
+    let scale = 0;
+    for (let t = 0; t < count; t++) {
+      const box = boxes.slice(6 * t, 6 * t + 6);
+      if (box.every(Number.isFinite)) {
+        finite.push(t);
+        for (const value of box) scale = Math.max(scale, Math.abs(value));
+      } else always.push(t);
+    }
+    return { tree: boxTree(boxes, finite), always, scale };
+  };
+  // the nearest triangle of the point before: `penetration` asks along the surface, so it bounds
+  // the search for the next point well (the answer does not depend on it)
+  let hint = -1;
+  const nearest = (point: Vec3): Nearest => {
+    if (count === 0 || !point.every(Number.isFinite)) return pass(point);
+    index ??= indexed();
+    let start = hint < 0 ? Infinity : squaredTo(point, hint);
+    if (!(start < Infinity)) start = Infinity;
+    for (const t of index.always) {
+      const squared = squaredTo(point, t);
+      if (squared < start) start = squared;
+    }
+    // a millimetre at least, so that the reach is not zero where every coordinate is
+    const scale = Math.max(index.scale, Math.abs(point[0]), Math.abs(point[1]), Math.abs(point[2]), 1);
+    const reachOf = (least: number): number => {
+      const reach = Math.sqrt(least) * (1 + 1e-6) + 1e-9 * scale;
+      return reach * reach;
+    };
+    const [near, gaps]: number[][] = [[], []];
+    let found = start;
+    const least = nearestItems(
+      index.tree,
+      boxes,
+      point,
+      (t) => {
+        const squared = squaredTo(point, t);
+        if (squared < found) [found, hint] = [squared, t];
+        return squared;
+      },
+      reachOf,
+      (t, gap) => {
+        near.push(t);
+        gaps.push(gap);
+      },
+      start,
+    );
+    const within = reachOf(least);
+    if (!(within < Infinity)) return pass(point);
+    // the gap is the one the pass computes, so the list holds every triangle it would let through
+    const list = [...index.always];
+    for (let i = 0; i < near.length; i++) if (gaps[i] < within) list.push(near[i]);
+    return pass(point, Int32Array.from(list).sort());
   };
   return { all, nearest };
 }

@@ -505,6 +505,7 @@ function bodyDetail(engine: Engine, at: string | undefined, id: string): unknown
   return posed({
     id,
     volume: round(answer.result.volume),
+    area: round(answer.result.area),
     pieces: answer.result.pieces,
     min: answer.result.bounds.min.map(round),
     max: answer.result.bounds.max.map(round),
@@ -1396,7 +1397,7 @@ export function tools(): Tool[] {
     },
     {
       name: 'get_body',
-      description: 'A body in detail: faces (name, planarity, area, normal), edges (name, kind, ends) and, when it has any, its threads (D76: the line get_model prints, the profile, where the helix lies and how its ends end). The names of faces and edges are used in references: the plane of a sketch on a face, the projection of an edge. A large body (hundreds of edges) does not fit one answer: ask the tool query for the query body with `feature` (the faces of one feature and its copies, and their edges) or `only` (faces or edges).',
+      description: 'A body in detail: its volume, the area of its whole surface (`area`, mm²), faces (name, planarity, area, normal), edges (name, kind, ends) and, when it has any, its threads (D76: the line get_model prints, the profile, where the helix lies and how its ends end). The names of faces and edges are used in references: the plane of a sketch on a face, the projection of an edge. A large body (hundreds of edges) does not fit one answer: ask the tool query for the query body with `feature` (the faces of one feature and its copies, and their edges) or `only` (faces or edges), or for the query locate with a point, which names the faces and the edges at that place.',
       inputSchema: { type: 'object', properties: { body: { type: 'string', description: 'Body ID: the ID of an extrusion with the operation new or of a split, or `<pattern>/<number>` for a copy made by a pattern (get_model lists them)' }, at: { type: 'string', description: 'feature ID; the state after it' } }, required: ['body'], additionalProperties: false },
       run: (engine, args) => bodyDetail(engine, optionalText(args, 'at'), text(args, 'body')),
     },

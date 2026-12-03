@@ -110,6 +110,7 @@ Modules of the engine (`packages/engine/src`), after the preparatory step of D36
 | `query/measure.ts` | the query `measure`: the exact part between two entities and the smallest distance on the mesh |
 | `query/section.ts` | the query `section`: the cut of a body by a plane (`cut`), the corners of a loop, the regions, the spans read from the surfaces and the budget; `takenAt` and `completeRegions` for whoever draws a cut |
 | `query/gap.ts` | the query `gap`: the smallest distance of every pair of bodies within a search distance, from the pass over the meshes, with `interference` for the kind of a zero and for a body inside another |
+| `query/locate.ts` | the query `locate` (D92): the faces and the edges nearest to a point with their names (`nearFaces`, `nearEdge`), the bodies the point lies in (`winding`), and the lists whose tie is never cut (`listed`) |
 | `query/mass.ts` | the query `mass`: the integrals of a mesh (`massIntegrals`), where the density of a body comes from (`massSourceOf`, the seam with body properties), the bodies put together, the tensor and the moment about an axis |
 | `query/hardware-hole.ts` | the query `hardwareHole` (D46): the shape and the label of a hole for a piece of hardware from the catalogs |
 | `query/print.ts` | the query `print`: the print frame of an orientation (`frameOfDirection`, `turned`), the pass over the triangles (`printPass`: the box, the faces on the bed, the overhangs), the lists and their limits |

@@ -10,6 +10,7 @@ import { type ContextDeps, type Internals, queryContext } from './context';
 import { gap } from './gap';
 import { hardwareHole } from './hardware-hole';
 import { interference } from './interference';
+import { locate } from './locate';
 import { mass } from './mass';
 import { mechanism } from './mechanism';
 import { partsList } from './parts-list';
@@ -22,7 +23,7 @@ import { sketchRegions } from './sketch-regions';
 import { sketchSources } from './sketch-sources';
 import { type AnyQuery, type QueryCatalog, QueryFailure } from './spec';
 
-export const QUERIES: QueryCatalog = { interference, sketchDiagnosis, constraintExplanation, sketchContacts, sketchSources, body, catalog, measure, section, gap, mass, print, hardwareHole, mechanism, partsList, entryCurves, sketchRegions };
+export const QUERIES: QueryCatalog = { interference, sketchDiagnosis, constraintExplanation, sketchContacts, sketchSources, body, locate, catalog, measure, section, gap, mass, print, hardwareHole, mechanism, partsList, entryCurves, sketchRegions };
 
 const refused = (code: 'invalidArguments' | 'notAvailable' | 'failed', message: string, arg?: ArgPath): QueryOutcome<never> => ({ ok: false, error: { code, message, ...(arg ? { arg } : {}) } });
 

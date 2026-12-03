@@ -55,6 +55,18 @@ describe('the query body', () => {
     about(pin.area, 2 * Math.PI * 3 * 5);
   });
 
+  it('area: of the whole surface, the sum of the faces, also when the lists are filtered', () => {
+    const engine = plate();
+    const description = describeBody(engine, 'E1');
+    expect(description.area).toBeCloseTo(description.faces.reduce((sum, face) => sum + face.area, 0), 9);
+    // two plates less the hole, four walls, the wall of the hole and the wall of the pin (its top
+    // makes up for its foot): round faces are polygons, so within a tenth of a percent
+    expect(Math.abs(description.area / (3800 + 78 * Math.PI) - 1)).toBeLessThan(1e-3);
+    const filtered = engine.query('body', { body: 'E1', feature: 'PIN', only: 'edges' });
+    expect(filtered.ok && filtered.result.area).toBe(description.area);
+    expect(filtered.ok && filtered.result.faces).toEqual([]);
+  });
+
   it('edges: a line with its ends, a circle with its centre and radius, and a line a cut interrupts', () => {
     const engine = plate();
     const description = describeBody(engine, 'E1');

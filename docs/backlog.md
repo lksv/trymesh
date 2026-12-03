@@ -445,5 +445,6 @@ What earlier versions of this document proposed and the steps of D36 built. What
 | A view of a detail in a picture (`detail` of `view_image`), and a shade of the server's picture that shows a hollow | D85 |
 | Every copy of a pattern as the tools of a combine (`copiesOf`) | D83 |
 | Suppressing a feature by a condition (variants by a parameter) | D84 |
+| The names of the faces and the edges at a point (the query `locate`), and the area of the whole surface of a body | D92 |
 
 The order in which the steps were taken is D36 ([decisions/D36-order-after-d35.md](decisions/D36-order-after-d35.md), [d36/README.md](d36/README.md)). Of its step 7 the tube along a path is now a stage of the sweep, and the twist on an extrusion and the names of reference dimensions in expressions are rows above.

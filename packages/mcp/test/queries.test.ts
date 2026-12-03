@@ -48,6 +48,7 @@ const FIXTURES: { [N in QueryName]: QueryArgs<N> } = {
   entryCurves: { sketch: 's', entry: 'none' },
   sketchRegions: { sketch: 's' },
   body: { body: 'low' },
+  locate: { point: [0, 0, 10] },
   catalog: { name: 'clearanceHoles' },
   measure: { from: { kind: 'face', body: 'low', face: { feature: 'low', role: 'startCap' } }, to: { kind: 'face', body: 'low', face: { feature: 'low', role: 'endCap' } } },
   section: { plane: { kind: 'base', plane: 'XY' }, offset: 5 },
@@ -69,6 +70,7 @@ const ARGUMENTS: { [N in QueryName]: { [K in keyof Required<QueryArgs<N>>]: {} e
   entryCurves: { sketch: 'required', entry: 'required', kind: 'optional', from: 'optional', max: 'optional' },
   sketchRegions: { sketch: 'required', curve: 'optional', index: 'optional', holes: 'optional', from: 'optional', max: 'optional' },
   body: { body: 'required', feature: 'optional', only: 'optional' },
+  locate: { point: 'required', bodies: 'optional', limit: 'optional' },
   catalog: { name: 'required', key: 'optional' },
   measure: { from: 'required', to: 'required' },
   section: { plane: 'required', offset: 'optional', flip: 'optional', bodies: 'optional', outline: 'optional', maxPoints: 'optional' },
@@ -126,6 +128,38 @@ describe('the catalog of queries', () => {
 });
 
 // ---------------------------------------------------------------- the tool
+
+describe('the query locate and the area of a body through the tools (D92)', () => {
+  it('names what is at a point, rounded, and says which bodies hold it', () => {
+    const engine = model();
+    // in the slice the two discs share, 0.005 from the top of one and from the bottom of the other:
+    // within what a mesh of round bodies can tell, so on both, and the two faces tied
+    const shared = call(engine, { query: 'locate', args: { point: [0, 0, 9.995] } });
+    expect(shared).toMatchObject({ point: [0, 0, 9.995], inside: [], on: ['low', 'high'], tied: { faces: 2 } });
+    // (the two distances differ in the rounding of the coordinates, which the tool does not print)
+    expect(shared.faces.slice(0, 2).map((face: { body: string; face: unknown; distance: number }) => [face.body, face.face, face.distance])).toEqual([
+      ['low', { feature: 'low', role: 'endCap' }, 0.005],
+      ['high', { feature: 'high', role: 'startCap' }, 0.005],
+    ]);
+    const inside = call(engine, { query: 'locate', args: { point: [1, 1, 4], bodies: ['low'], limit: 1 } });
+    expect(inside).toMatchObject({ inside: ['low'], on: [], tied: { faces: 1 } });
+    expect(inside.faces).toHaveLength(1);
+    expect(inside.faces[0]).toMatchObject({ body: 'low', face: { feature: 'low', role: 'side', curve: 'k' }, surface: 'cylinder' });
+    expect(call(engine, { query: 'locate', args: { point: [0, 0] } })).toEqual({ error: 'invalidArguments: locate: point: three finite numbers are expected' });
+    // the state asked about: before the second disc
+    expect(call(engine, { query: 'locate', args: { point: [0, 0, 15] }, at: 'low' }).inside).toEqual([]);
+    expect(call(engine, { query: 'locate', args: { point: [0, 0, 15] } }).inside).toEqual(['high']);
+  });
+
+  it('get_body and the query body give the area of the whole surface', () => {
+    const engine = model();
+    const body = callTool(engine, 'get_body', { body: 'low' });
+    const area = body.ok ? (body.result as { area: number }).area : NaN;
+    expect(Math.abs(area / (2 * Math.PI * 25 + 2 * Math.PI * 5 * 10) - 1)).toBeLessThan(0.01);
+    expect(call(engine, { query: 'body', args: { body: 'low', only: 'faces' } }).area).toBeCloseTo(area, 5);
+  });
+});
+
 
 describe('the tool query', () => {
   it('answers for the model, rounded: six decimal places, and the significant digits a query asks for', () => {

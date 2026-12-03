@@ -119,9 +119,9 @@ export const body: QuerySpec<typeof BODY_ARGS, BodyDescription> = {
   title: 'Description of a body',
   summary: 'A body in detail: its faces with their names, surfaces and areas, and its edges with their names and shapes. The names are what references use: the plane of a sketch on a face, the projection of an edge, an entity in the arguments of another query.',
   returns:
-    '`volume` (mm³), `pieces` (the number of separate pieces the body is in; 1 for a sound part), `bounds` (`min`, `max`), `faces`: each `{ name, surface, area, meshNormal?, convex? }` (`surface` is a plane, a cylinder, a cone, a sphere, a torus, a swept or a general surface; `meshNormal` of a planar face is its unit normal out of the body; `convex` of a cylinder, a cone, a sphere or a torus is true for a pin, a ball or a ring and false for a hole, a socket or a groove), ' +
+    '`volume` (mm³), `area` (mm², of the whole surface: the sum of the areas of all faces, measured on the mesh), `pieces` (the number of separate pieces the body is in; 1 for a sound part), `bounds` (`min`, `max`), `faces`: each `{ name, surface, area, meshNormal?, convex? }` (`surface` is a plane, a cylinder, a cone, a sphere, a torus, a swept or a general surface; `meshNormal` of a planar face is its unit normal out of the body; `convex` of a cylinder, a cone, a sphere or a torus is true for a pin, a ball or a ring and false for a hole, a socket or a groove), ' +
     '`edges`: each `{ name, kind, length, segments }` and for a `line` its ends `from`, `to` and `gaps` (a cut interrupts it), for a `circle` its `circle: { center, axis, radius }`, exact: the circle of the two surfaces, whole even when the edge is an arc of it. ' +
-    'With `feature` or `only` the lists hold what passes, and `total` the counts of the whole body (`faces`, `edges`); `volume`, `pieces` and `bounds` are always of the whole body. A large body lists hundreds of edges, so ask for the edges of the feature you want to chamfer or fillet. ' +
+    'With `feature` or `only` the lists hold what passes, and `total` the counts of the whole body (`faces`, `edges`); `volume`, `area`, `pieces` and `bounds` are always of the whole body. A large body lists hundreds of edges, so ask for the edges of the feature you want to chamfer or fillet. ' +
     '`threads` (only when the body has one): the threads on its faces (D76), each with its feature, its face, whether it is internal, the profile (`diameter`, `pitch`, `depth`, `flankAngle`, `clearance`, `starts`, `hand` as it lies), `radius` of the wall, where its helix lies (`origin`, `axis`, `zero`, the span `from` to `to` along the axis), how its ends end (`ends`, `runOut`) and `walls` (the stretch of the axis each body still has of the wall).',
   args: BODY_ARGS,
   units: { volume: 'mm3', area: 'mm2', length: 'mm', radius: 'mm', diameter: 'mm', pitch: 'mm', depth: 'mm', clearance: 'mm', flankAngle: 'rad', from: 'mm', to: 'mm', start: 'mm', end: 'mm' },
@@ -152,7 +152,7 @@ export const body: QuerySpec<typeof BODY_ARGS, BodyDescription> = {
         const [a, b] = [surfaceOf(edge.name.a), surfaceOf(edge.name.b)];
         return { name: edge.name, ...edgeShape(edge.kind, edge.segments, edge.kind === 'circle' && a && b ? circleBetween(a, b, edge.segments, tolerance) : undefined) };
       });
-      return { volume: result.volume, pieces: pieceCount(result.solid), bounds: result.bounds, faces, edges };
+      return { volume: result.volume, area: faces.reduce((sum, face) => sum + face.area, 0), pieces: pieceCount(result.solid), bounds: result.bounds, faces, edges };
     });
     // the threads are outside what is kept by the mesh: a cosmetic thread changes no mesh (D76)
     const threads = context.threads(id);
@@ -162,6 +162,6 @@ export const body: QuerySpec<typeof BODY_ARGS, BodyDescription> = {
     const passes = (name: FaceName): boolean => feature === undefined || ofFeature(name, feature);
     const faces = only === 'edges' ? [] : described.faces.filter((face) => passes(face.name));
     const edges = only === 'faces' ? [] : described.edges.filter((edge) => passes(edge.name.a) || passes(edge.name.b));
-    return { body: id, volume: described.volume, pieces: described.pieces, bounds: described.bounds, faces, edges, total, ...withThreads };
+    return { body: id, volume: described.volume, area: described.area, pieces: described.pieces, bounds: described.bounds, faces, edges, total, ...withThreads };
   },
 };

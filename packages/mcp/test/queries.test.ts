@@ -132,7 +132,8 @@ describe('the catalog of queries', () => {
 describe('the query locate and the area of a body through the tools (D92)', () => {
   it('names what is at a point, rounded, and says which bodies hold it', () => {
     const engine = model();
-    // in the slice the two discs share: in both, and as near to the top of one as to the bottom of the other
+    // in the slice the two discs share, 0.005 from the top of one and from the bottom of the other:
+    // within what a mesh of round bodies can tell, so on both, and the two faces tied
     const shared = call(engine, { query: 'locate', args: { point: [0, 0, 9.995] } });
     expect(shared).toMatchObject({ point: [0, 0, 9.995], inside: [], on: ['low', 'high'], tied: { faces: 2 } });
     // (the two distances differ in the rounding of the coordinates, which the tool does not print)

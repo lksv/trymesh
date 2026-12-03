@@ -1,6 +1,7 @@
 // The query `locate` (D92): what of the bodies is at a point.
 import type { Engine, FaceName, Located, QueryArgs, Vec3 } from '@trymesh/engine';
 import { describe, expect, it } from 'vitest';
+import { LOCATE_MOST, listed } from '../../engine/src/query/locate';
 import { nearestOnSurface } from '../../engine/src/solid';
 import { XY, addExtrude, addSketch, cap, circle, newEngine, onFace, rectLoop, rectangle, run, side } from './kit';
 
@@ -85,8 +86,8 @@ describe('the query locate', () => {
     expect(hole.faces[0].distance).toBeLessThan(4 + 1e-6);
     // on the exact wall of the hole, between two vertices of its polygon
     const wall = locate(engine, { point: [10 + 4 * Math.cos(0.3), 10 + 4 * Math.sin(0.3), 5] });
-    expect(wall.accuracy).toBeGreaterThanOrEqual(0.01);
-    expect(wall.accuracy).toBeLessThan(0.0101);
+    expect(wall.faces[0].accuracy).toBeGreaterThanOrEqual(0.01);
+    expect(wall.faces[0].accuracy).toBeLessThan(0.0101);
     expect(wall).toMatchObject({ inside: [], on: ['E1'], tied: { faces: 1 } });
     expect(wall.faces[0]).toMatchObject({ face: side('E1', 'h') });
     // the pin is material of the same body; above it is air
@@ -117,8 +118,59 @@ describe('the query locate', () => {
     expect(narrowed.inside).toEqual([]);
     expect(new Set(narrowed.faces.map((face) => face.body))).toEqual(new Set(['E1']));
     expect(narrowed.faces[0]).toMatchObject({ face: side('E1', 'rb'), distance: expect.closeTo(15, 6) });
-    // only bodies with planar faces: the accuracy is the precision of the coordinates
-    expect(locate(engine, { point: [55, 5, 4], bodies: ['B'] }).accuracy).toBeLessThan(1e-3);
+  });
+
+  it('a body is judged by its own accuracy: a round body asked about beside it changes nothing of it', () => {
+    const engine = model();
+    // 0.005 under the top of the block, which has planar faces only: in it, not on it, whether the
+    // plate with its hole is asked about or not
+    const point: Vec3 = [55, 5, 9.995];
+    for (const found of [locate(engine, { point, limit: 20 }), locate(engine, { point, bodies: ['B'] })]) {
+      expect(found).toMatchObject({ inside: ['B'], on: [], tied: { faces: 1 } });
+      expect(found.faces[0]).toMatchObject({ body: 'B', face: cap('B'), distance: expect.closeTo(0.005, 5) });
+      expect(found.faces[0].accuracy).toBeLessThan(1e-4);
+    }
+    // the faces of the plate carry the chord tolerance, those of the block do not
+    const all = locate(engine, { point, limit: 20 });
+    for (const face of all.faces) expect(face.accuracy > 0.01).toBe(face.body === 'E1');
+    for (const edge of all.edges) expect(edge.accuracy > 0.01).toBe(edge.body === 'E1');
+    // the same depth under the top of the plate is within what its mesh can tell: on it
+    expect(locate(engine, { point: [20, 20, 9.995] })).toMatchObject({ inside: [], on: ['E1'] });
+    expect(locate(engine, { point: [20, 20, 9.95] })).toMatchObject({ inside: ['E1'], on: [] });
+  });
+
+  it('a limit never cuts a tie, at the head of the list or at its end', () => {
+    const engine = model();
+    // 1 above the bottom of the block, in its middle: the bottom, then all four walls at 5
+    const found = locate(engine, { point: [55, 5, 1], bodies: ['B'] });
+    expect(found.tied.faces).toBe(1);
+    expect(found.faces.map((face) => key(face.face))).toEqual([key(cap('B', 'startCap')), ...['ba', 'bb', 'bc', 'bd'].map((curve) => key(side('B', curve)))]);
+    expect(found.faces.map((face) => face.distance)).toEqual(close([1, 5, 5, 5, 5], 5));
+    expect(found).not.toHaveProperty('more');
+    // the four lower edges at √26, with a limit of 2
+    const edges = locate(engine, { point: [55, 5, 1], bodies: ['B'], limit: 2 }).edges;
+    expect(edges.map((edge) => edge.distance)).toEqual(close([Math.sqrt(26), Math.sqrt(26), Math.sqrt(26), Math.sqrt(26)], 5));
+  });
+
+  it('what is listed: the limit, the ties with the first and with the last within the limit, the most, the count of the rest', () => {
+    const entry = (distance: number, accuracy = 0.001) => ({ distance, accuracy });
+    const distances = (list: { distance: number }[]) => list.map((item) => item.distance);
+    expect(listed([], 3)).toEqual({ entries: [], tied: 0, more: 0 });
+    expect(listed([entry(1), entry(2), entry(3), entry(4)], 2)).toMatchObject({ tied: 1, more: 0, entries: [entry(1), entry(2)] });
+    // the tie with the first is not cut, and the two accuracies add up
+    expect(distances(listed([entry(1), entry(1.0015), entry(1.0025), entry(4)], 1).entries)).toEqual([1, 1.0015]);
+    expect(listed([entry(1), entry(1.0015), entry(1.0025), entry(4)], 1).tied).toBe(2);
+    // the tie with the last within the limit is not cut
+    expect(listed([entry(1), entry(2), entry(2.001), entry(2.0015), entry(2.5)], 2)).toMatchObject({ tied: 1, more: 0, entries: [entry(1), entry(2), entry(2.001), entry(2.0015)] });
+    // an exact entry between two coarse ones that tie: listed with them, not counted as tied
+    const mixed = [entry(1, 0.01), entry(1.012, 0.00001), entry(1.018, 0.01), entry(3)];
+    expect(listed(mixed, 1)).toMatchObject({ tied: 2, more: 0 });
+    expect(distances(listed(mixed, 1).entries)).toEqual([1, 1.012, 1.018]);
+    // a tie longer than the most: cut there, with the rest counted and the whole tie in `tied`
+    const many = Array.from({ length: LOCATE_MOST + 7 }, () => entry(2));
+    expect(listed([...many, entry(9)], 3)).toMatchObject({ tied: LOCATE_MOST + 7, more: 7 });
+    expect(listed([...many, entry(9)], 3).entries).toHaveLength(LOCATE_MOST);
+    expect(listed([entry(1), ...many], LOCATE_MOST)).toMatchObject({ tied: 1, more: 8 });
   });
 
   it('the state asked about: before the pin there is no material where it will be', () => {
@@ -169,16 +221,44 @@ describe('the query locate', () => {
         expect(found.on).toEqual([]);
         expect(found.inside, JSON.stringify(point)).toEqual(inPlate(point) ? ['E1'] : []);
       }
-      expect(found.on).toEqual(other.distance <= found.accuracy ? ['E1'] : []);
+      expect(found.on).toEqual(other.distance <= found.faces[0].accuracy ? ['E1'] : []);
     }
     expect(judged).toBeGreaterThan(300);
     // a point outside whose nearest point of the body lies on an edge is as near to both its faces
     expect(alone).toBeGreaterThan(200);
   });
 
+  it('a block against its closed form, with the plate asked about beside it', () => {
+    const engine = model();
+    let seed = 92;
+    const random = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    let [inner, outer] = [0, 0];
+    for (let i = 0; i < 300; i++) {
+      const point: Vec3 = [47 + 16 * random(), -3 + 16 * random(), -3 + 16 * random()];
+      // the box from (50, 0, 0) to (60, 10, 10): how far out along each axis, and how deep inside
+      const out = point.map((value, axis) => Math.max([50, 0, 0][axis] - value, value - [60, 10, 10][axis], 0));
+      const depth = Math.min(...point.map((value, axis) => Math.min(value - [50, 0, 0][axis], [60, 10, 10][axis] - value)));
+      const exact = depth > 0 ? depth : Math.hypot(...out);
+      const found = locate(engine, { point, limit: 50 });
+      expect(found.faces.find((face) => face.body === 'B')?.distance).toBeCloseTo(exact, 4);
+      // away from the surface by more than the rounding of a coordinate: in the block or not, by its shape
+      if (exact > 1e-3) {
+        expect(found.on).not.toContain('B');
+        expect(found.inside.includes('B'), JSON.stringify(point)).toBe(depth > 0);
+        if (depth > 0) inner++;
+        else outer++;
+      }
+    }
+    expect(inner).toBeGreaterThan(40);
+    expect(outer).toBeGreaterThan(150);
+  });
+
   it('a document without bodies answers with empty lists, and bad arguments are refused', () => {
     const empty = newEngine();
-    expect(locate(empty, { point: [1, 2, 3] })).toEqual({ point: [1, 2, 3], inside: [], on: [], faces: [], edges: [], tied: { faces: 0, edges: 0 }, accuracy: expect.closeTo(3e-6, 9) });
+    expect(locate(empty, { point: [1, 2, 3] })).toEqual({ point: [1, 2, 3], inside: [], on: [], faces: [], edges: [], tied: { faces: 0, edges: 0 } });
     const engine = model();
     expect(engine.query('locate', { point: [1, 2] as unknown as Vec3 })).toMatchObject({ ok: false, error: { code: 'invalidArguments', arg: ['point'] } });
     expect(engine.query('locate', { point: [1, 2, 3], bodies: ['nothing'] })).toMatchObject({ ok: false, error: { arg: ['bodies', 0] } });

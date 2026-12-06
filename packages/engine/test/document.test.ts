@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Command, Constraint, Document, EdgeProjection, ExtrudeFeature, Feature, FeaturePatch, PlaneRef, SketchFeature } from '../src/types';
 import { CommandError, FEATURE_TYPE_INFO, applyCommand, bodyOwner, emptyDocument, emptySketch, featureRefs, validateDocument } from '../src/document';
+import { SETTINGS } from '../src/catalog';
 
 const XY: PlaneRef = { kind: 'base', plane: 'XY' };
 const run = (doc: Document, ...commands: Command[]): Document => commands.reduce(applyCommand, doc);
@@ -648,5 +649,45 @@ describe('the condition of a sketch survives its commands (D84)', () => {
     const doc = run(conditional(), commands[0][1]);
     expect(condition(run(doc, { type: 'setConstraintValue', sketch: 'S2', id: 'd', value: 6 }))).toBe('on == 0');
     expect(condition(run(doc, { type: 'setConstraintValue', sketch: 'S2', id: 'd', driving: false }))).toBe('on == 0');
+  });
+});
+
+describe('the settings of the document (D93)', () => {
+  it('setSettings changes the chord tolerance alone; the value the document has returns the document itself', () => {
+    const doc = base();
+    const finer = run(doc, { type: 'setSettings', chordTolerance: 0.001 });
+    expect(finer.settings).toEqual({ chordTolerance: 0.001 });
+    expect(finer.features).toBe(doc.features);
+    expect(finer.parameters).toBe(doc.parameters);
+    expect({ ...finer, settings: doc.settings }).toEqual(doc);
+    expect(doc.settings.chordTolerance).toBe(0.01); // not changed in place
+    expect(applyCommand(finer, { type: 'setSettings', chordTolerance: 0.001 })).toBe(finer);
+    expect(run(doc, { type: 'setSettings', chordTolerance: 1e-4 }, { type: 'setSettings', chordTolerance: 1 }).settings.chordTolerance).toBe(1);
+  });
+
+  it('a setting out of its row of SETTINGS, of another kind or not named is refused', () => {
+    const doc = base();
+    invalid(doc, { type: 'setSettings' }, /^setSettings: name a setting to change: chordTolerance \(mm, in the interval \[0\.0001, 1\]\)$/);
+    invalid(doc, { type: 'setSettings', chordTolerance: 0.001, gridStep: 1 } as never, /gridStep/);
+    invalid(doc, { type: 'setSettings', chordTolerance: '0.001' } as never, /^setSettings\.chordTolerance: a number is expected; a setting takes no expression$/);
+    invalid(doc, { type: 'setSettings', chordTolerance: Number.NaN }, /setSettings\.chordTolerance: .*finite number/);
+    for (const value of [0, -0.01, 0.00001, 2]) invalid(doc, { type: 'setSettings', chordTolerance: value }, /^setSettings\.chordTolerance: .*\[0\.0001, 1\]/);
+    // in a batch: atomic, with the index of the command
+    let error: unknown;
+    try {
+      applyCommand(doc, { type: 'batch', commands: [{ type: 'setParameter', name: 'a', expr: '1' }, { type: 'setSettings', chordTolerance: 2 }] });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(CommandError);
+    expect((error as CommandError).commandIndex).toBe(1);
+  });
+
+  it('an empty document has the defaults of the catalog, and a load keeps its looser rule (positive)', () => {
+    expect(emptyDocument().settings).toEqual({ chordTolerance: SETTINGS.chordTolerance.default });
+    for (const value of [1e-7, 5]) {
+      const stored = JSON.parse(JSON.stringify({ ...base(), settings: { chordTolerance: value } }));
+      expect(validateDocument(stored).settings.chordTolerance).toBe(value);
+    }
   });
 });

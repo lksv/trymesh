@@ -2,7 +2,7 @@
 
 A living document. It describes what the PoC must do and what not. The reasons for the individual choices are in [decisions.md](decisions.md).
 
-Last change: 2026-11-30
+Last change: 2026-12-06
 
 ## Goal
 
@@ -34,6 +34,7 @@ Two milestones lead to the joint (D35):
 - A feature switched by a parameter (D84, after the Gridfinity session): the suppression of an operation takes a condition over the parameters (`lip == 0`), so one model gives every variant of a part by a change of a parameter, and a variant that does not fit switches itself off. What refers to a feature suppressed so ends in an error as for one suppressed by hand, and a feature that would lose a reference while a switch is off is warned while it is on.
 - Error states: an operation with a broken reference is marked as failed, the recompute does not crash and the reference can be repaired.
 - Undo/redo.
+- The settings of the document set by a command (D93, from O1 of the run of SolidCraft's reference parts): the chord tolerance of round faces is changed in one undo step, the whole model recomputed, from the app and through MCP, within bounds that keep a recompute from running for minutes by one zero too many.
 - Serialization of the document to JSON and back.
 
 ### Sketch (2D)

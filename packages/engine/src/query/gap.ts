@@ -123,9 +123,9 @@ interface Remembered {
 
 // One pair, `a` the smaller ID. The answer is remembered by the two meshes, as the collisions
 // are. The key has what the answer reads besides them: the search distance, and the chord
-// tolerance (what `interference` calls a fit). Today a solid never outlives its tolerance
-// (a document with other settings is replayed from its start), so the tolerance in the key is
-// a guard.
+// tolerance (what `interference` calls a fit). A document with other settings is replayed from
+// its start, but the solid of a placed stored mesh is kept by its entry and so outlives a change
+// of the tolerance by setSettings (D93): the tolerance in the key is needed.
 type PairAnswer = Gap | 'apart' | { refused: string };
 function gapOf(context: QueryContext, a: Id, b: Id, within: number): { answer: PairAnswer; cleared: boolean } {
   // from the context, in the frame of the first body: the pair is measured where the two stand to

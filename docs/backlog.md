@@ -20,7 +20,7 @@ The 91 reference parts of SolidCraft were built in trymesh through MCP and measu
 
 | Order | What | Kind | Row |
 |---|---|---|---|
-| 1 | The chord tolerance set by a command (O1) | A gap every group met; small | "A command for the settings of the document" under "Parameters and the document" |
+| 1 | The chord tolerance set by a command (O1) | A gap every group met; small | Done: D93 (the command `setSettings`) |
 | 2 | A cut that splits a body says so (O7) | Bug: a model wrong without a word for an AI; small | "A cut that splits a body says so" under "Bodies and booleans" |
 | 3 | A false conflict of an arc of 90° (O6) | Bug in the sketch step or the solver adapter | "A false conflict of an arc whose points are fixed" under "Sketch: the solver and large sketches" |
 | 4 | A false `blendDoesNotFit` (O3) | Bug: a refusal that sends the AI the wrong way | "A false refusal of a chamfer of a loop of lines and arcs" under "Chamfers and fillets of edges" |
@@ -374,12 +374,11 @@ The picture of the model without the app and the warning for added material that
 
 ### Parameters and the document
 
-The suppression by a condition is done (D84).
+The suppression by a condition is done (D84), and a command for the settings of the document (D93).
 
 | Feature | What it is for | What it builds on, why it locks nothing in |
 |---|---|---|
 | Names of reference dimensions in expressions | A parameter derived from a measured value | Expressions are evaluated inside the recompute; the names can be extended by values produced by the recompute, and the dot is reserved for them in an expression. The validation of an expression at a command has to move for such names into the facade of the engine, which has the state of the recompute. This is more than a wider name environment (review of 2026-11-14): a parameter derived from a measured dimension can, through another parameter, drive the very sketch it is measured in, and the cycle check between parameters does not see a cycle that goes through geometry. The rules have to be set first: a measured value is available only to features after its sketch, so the value of a parameter that uses it depends on the position on the timeline (undefined before the sketch), and `Evaluation.parameters` and checks need a defined meaning for that |
-| A command for the settings of the document (O1, from the run of the reference parts, 2026-12-06) | **Why we want it:** the chord tolerance (`settings.chordTolerance`, 0.01 mm) decides how close a round face is to its circle, and at the default a cylinder of a radius below about 13 mm misses a volume by more than 1e-3 (a hole errs the other way). Messages and `describe_api` say "raise the chord tolerance", but no command changes it: every agent of the run read the source to learn that the only way is to save the document, edit the file and open it, which loses the undo history. Some refusals of the kernel adapter also come and go with it (O2, O4). **How it helps:** a part that has to be accurate, or a refusal that depends on the faceting, is one command away, and it is one undo step | A command over `settings`, validated like the load does (a positive number) and recomputed like any change. To settle: the bounds of a useful value (a finer tolerance costs time, measured 0.4 to 6 s for booleans and fillets at 0.001, 22 to 31 s for a fillet at 0.0001), whether the answer warns of the cost, and the advice in the text for the AI on when to change it. The field is in the document already, so no step of `UPGRADES` |
 | Comments and groups of parameters | Readability of a larger table of parameters | Optional entries of a parameter |
 | Configurations: named sets of parameter values (from D84) | **Why we want it:** since D84 a parameter switches a variant of a part (`suppressed: "lip == 0"`), so the parameters are the configuration; a named set of their values ("1×1 with lip, magnets") would let a user or an AI choose a variant by its name, list the variants of a part and export each. Onshape's configurations map to it | A section of the document with its commands, a form in the app, an argument of the export and of the queries (`after` with a set); the recompute does not change. Mapping a configuration of Onshape to conditions in `tools/onshape/` is part of it |
 | An optional tool or target of a feature (from D84) | **Why we want it:** nothing inside one feature is optional: a tool that is there only in some variants moves to a combine of its own with the condition (with a clearance its pocket faces are then tagged by that combine, so a sketch on such a face is re-pointed), and a cut names the targets that are always there with a second cut for the optional one | A condition per entry of `tools` or `targets`, evaluated like the condition of the suppression; the tag index of a pocket face would have to stay the place of the entry |
@@ -475,5 +474,6 @@ What earlier versions of this document proposed and the steps of D36 built. What
 | Every copy of a pattern as the tools of a combine (`copiesOf`) | D83 |
 | Suppressing a feature by a condition (variants by a parameter) | D84 |
 | The names of the faces and the edges at a point (the query `locate`), and the area of the whole surface of a body | D92 |
+| The chord tolerance set by a command (`setSettings`, O1 of the run of the reference parts) | D93 |
 
 The order in which the steps were taken is D36 ([decisions/D36-order-after-d35.md](decisions/D36-order-after-d35.md), [d36/README.md](d36/README.md)). Of its step 7 the tube along a path is now a stage of the sweep, and the twist on an extrusion and the names of reference dimensions in expressions are rows above.

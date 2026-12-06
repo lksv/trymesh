@@ -394,6 +394,29 @@
     - h2: "New hole"
     +   "Feature name"
     +   input value="Hole 1"
+    + div.buttons
+    +   button.primary: "Edit feature"
+    +   button: "Suppress"
+    +   button: "Delete"
+    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
+    +   "Suppressed when"
+    +   input.expr value="" placeholder="condition, e.g. lip == 0"
+    +   small.computed
+    + p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep, chamfer 0.4 mm; through all (against the normal); 1 point of Top; bodies: Plate."
+    + p.hint: "The hole is 10 mm deep, its head 2 mm."
+    + h2: "Parameters (0)"
+    + div.constraint
+    +   input.pname value="" placeholder="name"
+    +   input.expr value="" placeholder="expression, e.g. 2 * a"
+    +   button: "Add"
+    + p.hint: "An expression can be typed into numeric fields and dimensions instead of a number. Angles in an expression are in radians; write degrees as deg(30)."
+    + h2: "Checks (0)"
+    + div.constraint
+    +   input.pname value="" placeholder="name"
+    +   input.expr value="" placeholder="condition, e.g. a < b"
+    +   button: "Add"
+    + h2: "Mechanism"
+    + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
     -   "Sketch"
     -   select value="top"
     -     option value="s": "s"
@@ -440,30 +463,14 @@
     -     option selected value="throughAll": "Through all"
     -     option value="distance": "Distance"
     - p: "Start at: Sketch plane"
-    +   button.primary: "Edit feature"
-    +   button: "Suppress"
-    +   button: "Delete"
-    + label title="The feature is suppressed while the condition over the parameters holds; empty for none"
-    +   "Suppressed when"
-    +   input.expr value="" placeholder="condition, e.g. lip == 0"
-    +   small.computed
-    + p.hint: "M2 socket head cap screw: counterbore ⌀ 2.4 mm, head ⌀ 3.98 mm, 2 mm deep, chamfer 0.4 mm; through all (against the normal); 1 point of Top; bodies: Plate."
-    + p.hint: "The hole is 10 mm deep, its head 2 mm."
-    + h2: "Parameters (0)"
-    + div.constraint
-    +   input.pname value="" placeholder="name"
-    +   input.expr value="" placeholder="expression, e.g. 2 * a"
-    +   button: "Add"
-    + p.hint: "An expression can be typed into numeric fields and dimensions instead of a number. Angles in an expression are in radians; write degrees as deg(30)."
-    + h2: "Checks (0)"
-    + div.constraint
-    +   input.pname value="" placeholder="name"
-    +   input.expr value="" placeholder="condition, e.g. a < b"
-    +   button: "Add"
-    + h2: "Mechanism"
-    + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Pick the start"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Side"
     -   select value="backward"
     -     option selected value="backward": "Against the normal"
@@ -510,9 +517,7 @@
     -   div.buttons
     -     button: "Fill from the catalog"
     - p#draft-problem.issue.warning
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Hole added.

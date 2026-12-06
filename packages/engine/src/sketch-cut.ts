@@ -3259,7 +3259,7 @@ export function sketchContactsOf(places: ContactPlaces, curves: ReadonlyMap<Id, 
       const stuck = contacts.find((contact) => contact.fix === 'none');
       if (stuck) reason = `${stuck.why} ("${stuck.curves[0]}" and "${stuck.curves[1]}" meet at ${fmt(stuck.at)}, where no cut can be made)`;
       else if (places.tight) reason = `the curves ${places.tight.curves.map((id) => `"${id}"`).join(' and ')} enclose a region thinner than the chord tolerance, or their polygons cross, at ${fmt(places.tight.at)}: trim one of them, or move the curves apart`;
-      else if (contacts.length === 0) reason = 'the curves come too close to each other for the chord tolerance; move them apart or lower the chord tolerance';
+      else if (contacts.length === 0) reason = 'the curves come too close to each other for the chord tolerance; move them apart or lower the chord tolerance of the document (the command setSettings)';
     }
   }
   return { contacts, lying: places.lying, degenerate: places.degenerate, ...(places.tight ? { tight: places.tight } : {}), ...(reason ? { reason } : {}) };

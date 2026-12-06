@@ -79,6 +79,11 @@
         input.pname value="" placeholder="name"
         input.expr value="" placeholder="condition, e.g. a < b"
         button: "Add"
+      h2: "Document settings"
+      label
+        "Chord tolerance (mm)"
+        input value="0.01"
+      p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: An extrude needs a sketch. Draw one first.  [error]
   view: 1 scene(s) set
   scene:
@@ -265,14 +270,15 @@
     +     option selected value="new": "New body"
     +     option value="add": "Join to body"
     +     option value="cut": "Cut from body"
-    + label
+    - h2: "Sketch"
     +   "Extent"
     +   select value="distance"
     +     option selected value="distance": "Distance"
     +     option value="throughAll" disabled: "Through all (a cut only)"
     +     option value="upTo": "Up to a plane or face"
     + p: "Start at: Sketch plane"
-    + div.buttons
+    -   "Feature name"
+    -   input value="Sketch 1"
     +   button: "Pick the start"
     + label
     +   "Start (mm or an expression; offset from the sketch plane along its normal)"
@@ -284,16 +290,6 @@
     +   span.field
     +     input value="10"
     +     small.computed data-field="extent/distance" data-unit="mm"
-    - h2: "Sketch"
-    +   "Taper (degrees or an expression; positive widens away from the start; empty = none)"
-    +   span.field
-    +     input value=""
-    +     small.computed data-field="extent/taper" data-unit="rad"
-    + p#draft-problem.issue.error
-    -   "Feature name"
-    -   input value="Sketch 1"
-    +   button.primary disabled: "OK"
-    +   button: "Cancel"
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
@@ -313,6 +309,18 @@
     -   input.pname value="" placeholder="name"
     -   input.expr value="" placeholder="condition, e.g. a < b"
     -   button: "Add"
+    - h2: "Document settings"
+    +   "Taper (degrees or an expression; positive widens away from the start; empty = none)"
+    +   span.field
+    +     input value=""
+    +     small.computed data-field="extent/taper" data-unit="rad"
+    + p#draft-problem.issue.error
+    + div.buttons
+    +   button.primary disabled: "OK"
+    +   button: "Cancel"
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click regions of the sketch in the view to pick them.
   view: 1 scene(s) set
   scene:
@@ -611,8 +619,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Clear picked regions"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Offset (mm or an expression; positive grows the profile; empty = none)"
     -   span.field
     -     input value=""
@@ -766,24 +777,6 @@
     +     option value="throughAll" disabled: "Through all (a cut only)"
     +     option value="upTo": "Up to a plane or face"
     + p: "Start at: Sketch plane"
-    + div.buttons
-    +   button: "Pick the start"
-    + label
-    +   "Start (mm or an expression; offset from the sketch plane along its normal)"
-    +   span.field
-    +     input value="0"
-    +     small.computed data-field="extent/start" data-unit="mm"
-    + label
-    +   "Distance (mm or an expression; negative = against the normal)"
-    +   span.field
-    +     input value="10"
-    +     small.computed data-field="extent/distance" data-unit="mm"
-    + label
-    +   "Taper (degrees or an expression; positive widens away from the start; empty = none)"
-    +   span.field
-    +     input value=""
-    +     small.computed data-field="extent/taper" data-unit="rad"
-    + p#draft-problem.issue.error
     - h2: "Model"
     - p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
     - h2: "Parameters (0)"
@@ -799,11 +792,32 @@
     -   button: "Add"
     - h2: "Mechanism"
     - p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
-    +   button.primary disabled: "OK"
-    +   button: "Cancel"
+    +   button: "Pick the start"
+    + label
+    +   "Start (mm or an expression; offset from the sketch plane along its normal)"
+    +   span.field
+    +     input value="0"
+    +     small.computed data-field="extent/start" data-unit="mm"
+    + label
+    +   "Distance (mm or an expression; negative = against the normal)"
+    +   span.field
+    +     input value="10"
+    +     small.computed data-field="extent/distance" data-unit="mm"
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    +   "Taper (degrees or an expression; positive widens away from the start; empty = none)"
+    +   span.field
+    +     input value=""
+    +     small.computed data-field="extent/taper" data-unit="rad"
+    + p#draft-problem.issue.error
+    + div.buttons
+    +   button.primary disabled: "OK"
+    +   button: "Cancel"
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click regions of the sketch in the view to pick them.
   view: 4 scene(s) set
   scene:
@@ -923,8 +937,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button disabled: "Clear picked regions"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Offset (mm or an expression; positive grows the profile; empty = none)"
     -   span.field
     -     input value=""
@@ -1257,6 +1274,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 2 scene(s) set
   scene:
@@ -1926,8 +1948,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Clear picked regions"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Offset (mm or an expression; positive grows the profile; empty = none)"
     -   span.field
     -     input value=""
@@ -2169,6 +2194,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Choose what to repeat, the axis and the count.
   view: 1 scene(s) set
 
@@ -2492,8 +2522,15 @@
     +   button: "Add"
     + h2: "Mechanism"
     + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    + div.buttons
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     - h2: "New pattern"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Repeat"
     -   select value="features"
     -     option selected value="features": "Features (extrusions that add or cut)"
@@ -2551,9 +2588,7 @@
     -     small.computed data-field="transform/span/angle" data-unit="rad"
     - p#draft-bodies.hint
     - p#draft-problem.issue.warning: "The preview takes a while; it follows after a pause in typing."
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Pattern added.
@@ -2595,6 +2630,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Select a plane or a planar face.
   view: 1 scene(s) set
 
@@ -2897,10 +2937,13 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Midplane with… (pick)"
     - div.buttons
     -   button: "Add a tilt"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Offset along the normal (mm or an expression)"
     -   span.field
     -     input value="5"
@@ -3100,6 +3143,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 3 scene(s) set
   scene:
@@ -3782,8 +3830,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Pick the start"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Start (mm or an expression; offset from the sketch plane along its normal)"
     -   span.field
     -     input value="0"
@@ -3974,24 +4025,6 @@
     +     option value="throughAll" disabled: "Through all (a cut only)"
     +     option value="upTo": "Up to a plane or face"
     + p: "Start at: Sketch plane"
-    + div.buttons
-    +   button: "Pick the start"
-    + label
-    +   "Start (mm or an expression; offset from the sketch plane along its normal)"
-    +   span.field
-    +     input value="0"
-    +     small.computed data-field="extent/start" data-unit="mm"
-    + label
-    +   "Distance (mm or an expression; negative = against the normal)"
-    +   span.field
-    +     input value="12"
-    +     small.computed data-field="extent/distance" data-unit="mm"
-    + label
-    +   "Taper (degrees or an expression; positive widens away from the start; empty = none)"
-    +   span.field
-    +     input value=""
-    +     small.computed data-field="extent/taper" data-unit="rad"
-    + p#draft-problem.issue.warning
     - h2: "Model"
     - p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
     - h2: "Parameters (0)"
@@ -4007,11 +4040,32 @@
     -   button: "Add"
     - h2: "Mechanism"
     - p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
-    +   button.primary: "OK"
-    +   button: "Cancel"
+    +   button: "Pick the start"
+    + label
+    +   "Start (mm or an expression; offset from the sketch plane along its normal)"
+    +   span.field
+    +     input value="0"
+    +     small.computed data-field="extent/start" data-unit="mm"
+    + label
+    +   "Distance (mm or an expression; negative = against the normal)"
+    +   span.field
+    +     input value="12"
+    +     small.computed data-field="extent/distance" data-unit="mm"
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    +   "Taper (degrees or an expression; positive widens away from the start; empty = none)"
+    +   span.field
+    +     input value=""
+    +     small.computed data-field="extent/taper" data-unit="rad"
+    + p#draft-problem.issue.warning
+    + div.buttons
+    +   button.primary: "OK"
+    +   button: "Cancel"
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   view: 1 scene(s) set
   scene:
     + bodies: e1
@@ -4192,8 +4246,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Clear picked regions"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Offset (mm or an expression; positive grows the profile; empty = none)"
     -   span.field
     -     input value=""
@@ -4570,6 +4627,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   view: 2 scene(s) set
   scene:
     + line #26303c width 1.5: 4356 numbers, sum 323544, length 694.093, squares [5554945.221, 4368445.283, 647988]
@@ -4778,37 +4840,14 @@
     -     small.computed data-field="profile/params/backlash" data-unit="mm"
     +   "Mass (g)"
     -   "Rotation (° or an expression in radians)"
+    +     input value=""
     -     input value="0"
     -     small.computed data-field="profile/params/rotation" data-unit="rad"
     - label.check
     -   input type=checkbox unchecked
     -   "Internal (the cut that makes a ring gear)"
-    - label
-    -   "Profile shift coefficient (a number or an expression; empty = 0)"
-    -   span.field
-    -     small.computed data-field="profile/params/shift" data-unit="none"
-    - label title="An earlier extrusion with gear teeth. The rotation is then computed so that a tooth of one gear faces a tooth space of the other on the line of centres, and the parameter `rotation` is not used. The gears must have the same module and pressure angle, parallel axes, tangent pitch circles (two external gears from outside, an external gear inside an internal one) and balanced profile shifts; otherwise the feature reports the warning gearMesh and uses `rotation`."
-    -   "In mesh with"
-    -   select value=""
-    -     option selected value="": "(none)"
-    - p#draft-facts.hint: "module 1.428571 mm, pitch ⌀ 20 mm, tip ⌀ 22.857143 mm, root ⌀ 16.428571 mm, rotation 0°, shift 0"
     +   "Colour"
-    -   "Operation"
-    -   select value="new"
-    -     option selected value="new": "New body"
-    -     option value="add": "Join to body"
-    -     option value="cut": "Cut from body"
-    - label
-    -   "Extent"
-    -   select value="distance"
-    -     option selected value="distance": "Distance"
-    -     option value="throughAll" disabled: "Through all (a cut only)"
-    -     option value="upTo": "Up to a plane or face"
-    - p: "Start at: Sketch plane"
-    - div.buttons
-    -   button: "Pick the start"
-    - label
-    -   "Start (mm or an expression; offset from the sketch plane along its normal)"
+    -   "Profile shift coefficient (a number or an expression; empty = 0)"
     +     input type=color value="#aab7c6"
     + h2: "Parameters (0)"
     + div.constraint
@@ -4823,6 +4862,36 @@
     +   button: "Add"
     + h2: "Mechanism"
     + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    -     input value=""
+    -     small.computed data-field="profile/params/shift" data-unit="none"
+    - label title="An earlier extrusion with gear teeth. The rotation is then computed so that a tooth of one gear faces a tooth space of the other on the line of centres, and the parameter `rotation` is not used. The gears must have the same module and pressure angle, parallel axes, tangent pitch circles (two external gears from outside, an external gear inside an internal one) and balanced profile shifts; otherwise the feature reports the warning gearMesh and uses `rotation`."
+    -   "In mesh with"
+    -   select value=""
+    -     option selected value="": "(none)"
+    - p#draft-facts.hint: "module 1.428571 mm, pitch ⌀ 20 mm, tip ⌀ 22.857143 mm, root ⌀ 16.428571 mm, rotation 0°, shift 0"
+    - label
+    -   "Operation"
+    -   select value="new"
+    -     option selected value="new": "New body"
+    -     option value="add": "Join to body"
+    -     option value="cut": "Cut from body"
+    - label
+    -   "Extent"
+    -   select value="distance"
+    -     option selected value="distance": "Distance"
+    -     option value="throughAll" disabled: "Through all (a cut only)"
+    -     option value="upTo": "Up to a plane or face"
+    - p: "Start at: Sketch plane"
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
+    -   button: "Pick the start"
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    -   "Start (mm or an expression; offset from the sketch plane along its normal)"
+    -   span.field
     -     input value="0"
     -     small.computed data-field="extent/start" data-unit="mm"
     - label
@@ -4831,9 +4900,7 @@
     -     input value="6"
     -     small.computed data-field="extent/distance" data-unit="mm"
     - p#draft-problem.issue.warning
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   view: 1 scene(s) set
@@ -5089,6 +5156,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
@@ -5350,6 +5422,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
+    + label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   button.primary disabled: "OK"
     -   button: "Cancel"
   view: 1 scene(s) set
@@ -5574,6 +5651,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   view: 1 scene(s) set
   scene:
     + bodies: e1, e2
@@ -5764,10 +5846,13 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Midplane with… (pick)"
     - div.buttons
     -   button: "Add a tilt"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Offset along the normal (mm or an expression)"
     -   span.field
     -     input value=""
@@ -6011,6 +6096,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 1 scene(s) set
   scene:
@@ -6252,6 +6342,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
+    + label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   span.name
     -     "Line"
     -     small: "x2 · Extrude 1"
@@ -6373,6 +6468,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Select a plane or a planar face.
   view: 2 scene(s) set
   scene:

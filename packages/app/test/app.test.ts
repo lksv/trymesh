@@ -1883,6 +1883,42 @@ describe('the app, driven as a user drives it', () => {
     await matches(h, 'properties');
   });
 
+  it('the settings of the document: the chord tolerance typed, a value out of its range, text that is no number, one undo (D93)', async () => {
+    const h = await start();
+    h.press('toolbar', 'Sketch');
+    h.press('panel', 'XY');
+    h.press('toolbar', 'Circle');
+    h.click(at(20, 15));
+    h.click(at(25, 15));
+    h.press('toolbar', 'Finish sketch');
+    h.press('toolbar', 'Extrude');
+    h.record('the form of the extrusion');
+    h.press('panel', 'OK');
+    h.record('a cylinder of radius 5: the section Document settings at the end of the panel, the chord tolerance 0.01');
+    const field = (): HTMLInputElement => h.field('Chord tolerance (mm)') as HTMLInputElement;
+    const body = h.engine.getState().evaluation.features[h.engine.getState().document.features[1].id].bodies[0];
+    const coarse = h.engine.getState().evaluation.bodies[body].solid;
+    h.type(field(), '0.001', true);
+    h.record('0.001 typed: setSettings, the model recomputed, the status line says so');
+    expect(h.engine.getState().document.settings.chordTolerance).toBe(0.001);
+    expect(h.engine.getState().evaluation.bodies[body].solid.triangles.length).toBeGreaterThan(coarse.triangles.length);
+    h.type(field(), '0.00001');
+    h.record('0.00001 while typed: the field is marked with the range');
+    h.type(field(), '0.00001', true);
+    h.record('0.00001 left: refused, nothing sent, the field shows 0.001 again');
+    expect(field().value).toBe('0.001');
+    h.type(field(), 'fine', true);
+    h.record('text that is no number: refused, the field back');
+    h.type(field(), '0.001', true);
+    h.record('the value the document has: nothing sent');
+    h.key('z', { ctrlKey: true });
+    h.record('Ctrl+Z: one undo step brings 0.01 back, with the solids of before');
+    expect(h.engine.getState().document.settings.chordTolerance).toBe(0.01);
+    expect(h.engine.getState().evaluation.bodies[body].solid).toBe(coarse);
+    expect(field().value).toBe('0.01');
+    await matches(h, 'settings');
+  });
+
   it('the mechanism: links and a joint made in the panel, the slider, the pose in the view, the query as modelled, a blocked link (D49)', async () => {
     const h = await threeBodies();
     h.record('a model of three bodies: the panel of the mechanism offers a new link');

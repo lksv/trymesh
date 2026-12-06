@@ -131,7 +131,7 @@ function judgeThreaded(context: QueryContext, a: Id, b: Id, pair: { a: BodyResul
   const restA = restOf(context, A, za.zones.filter((_, i) => takeA[i]), za, tolerance);
   const restBModelled = restOf(context, B, zb.zones.filter((_, j) => takeB[j]), zb, tolerance);
   const restB = relative ? movedBody(restBModelled, relative, keep) : restBModelled;
-  const shared = context.memo([restA.solid, restB.solid], 'shared', (): SharedVolume => sharedBy(context.kernel, restA, restB, tolerance));
+  const shared = context.memo([restA.solid, restB.solid], `shared:${tolerance}`, (): SharedVolume => sharedBy(context.kernel, restA, restB, tolerance));
   return { shared, taken: { volume, threads }, ...modelledPair };
 }
 
@@ -293,7 +293,9 @@ export const interference: QuerySpec<typeof INTERFERENCE_ARGS, InterferenceRepor
   // What a pair shares is kept by its two meshes: after a change of the model only the pairs with
   // a changed body go to the kernel again. In a pose a pair is computed in the frame of its first
   // body (the smaller ID), so the pairs a step of a sweep did not move are found again. What a
-  // thread makes of a pair is kept by the meshes and the published threads (D76).
+  // thread makes of a pair is kept by the meshes and the published threads (D76). The key has the
+  // chord tolerance, which bounds the search for the depth: the solid of a placed stored mesh is
+  // kept by its entry, so it outlives a change of the tolerance by setSettings (D93).
   run: (context, { bodies, threshold }) => {
     const tolerance = context.state.document.settings.chordTolerance;
     const pairs = new Map<string, ReturnType<typeof framed>>();
@@ -310,7 +312,7 @@ export const interference: QuerySpec<typeof INTERFERENCE_ARGS, InterferenceRepor
       tolerance,
       // boxes that hold the two posed bodies and do not meet: no moved mesh is built for the pair
       (a, b) => (boxesApart(boxOf(context.bodies, a), boxOf(context.bodies, b)) ? undefined : pairOf(a, b)),
-      (a, b) => context.memo([a.solid, b.solid], 'shared', () => sharedBy(context.kernel, a, b, tolerance)),
+      (a, b) => context.memo([a.solid, b.solid], `shared:${tolerance}`, () => sharedBy(context.kernel, a, b, tolerance)),
       (a, b) => judgeThreaded(context, a, b, pairOf(a, b), tolerance),
     );
   },

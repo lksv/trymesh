@@ -98,7 +98,7 @@ export function revolveSetup(profile: ResolvedProfile, line: { point: Vec3; dire
   // 3. The polylines, divided for half the chord tolerance.
   const move: Move = {
     subject: 'Divided for half the chord tolerance, which a revolve needs, the profile',
-    cure: 'Make the profile thicker where its curves come close, or raise the chord tolerance of the document.',
+    cure: 'Make the profile thicker where its curves come close, or raise the chord tolerance of the document (the command setSettings).',
   };
   const regions = outlineRegions(outline, nestingOf(outline), chordTolerance / 2, move, profile.curveOf);
   if ('code' in regions) return { code: 'invalidProfile', refs: regions.refs, ...(regions.message ? { message: regions.message } : {}) };
@@ -126,7 +126,7 @@ export function revolveSetup(profile: ResolvedProfile, line: { point: Vec3; dire
     return {
       code: 'invalidProfile',
       refs: [],
-      message: `The revolved tool would have ${triangles} triangles, more than ${MAX_REVOLVE_TRIANGLES}. Raise the chord tolerance of the document, or divide the part into smaller revolves.`,
+      message: `The revolved tool would have ${triangles} triangles, more than ${MAX_REVOLVE_TRIANGLES}. Raise the chord tolerance of the document (the command setSettings), or divide the part into smaller revolves.`,
     };
   }
   return { regions, axis, steps, triangles };

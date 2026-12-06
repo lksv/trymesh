@@ -166,7 +166,7 @@ export function cycloidalDisc(input: GeneratorInput): GeneratorResult {
     return fail(
       target < chordTolerance
         ? `${nearCondition} within ${MAX_PROFILE_POINTS} points; lower the pin radius or the eccentricity`
-        : `the disc would need more than ${MAX_PROFILE_POINTS} points to keep its chords within the chord tolerance; raise the chord tolerance${N > 3 ? ' or lower the number of pins' : ''}`,
+        : `the disc would need more than ${MAX_PROFILE_POINTS} points to keep its chords within the chord tolerance; raise the chord tolerance of the document (the command setSettings)${N > 3 ? ' or lower the number of pins' : ''}`,
     );
   // The curve for larger pins is the exact one moved inwards; its chords deviate a little more, so
   // the radius is found again until its own chords are covered. It converges in a round or two (the

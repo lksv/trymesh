@@ -1,5 +1,8 @@
 // Findings of the review of the engine: cases that used to give a wrong result or an exception.
 import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CommandError, applyCommand, emptyDocument, emptySketch, validateDocument } from '../src/document';
 import { MAX_UNDO_STEPS, createEngine } from '../src/engine';
 import { type Deps, type DragTarget, type EvaluateOptions, Evaluator, type Placement, type SketchState, type ToolRecipe, type Trace, type WriteBack } from '../src/evaluate';
@@ -1021,9 +1024,9 @@ describe('the review of D61: the generators of 5d', () => {
 
   it('a disc too fine for the limit of points says so without a count it did not reach, and without fewer than three pins', () => {
     const three = disc({ pins: 3, R: 10, pinRadius: 1, eccentricity: 0.5 }, 1e-9);
-    expect(three.ok ? '' : three.message).toBe('the disc would need more than 50000 points to keep its chords within the chord tolerance; raise the chord tolerance');
+    expect(three.ok ? '' : three.message).toBe('the disc would need more than 50000 points to keep its chords within the chord tolerance; raise the chord tolerance of the document (the command setSettings)');
     const many = disc({ pins: 500, R: 600, pinRadius: 2, eccentricity: 1 }, 1e-7);
-    expect(many.ok ? '' : many.message).toMatch(/would need more than 50000 points .*raise the chord tolerance or lower the number of pins$/);
+    expect(many.ok ? '' : many.message).toMatch(/would need more than 50000 points .*raise the chord tolerance of the document \(the command setSettings\) or lower the number of pins$/);
   });
 });
 
@@ -3059,5 +3062,27 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
       }
     }
     expect(sheetsFound).toBeGreaterThan(150); // the sheets were found: twice 100 mm² of each pair
+  });
+});
+
+describe('O1: the chord tolerance is set by a command (D93)', () => {
+  // A text that advises another chord tolerance names the command that sets it, setSettings: the
+  // sources of the engine read as modules.test.ts reads them, a comment of several lines as one.
+  it('every text that advises a finer or coarser chord tolerance names setSettings', () => {
+    const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? files(join(dir, entry.name)) : entry.name.endsWith('.ts') ? [join(dir, entry.name)] : []));
+    const advice = /\b(raise|lower|finer|coarser)( the| a)? chord tolerance|chord tolerance of the document; use a finer one/gi;
+    const found: string[] = [];
+    const missing: string[] = [];
+    for (const file of files(SRC)) {
+      const text = readFileSync(file, 'utf8').replace(/\n\s*\/\/ ?/g, ' ');
+      for (const match of text.matchAll(advice)) {
+        const place = `${relative(SRC, file)}: ${text.slice(match.index, match.index + 80)}`;
+        found.push(place);
+        if (!text.slice(match.index, match.index + 120).includes('setSettings')) missing.push(place);
+      }
+    }
+    expect(found.length).toBeGreaterThanOrEqual(12); // eleven messages and the comment of blendDoesNotFit
+    expect(missing).toEqual([]);
   });
 });

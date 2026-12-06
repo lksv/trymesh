@@ -639,7 +639,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
           ? `the edge runs into the material of the end face in refs, so the ${kind} would have to stop at that face, which this feature does not do yet; where that face comes from a later feature, ${kind} the edge before it`
           : `the edge runs past the end face in refs into the air beyond it, so the ${kind} would have to stop at that face, which this feature does not do yet; where that face comes from a later feature, ${kind} the edge before it`,
       );
-    if (surface.kind === 'cylinder' && found.beyondInside && surface.radius - lift <= 0) return refuse('blendDoesNotFit', refs, 'the end face in refs is too small for the chord tolerance of the document; use a finer one');
+    if (surface.kind === 'cylinder' && found.beyondInside && surface.radius - lift <= 0) return refuse('blendDoesNotFit', refs, 'the end face in refs is too small for the chord tolerance of the document; use a finer one (the command setSettings)');
     const oriented: RunOutFace = surface.kind === 'plane' && found.beyondInside ? { ...surface, normal: mul3(surface.normal, -1) } : surface;
     return { kind: 'runOut', vertex, point, runOut: { endFace: c, surface: oriented, beyondInside: found.beyondInside, motion, crossing: found.crossing, reach: 0, checkFrom: 0, sides: 0 } };
   }
@@ -739,7 +739,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
       }
     }
   }
-  if (triangles > MAX_REVOLVE_TRIANGLES) refuse('blendDoesNotFit', edges.map((edge) => edge.name), `the tools would have ${triangles} triangles, more than ${MAX_REVOLVE_TRIANGLES}; raise the chord tolerance of the document or split the feature`);
+  if (triangles > MAX_REVOLVE_TRIANGLES) refuse('blendDoesNotFit', edges.map((edge) => edge.name), `the tools would have ${triangles} triangles, more than ${MAX_REVOLVE_TRIANGLES}; raise the chord tolerance of the document (the command setSettings) or split the feature`);
 
   // The profile of a circular edge, its overshoot shortened towards the axis so that no point of it
   // comes nearer to the axis than half the nearest point of the blend. A blend that reaches the axis
@@ -860,7 +860,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
       const offset = lift + tolerance;
       if (runOut.surface.kind === 'cylinder') {
         const radius = runOut.beyondInside ? runOut.surface.radius - offset : runOut.surface.radius + offset;
-        if (radius <= 0) return refuse('blendDoesNotFit', refs, 'the end face in refs is too small for the chord tolerance of the document; use a finer one');
+        if (radius <= 0) return refuse('blendDoesNotFit', refs, 'the end face in refs is too small for the chord tolerance of the document; use a finer one (the command setSettings)');
         const sides = runOutRegionSides(radius, tolerance);
         if (sides === undefined) return refuse('blendDoesNotFit', refs, 'the end face in refs is too large for the chord tolerance of the document');
         runOut.sides = sides;
@@ -973,7 +973,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
         // how far the blend lies from the edge: within the lift of the polygons it cuts nothing
         const { beta } = edge.corner;
         const depth = kind === 'chamfer' ? edge.profile.setback * Math.cos(beta / 2) : size / Math.sin(beta / 2) - size;
-        if (depth <= lift + tolerance) refuse('blendDoesNotFit', [edge.name], `the ${kind} is too small for the chord tolerance of the document: it lies ${shown(depth)} mm from the edge, within the polygons of the faces; use a larger size or a finer chord tolerance`);
+        if (depth <= lift + tolerance) refuse('blendDoesNotFit', [edge.name], `the ${kind} is too small for the chord tolerance of the document: it lies ${shown(depth)} mm from the edge, within the polygons of the faces; use a larger size or a finer chord tolerance of the document (the command setSettings)`);
         if (near) refuse('blendDoesNotFit', [edge.name], nearAxisDetail(kind, near, 'the kernel lost the blend there'));
         refuse('blendDoesNotFit', [edge.name], `the ${kind} of the edge would vanish`);
       }
@@ -1006,7 +1006,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
       if (off > allowance) {
         const near = nearAxis.get(edge.index);
         if (near) refuse('blendDoesNotFit', [edge.name], nearAxisDetail(kind, near, `the kernel left a vertex of it ${shown(off)} mm off its surface`));
-        refuse('kernelFailure', [edge.name], `the kernel left a vertex of the ${kind} ${shown(off)} mm off its surface; a coarser chord tolerance may help`);
+        refuse('kernelFailure', [edge.name], `the kernel left a vertex of the ${kind} ${shown(off)} mm off its surface; a coarser chord tolerance of the document (the command setSettings) may help`);
       }
     }
   }

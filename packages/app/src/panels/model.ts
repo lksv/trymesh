@@ -1,6 +1,6 @@
 // The panel of the model: the plane a new sketch or plane waits for, the selected feature with
 // its bodies, the selection in the view, and below them the open query or export, the stored
-// meshes, the stored documents, the parameters and the mechanism.
+// meshes, the stored documents, the parameters, the mechanism and the settings of the document.
 import type { FeatureResult } from '@trymesh/engine';
 import { h, markProblem } from '../dom';
 import { expressionProblem } from '../fields';
@@ -14,6 +14,7 @@ import { documentsPanel } from './documents';
 import { meshesPanel } from './meshes';
 import { type QueryPanel, queryPanel } from './query';
 import { parametersPanel } from './parameters';
+import { settingsPanel } from './settings';
 
 export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: MechanismPanel): HTMLElement[] {
   const out: HTMLElement[] = [];
@@ -67,6 +68,7 @@ export function modelPanel(host: PanelHost, queries: QueryPanel, mechanism: Mech
   out.push(...documentsPanel(host));
   out.push(...parametersPanel(host));
   out.push(...mechanismPanel(host, mechanism));
+  out.push(...settingsPanel(host));
   return out;
 }
 

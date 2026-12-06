@@ -575,7 +575,7 @@ describe('a partly invalid sketch (D80)', () => {
     const world = { curves, geometry: { points, radii: {} }, joins: (id: Id) => id };
     const alone = sketchContactsOf(contactPlaces(world, false, 0.01), curves, doc, sketch, false);
     expect(alone.contacts).toEqual([]);
-    expect(alone.reason).toBe('the curves come too close to each other for the chord tolerance; move them apart or lower the chord tolerance');
+    expect(alone.reason).toBe('the curves come too close to each other for the chord tolerance; move them apart or lower the chord tolerance of the document (the command setSettings)');
     // the query asks always: the tight place is the reason there
     const always = sketchContactsOf(contactPlaces(world, false, 0.01, 'always'), curves, doc, sketch, false);
     expect(always.reason).toMatch(/^the curves "A" and "L" enclose a region thinner than the chord tolerance/);

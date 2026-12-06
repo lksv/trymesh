@@ -18,6 +18,8 @@ import {
   type Feature,
   type FeatureResult,
   type Id,
+  SETTINGS,
+  defaultSettings,
   type Interference,
   type ExportFormat,
   type Issue,
@@ -465,6 +467,7 @@ function modelSummary(state: EngineState, whole = true): unknown {
     ...meshesInfo(state),
     ...documentsInfo(state),
     ...documentProblems(state, whole),
+    settings: document.settings,
     canUndo: state.canUndo,
     canRedo: state.canRedo,
   };
@@ -970,10 +973,13 @@ function sketchToolBatch(engine: Engine, args: Record<string, unknown>): { comma
 // The one command that empties a document (D73, the tool new_document), and what it holds by
 // kind, the kinds it holds none of left out. The joints go before their links, the features from
 // the last before the stored meshes and documents they place, so every command of the batch is
-// valid; the settings stay (no command changes them). One command, so one undo step brings the
-// document back.
-export function emptying(document: Document): { command: Command; holds: Record<string, number> } {
-  const { mechanism, bodyProperties, meshes, documents, features, parameters, checks } = document;
+// valid; a setting the document has changed goes back to its default (D93), as the app's New
+// gives an empty document, but it is not content: `holds` does not count it, and `reset` names
+// the settings that change. One command, so one undo step brings the document back.
+export function emptying(document: Document): { command: Command; holds: Record<string, number>; reset: string[] } {
+  const { mechanism, bodyProperties, meshes, documents, features, parameters, checks, settings } = document;
+  const defaults = defaultSettings();
+  const reset = (Object.keys(SETTINGS) as (keyof Document['settings'])[]).filter((name) => settings[name] !== defaults[name]);
   const commands: Command[] = [
     ...Object.keys(mechanism.joints).map((id): Command => ({ type: 'removeJoint', id })),
     ...Object.keys(mechanism.links).map((id): Command => ({ type: 'removeLink', id })),
@@ -983,6 +989,7 @@ export function emptying(document: Document): { command: Command; holds: Record<
     ...Object.keys(documents ?? {}).map((id): Command => ({ type: 'removeDocument', id })),
     ...parameters.map((parameter): Command => ({ type: 'removeParameter', name: parameter.name })),
     ...checks.map((check): Command => ({ type: 'removeCheck', name: check.name })),
+    ...(reset.length ? [{ type: 'setSettings', ...Object.fromEntries(reset.map((name) => [name, defaults[name]])) } as Command] : []),
   ];
   const counts: [string, number][] = [
     ['features', features.length],
@@ -994,8 +1001,16 @@ export function emptying(document: Document): { command: Command; holds: Record<
     ['meshes', Object.keys(meshes).length],
     ['documents', Object.keys(documents ?? {}).length],
   ];
-  return { command: { type: 'batch', commands }, holds: Object.fromEntries(counts.filter(([, count]) => count > 0)) };
+  return { command: { type: 'batch', commands }, holds: Object.fromEntries(counts.filter(([, count]) => count > 0)), reset };
 }
+// What the reset of the settings says in the answer of new_document.
+const resetText = (reset: string[]): string =>
+  reset
+    .map((name) => {
+      const spec = SETTINGS[name as keyof typeof SETTINGS];
+      return `its ${spec.title.toLowerCase()} went back to ${spec.default} ${spec.unit}`;
+    })
+    .join(', ');
 const HELD: Record<string, [string, string]> = {
   features: ['feature', 'features'],
   parameters: ['parameter', 'parameters'],
@@ -1069,7 +1084,11 @@ export function changesDocument(engine: Engine, name: string, args: Record<strin
     );
   };
   if (name === 'undo') return state.canUndo;
-  if (name === 'new_document') return args.discard === true && Object.keys(emptying(state.document).holds).length > 0;
+  if (name === 'new_document') {
+    // content is discarded only with `discard`; a setting alone is reset without it
+    const { holds, reset } = emptying(state.document);
+    return Object.keys(holds).length > 0 ? args.discard === true : reset.length > 0;
+  }
   if (name === 'redo') return state.canRedo;
   if (name === 'execute') return typeof args.command === 'object' && args.command !== null && changes(args.command as Command);
   if (name === OUTLINE_BRIDGE_TOOL) {
@@ -1527,13 +1546,16 @@ export function tools(): Tool[] {
     {
       name: 'new_document',
       description:
-        'Replaces the document with an empty one (D73): one command, so one undo step brings the old document back. A document that holds anything (a feature, a parameter, a check, body properties, a link or a joint, a stored mesh or document) is replaced only with `discard: true`; without it the call is refused and says what the document holds (save it first with save_document if it is worth keeping). The answer says what was discarded. The settings (the chord tolerance) stay. Works on the document the tools work on (see session_status), and the file of that document is forgotten, so save_document then needs a path; on the server\'s own engine an undo that brings the document back brings its file back, in the app it does not.',
+        'Replaces the document with an empty one (D73): one command, so one undo step brings the old document back. A document that holds anything (a feature, a parameter, a check, body properties, a link or a joint, a stored mesh or document) is replaced only with `discard: true`; without it the call is refused and says what the document holds (save it first with save_document if it is worth keeping). The answer says what was discarded. The settings go back to their defaults (the chord tolerance to 0.01 mm), as in the app; a document that differs from an empty one only by them is reset without `discard`. Works on the document the tools work on (see session_status), and the file of that document is forgotten, so save_document then needs a path; on the server\'s own engine an undo that brings the document back brings its file back, in the app it does not.',
       inputSchema: { type: 'object', properties: { discard: { type: 'boolean', description: 'true: discard what the document holds' } }, additionalProperties: false },
       run: (engine, args) => {
-        const { command, holds } = emptying(engine.getState().document);
-        if (Object.keys(holds).length === 0) return { ok: true, discarded: {}, note: 'The document is empty already; nothing changed.' };
-        if (args.discard !== true) throw new ToolError(`the document is not empty, it holds ${holdsText(holds)}; new_document with \`discard: true\` replaces it with an empty one (one undo step brings it back), or save it first with save_document`);
-        return { ...(outcome(engine.execute(command)) as Record<string, unknown>), discarded: holds, note: `Discarded ${holdsText(holds)}; undo brings ${Object.values(holds).reduce((sum, count) => sum + count, 0) === 1 ? 'it' : 'them'} back.` };
+        const { command, holds, reset } = emptying(engine.getState().document);
+        const content = Object.keys(holds).length > 0;
+        if (!content && reset.length === 0) return { ok: true, discarded: {}, note: 'The document is empty already; nothing changed.' };
+        if (content && args.discard !== true) throw new ToolError(`the document is not empty, it holds ${holdsText(holds)}; new_document with \`discard: true\` replaces it with an empty one (one undo step brings it back), or save it first with save_document`);
+        const settings = reset.length ? ` ${resetText(reset).replace(/^./, (first) => first.toUpperCase())}.` : '';
+        const note = content ? `Discarded ${holdsText(holds)}; undo brings ${Object.values(holds).reduce((sum, count) => sum + count, 0) === 1 ? 'it' : 'them'} back.${settings}` : `The document was empty.${settings} Undo brings the old value back.`;
+        return { ...(outcome(engine.execute(command)) as Record<string, unknown>), discarded: holds, note };
       },
     },
     {

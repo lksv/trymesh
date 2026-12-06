@@ -146,6 +146,11 @@
         button title="Bodies that move as one piece": "New link"
         button disabled title="A joint moves its child link against its parent link": "New joint"
         button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+      h2: "Document settings"
+      label
+        "Chord tolerance (mm)"
+        input value="0.01"
+      p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Start with a sketch: the Sketch button and a choice of plane.
   view: 2 scene(s) set
   scene:
@@ -293,6 +298,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click the target body, then the tools.
   view: 1 scene(s) set
 
@@ -475,8 +485,15 @@
     +   button: "Add"
     + h2: "Mechanism"
     + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    + div.buttons
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     - h2: "New combine"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Operation"
     -   select value="union"
     -     option selected value="union": "Union (join the tools to the target)"
@@ -497,9 +514,7 @@
     -   "Keep the tools (unticked: the tool bodies leave the model)"
     - p.hint: "A click on a body in the view adds it to the tools or takes it out; the first click of a new combine sets the target."
     - p#draft-problem.issue.warning
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Combine added.
@@ -667,6 +682,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click a plane or a planar face in the view: the body is split by its plane.
   view: 1 scene(s) set
   scene:
@@ -864,8 +884,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Pick"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "New body"
     -   select value="backward"
     -     option value="forward": "The part in front of the plane (where its normal points)"
@@ -1133,6 +1156,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
   status: Click the target body, then the tools.
   view: 3 scene(s) set
   scene:
@@ -1310,8 +1338,15 @@
     +   button: "Add"
     + h2: "Mechanism"
     + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    + div.buttons
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     - h2: "New combine"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
     -   "Operation"
     -   select value="difference"
     -     option value="union": "Union (join the tools to the target)"
@@ -1355,9 +1390,7 @@
     - p.hint: "With a clearance every face of a tool is moved outwards by it before the tool is subtracted; the faces of the pocket are named after the faces of the tool."
     - p.hint: "A click on a body in the view adds it to the tools or takes it out; the first click of a new combine sets the target."
     - p#draft-problem.issue.warning
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Combine added.

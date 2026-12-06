@@ -650,7 +650,7 @@ describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
   it('describe_api finds every command of the union, also one after batch', async () => {
     const ALL: { [K in Command['type']]: true } = {
       addFeature: true, removeFeature: true, moveFeature: true, renameFeature: true, setSuppressed: true, updateFeature: true, setField: true,
-      setParameter: true, renameParameter: true, removeParameter: true, setCheck: true, renameCheck: true, removeCheck: true, setSketchPlane: true,
+      setParameter: true, renameParameter: true, removeParameter: true, setCheck: true, renameCheck: true, removeCheck: true, setSettings: true, setSketchPlane: true,
       addPoint: true, addCurve: true, removeEntity: true, setConstruction: true, setCurvePoint: true, addConstraint: true, removeConstraint: true,
       setConstraintValue: true, dragPoint: true, addExternal: true, updateExternal: true, removeExternal: true, setBodyProperties: true,
       setBodyMaterial: true, removeBodyProperties: true, setLink: true, removeLink: true, setJoint: true, removeJoint: true, setPose: true,

@@ -1733,3 +1733,67 @@ describe('threads through the tools (D76)', () => {
     expect(ok(engine, 'query', { query: 'hardwareHole', args: { use: 'tapped', size: 'M6' } })).toMatchObject({ shape: { type: 'plain', diameter: 5 }, thread: { diameter: 6, pitch: 1, label: 'M6' } });
   });
 });
+
+// O1 of the run of SolidCraft's reference parts: the chord tolerance had no command (D93)
+describe('the chord tolerance set by setSettings (D93)', () => {
+  const cylinder: Command = {
+    type: 'batch',
+    commands: [
+      { type: 'addFeature', feature: { id: 's', type: 'sketch', plane: { kind: 'base', plane: 'XY' } } } as never,
+      { type: 'addCurve', sketch: 's', id: 'k', curve: { type: 'circle', center: 'origin' }, radius: 5 },
+      { type: 'addFeature', feature: { id: 'cyl', type: 'extrude', profile: { type: 'regions', sketch: 's', regions: [{ outerLoop: ['k'] }] }, extent: { type: 'distance', start: 0, distance: 10 }, operation: 'new' } } as never,
+    ],
+  };
+  const exact = Math.PI * 25 * 10;
+
+  it('the repro: the cylinder of radius 5 within 1e-3 after the command, get_model shows the setting, undo brings 0.01 back, the saved file holds it', () => {
+    const engine = newEngine();
+    execute(engine, cylinder);
+    const coarse: number = ok(engine, 'get_body', { body: 'cyl' }).volume;
+    expect((exact - coarse) / exact).toBeGreaterThan(1e-3);
+    expect(ok(engine, 'get_model').settings).toEqual({ chordTolerance: 0.01 });
+    expect(changesDocument(engine, 'execute', { command: { type: 'setSettings', chordTolerance: 0.001 } })).toBe(true);
+    expect(changesDocument(engine, 'execute', { command: { type: 'setSettings', chordTolerance: 0.01 } })).toBe(false);
+    expect(execute(engine, { type: 'setSettings', chordTolerance: 0.001 })).toMatchObject({ ok: true });
+    const fine: number = ok(engine, 'get_body', { body: 'cyl' }).volume;
+    expect((exact - fine) / exact).toBeLessThan(1e-3);
+    expect(ok(engine, 'get_model').settings).toEqual({ chordTolerance: 0.001 });
+    expect(JSON.parse(engine.save()).settings).toEqual({ chordTolerance: 0.001 });
+    // a value out of the range is refused and changes nothing
+    expect(callTool(engine, 'execute', { command: { type: 'setSettings', chordTolerance: 0.00001 } })).toMatchObject({ ok: false, error: expect.stringContaining('setSettings.chordTolerance: the value 0.00001 is not in the interval [0.0001, 1]') });
+    ok(engine, 'undo');
+    expect(ok(engine, 'get_model').settings).toEqual({ chordTolerance: 0.01 });
+    expect(ok(engine, 'get_body', { body: 'cyl' }).volume).toBe(coarse);
+  });
+
+  it('describe_api: the command says what the tolerance is and what it costs; the conventions name it', () => {
+    const engine = newEngine();
+    const command: string = ok(engine, 'describe_api', { command: 'setSettings' });
+    expect(command).toContain("| { type: 'setSettings'; chordTolerance?: number }");
+    expect(command).toMatch(/setSettings changes the settings of the document/);
+    expect(command).toMatch(/\[0\.0001, 1\]/);
+    expect(command).toMatch(/ten times per decimal place/);
+    expect(apiText()).toContain('The command `{ type: "setSettings", chordTolerance: 0.001 }` changes it (mm, in the interval [0.0001, 1])');
+  });
+
+  it('new_document brings the settings back to their defaults in the one undo step, with or without content', () => {
+    const engine = newEngine();
+    execute(engine, { type: 'setSettings', chordTolerance: 0.002 });
+    // nothing but a setting: no discard needed
+    expect(changesDocument(engine, 'new_document', {})).toBe(true);
+    expect(ok(engine, 'new_document')).toMatchObject({ discarded: {}, note: 'The document was empty. Its chord tolerance went back to 0.01 mm. Undo brings the old value back.' });
+    expect(JSON.parse(engine.save())).toEqual(JSON.parse(newEngine().save()));
+    expect(changesDocument(engine, 'new_document', {})).toBe(false);
+    ok(engine, 'undo');
+    expect(ok(engine, 'get_model').settings).toEqual({ chordTolerance: 0.002 });
+    // with content: discard is needed, and the note says both
+    execute(engine, cylinder);
+    expect(changesDocument(engine, 'new_document', {})).toBe(false);
+    expect(callTool(engine, 'new_document', {})).toMatchObject({ ok: false });
+    const before = engine.save();
+    expect(ok(engine, 'new_document', { discard: true })).toMatchObject({ discarded: { features: 2 }, note: 'Discarded 2 features; undo brings them back. Its chord tolerance went back to 0.01 mm.' });
+    expect(JSON.parse(engine.save())).toEqual(JSON.parse(newEngine().save()));
+    ok(engine, 'undo');
+    expect(engine.save()).toBe(before);
+  });
+});

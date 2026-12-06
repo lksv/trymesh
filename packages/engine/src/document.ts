@@ -15,7 +15,7 @@ import type {
   Parameter,
   SketchFeature,
 } from './types';
-import { CONSTRAINTS } from './catalog';
+import { CONSTRAINTS, SETTINGS, type SettingName, defaultSettings, rangeText } from './catalog';
 import { type Environment, RenameTooLong, analyzeExpression, evaluateParameters, parameterNameProblem, renameInExpression } from './expression';
 import { CURVE_POINTS, bodyOwner, constraintOperands, constraintPath, curvePoints, documentIds, duplicateOf, isDimension, isDriving } from './sketch-content';
 import { entityOf, externalRef, kindOf, updateProblem } from './references/index';
@@ -36,6 +36,7 @@ import {
   newId,
   object,
   oneOf,
+  plain,
   planeRef,
   string,
 } from './validation';
@@ -71,7 +72,7 @@ export { MAX_PATTERN_COUNT } from './features/pattern';
 
 export { SCHEMA_VERSION } from './schema';
 
-export const emptyDocument = (): Document => ({ ...schemaHeader(), settings: { chordTolerance: 0.01 }, parameters: [], checks: [], features: [], ...emptySections() });
+export const emptyDocument = (): Document => ({ ...schemaHeader(), settings: defaultSettings(), parameters: [], checks: [], features: [], ...emptySections() });
 
 const sketchIds = (s: SketchFeature): Id[] => [s.points, s.curves, s.constraints, s.external].flatMap((group) => Object.keys(group));
 
@@ -529,6 +530,7 @@ const COMMAND_FIELDS: { [K in Command['type']]: { [F in Exclude<KeysOf<Extract<C
   setCheck: { name: true, expr: true, index: true },
   renameCheck: { name: true, to: true },
   removeCheck: { name: true },
+  setSettings: { chordTolerance: true },
   setSketchPlane: { sketch: true, plane: true },
   addPoint: { sketch: true, id: true, x: true, y: true },
   addCurve: { sketch: true, id: true, curve: true, radius: true },
@@ -583,6 +585,11 @@ export function applyCommand(doc: Document, command: Command): Document {
           throw error;
         }
       });
+      // a batch that ends on the settings it started with keeps their object, as one setSettings of
+      // the same value does (the review of D93): the recompute keys the state before the first
+      // feature by it, and an equal new object replayed the whole model
+      const names = Object.keys(SETTINGS) as SettingName[];
+      if (current.settings !== doc.settings && names.every((name) => current.settings[name] === doc.settings[name])) current = { ...current, settings: doc.settings };
       return current;
     }
 
@@ -761,6 +768,21 @@ export function applyCommand(doc: Document, command: Command): Document {
     case 'removeCheck': {
       const at = existing(doc.checks, cmd.name, 'removeCheck.name');
       return { ...doc, checks: doc.checks.filter((_, i) => i !== at) };
+    }
+
+    case 'setSettings': {
+      // each setting the command names, against its row of the catalog (D93); a number only, a
+      // setting takes no expression
+      const names = Object.keys(SETTINGS) as SettingName[];
+      const named = names.filter((name) => cmd[name] !== undefined);
+      if (named.length === 0) fail(`setSettings: name a setting to change: ${names.map((name) => `${name} (${SETTINGS[name].unit}, ${rangeText(SETTINGS[name])})`).join(', ')}`);
+      const settings = { ...doc.settings };
+      for (const name of named) {
+        const what = `setSettings.${name}`;
+        if (typeof cmd[name] === 'string') fail(`${what}: a number is expected; a setting takes no expression`);
+        settings[name] = plain(finite(cmd[name], what), SETTINGS[name], what);
+      }
+      return named.every((name) => settings[name] === doc.settings[name]) ? doc : { ...doc, settings };
     }
 
     case 'setSketchPlane':

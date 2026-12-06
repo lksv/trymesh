@@ -171,6 +171,11 @@
         button title="Bodies that move as one piece": "New link"
         button disabled title="A joint moves its child link against its parent link": "New joint"
         button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+      h2: "Document settings"
+      label
+        "Chord tolerance (mm)"
+        input value="0.01"
+      p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Start with a sketch: the Sketch button and a choice of plane.
   view: 2 scene(s) set
   scene:

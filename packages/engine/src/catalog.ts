@@ -3,7 +3,7 @@
 // they have. Command validation, duplicate detection and the API description for the UI and for AI
 // (MCP) follow it. A new constraint is an entry here, its type in types.ts and its translation in the
 // solver adapter; nothing else needs to know about it.
-import type { Constraint, Id } from './types';
+import type { Constraint, Document, Id } from './types';
 import { isOriginAxis } from './util';
 
 export type EntityKind = 'point' | 'line' | 'circle' | 'arc' | 'spline';
@@ -93,6 +93,23 @@ export function checkNumber(value: number, spec: NumberSpec, limit = MAX_NUMBER)
   if (spec.nonZero && checked === 0) return outOfRange('the value must not be zero');
   return { ok: true, value: checked };
 }
+
+// ---------------------------------------------------------------- settings of the document
+
+// The settings of the document (`Document.settings`), a row per field: its range and its default.
+// The command setSettings checks a value against its row, an empty document takes the defaults,
+// the app's field and the API description read the rows (D93). A load keeps its older, looser rule
+// (positive), so every file that loaded before still loads.
+// - chordTolerance: how far a chord of a round face may be from its true curve. Coordinates are
+//   float32 (a step of 7.6e-6 mm at 100 mm), so below 1e-4 the chords sink into the rounding while
+//   the cost still grows; above 1 mm every circle under a radius of about 13 mm is the octagon it
+//   cannot go below, and the guards derived from the tolerance mean nothing on parts of millimetres.
+export const SETTINGS = {
+  chordTolerance: { title: 'Chord tolerance', unit: 'mm', min: { value: 1e-4 }, max: { value: 1 }, default: 0.01 },
+} satisfies { [K in keyof Document['settings']]: NumberSpec & { default: number } };
+export type SettingName = keyof typeof SETTINGS;
+// The settings of an empty document: the default of every row.
+export const defaultSettings = (): Document['settings'] => Object.fromEntries(Object.entries(SETTINGS).map(([name, spec]) => [name, spec.default])) as Document['settings'];
 
 // ---------------------------------------------------------------- constraints
 

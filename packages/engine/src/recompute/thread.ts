@@ -595,7 +595,7 @@ export function threadToolPlan(feature: ThreadFeature, made: Extract<ThreadStepR
   let triangles = 0;
   for (const { wall, name, z0, z1, shape } of placed) {
     const depth = wall.internal ? shape.rMax - wall.radius : wall.radius - shape.rMin;
-    if (depth < MIN_THREAD_DEPTH_TOLERANCES * tol) return { refs: [name], detail: `the thread is ${digits(depth)} deep on this face, less than ${MIN_THREAD_DEPTH_TOLERANCES} chord tolerances of the document (${digits(tol)}): it cannot be modelled at that tolerance; make it cosmetic` };
+    if (depth < MIN_THREAD_DEPTH_TOLERANCES * tol) return { refs: [name], detail: `the thread is ${digits(depth)} deep on this face, less than ${MIN_THREAD_DEPTH_TOLERANCES} chord tolerances of the document (${digits(tol)}): it cannot be modelled at that tolerance; make it cosmetic, or use a finer chord tolerance of the document (the command setSettings)` };
     if (wall.internal && wall.radius <= 2 * lift) return { refs: [name], detail: `a bore of ${digits(2 * wall.radius)} is no wider than four lifts (${digits(4 * lift)}): the tool of its thread would have no hole; make it cosmetic` };
     if (wallFlat(profile, wall, clearance) < 2 * tol * tan) return { refs: [name], detail: `the flat the grooves leave on the wall (${digits(Math.max(0, wallFlat(profile, wall, clearance)))}) is too narrow for the chord tolerance ${digits(tol)}: the flanks of the tool would meet within one chord tolerance of the wall; take a smaller clearance or make the wall for it` };
     if (z1 - z0 <= tol) return { refs: [name, 'length'], detail: `nothing is left of the thread once it stops ${digits(lift)} short of the shoulder: make it longer` };

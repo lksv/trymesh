@@ -356,6 +356,60 @@ describe('the reviews of 2026-11-30: the files of the server', () => {
     await s.close();
   });
 
+  // the review of D93, finding 1: the file was forgotten only when new_document discarded content,
+  // so after a reset of the settings alone a save without a path wrote the empty document with the
+  // default tolerance over the file of the fine one; in the server's own engine and in the app
+  it('a new_document that resets only the settings forgets the file, in the server and in the app', async () => {
+    const at = await folder('settings');
+    const T = join(at, 'template.json');
+    const fine = { command: { type: 'setSettings', chordTolerance: 0.001 } };
+    const tolerance = async (file: string) => JSON.parse(await readFile(file, 'utf8')).settings.chordTolerance;
+    const bridge = await startBridge(0);
+    const s = await connect({ bridge });
+    const file = async () => (await s.call('session_status')).file;
+    try {
+      // the server's own engine
+      await s.call('execute', fine);
+      await s.call('save_document', { path: T });
+      expect(await s.call('open_document', { path: T })).toMatchObject({ file: T, model: { settings: { chordTolerance: 0.001 } } });
+      expect(await file()).toBe(T);
+      expect(await s.call('new_document')).toMatchObject({ ok: true, discarded: {}, reset: ['chordTolerance'] });
+      expect(await file()).toBe(null);
+      expect(await s.call('save_document')).toEqual({ error: 'the document has no file; give "path"' });
+      expect(await tolerance(T)).toBe(0.001);
+      // the undo brings the document of the file back with its file
+      await s.call('undo');
+      expect(await file()).toBe(T);
+      // a call that changes nothing keeps the file
+      await s.call('redo');
+      await s.call('save_document', { path: T });
+      expect(await s.call('new_document')).toEqual({ ok: true, discarded: {}, note: 'The document is empty already; nothing changed.' });
+      expect(await file()).toBe(T);
+      expect(await tolerance(T)).toBe(0.01);
+      // the app's document
+      const app = newEngine();
+      let status: BridgeStatus = 'off';
+      const connection = connectBridge(app, { url: `http://127.0.0.1:${bridge.port}`, retryMs: 20, onStatus: (next) => (status = next) });
+      try {
+        await vi.waitFor(() => expect(status === 'connected' && bridge.connected()).toBe(true));
+        await s.call('execute', fine);
+        expect(await s.call('save_document', { path: T })).toMatchObject({ file: T });
+        expect(await file()).toBe(T);
+        expect(await s.call('new_document')).toMatchObject({ ok: true, discarded: {}, reset: ['chordTolerance'] });
+        expect(app.getState().document.settings.chordTolerance).toBe(0.01);
+        expect(await file()).toBe(null);
+        expect(await s.call('save_document')).toEqual({ error: 'the document has no file; give "path"' });
+        expect(await tolerance(T)).toBe(0.001);
+      } finally {
+        connection.stop();
+        await vi.waitFor(() => expect(bridge.connected()).toBe(false));
+      }
+    } finally {
+      await s.close();
+      await bridge.close();
+    }
+  });
+
   // B11: the undo stack holds MAX_UNDO_STEPS steps. A document that falls out of it is no longer
   // held by the engine, so its slot goes with it; the documents still in the history keep theirs.
   it('past the limit of undo: the oldest documents and their files are gone, the rest keep their file', async () => {
@@ -650,7 +704,7 @@ describe('the reviews of 2026-11-30: MCP and the interface for the AI', () => {
   it('describe_api finds every command of the union, also one after batch', async () => {
     const ALL: { [K in Command['type']]: true } = {
       addFeature: true, removeFeature: true, moveFeature: true, renameFeature: true, setSuppressed: true, updateFeature: true, setField: true,
-      setParameter: true, renameParameter: true, removeParameter: true, setCheck: true, renameCheck: true, removeCheck: true, setSketchPlane: true,
+      setParameter: true, renameParameter: true, removeParameter: true, setCheck: true, renameCheck: true, removeCheck: true, setSettings: true, setSketchPlane: true,
       addPoint: true, addCurve: true, removeEntity: true, setConstruction: true, setCurvePoint: true, addConstraint: true, removeConstraint: true,
       setConstraintValue: true, dragPoint: true, addExternal: true, updateExternal: true, removeExternal: true, setBodyProperties: true,
       setBodyMaterial: true, removeBodyProperties: true, setLink: true, removeLink: true, setJoint: true, removeJoint: true, setPose: true,

@@ -9,7 +9,7 @@ export const DEGREE = Math.PI / 180;
 
 // A profile above this size would block the synchronous engine in triangulation and booleans.
 export const MAX_PROFILE_POINTS = 50_000;
-export const tooLarge = (points: number, cure = 'lower the number of teeth or raise the chord tolerance'): string => `the generated profile has ${points} points, more than ${MAX_PROFILE_POINTS}; ${cure}`;
+export const tooLarge = (points: number, cure = 'lower the number of teeth or raise the chord tolerance of the document (the command setSettings)'): string => `the generated profile has ${points} points, more than ${MAX_PROFILE_POINTS}; ${cure}`;
 
 export const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
 // A number for a message: six decimals at most.

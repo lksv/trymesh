@@ -54,7 +54,7 @@ The kernel regressions (no expected numbers; judged by hand):
 
 ## Bugs
 
-- **O1. The chord tolerance cannot be set.**
+- **O1. The chord tolerance cannot be set.** Fixed by D93: the command `setSettings` (`{ type: "setSettings", chordTolerance: 0.001 }`, 0.0001 to 1 mm) changes it in one undo step, the messages that advise another tolerance name it, `get_model` shows it, and the app has the field.
   - Every group met it. `settings.chordTolerance` is in the document, but no command changes it. The only way is `save_document`, an edit of the file and `open_document`, which loses the undo history.
   - Messages and `describe_api` say "raise the chord tolerance" without saying how. All seven agents had to read the source to find out.
   - At 0.01 mm a cylinder of a radius below about 13 mm misses 1e-3 on its volume.

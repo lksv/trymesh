@@ -181,7 +181,7 @@ function move(solid: Solid, infos: readonly FaceInfo[], names: readonly FaceName
   if (!(c >= SMALLEST_CLEARANCE * precision)) return problem('tooSmall', [], `a clearance of ${c} mm is under ten precisions of the coordinates (${(SMALLEST_CLEARANCE * precision).toPrecision(2)} mm), which cannot be told from none`);
   // On a round face the pocket may be nearer than the clearance by the chord tolerance and a share
   // of the clearance; at a clearance of twice the chord tolerance or less that leaves nothing.
-  if (!(c > CHORDS_PER_CLEARANCE * chord) && [...new Set(solid.faceIds)].some((face) => infos[face] !== undefined && !infos[face].planar)) return problem('tooSmall', [], `a clearance of ${c} mm is not more than twice the chord tolerance of the document (${chord} mm), and the round faces of the body are polygons that coarse`);
+  if (!(c > CHORDS_PER_CLEARANCE * chord) && [...new Set(solid.faceIds)].some((face) => infos[face] !== undefined && !infos[face].planar)) return problem('tooSmall', [], `a clearance of ${c} mm is not more than twice the chord tolerance of the document (${chord} mm), and the round faces of the body are polygons that coarse; use a larger clearance or a finer chord tolerance of the document (the command setSettings)`);
   const at0 = (i: number): Vec3 => [p[3 * i], p[3 * i + 1], p[3 * i + 2]];
   const corners = (pos: ArrayLike<number>, t: number): Triangle => [0, 1, 2].map((k): Vec3 => [pos[3 * tri[3 * t + k]], pos[3 * tri[3 * t + k] + 1], pos[3 * tri[3 * t + k] + 2]]) as Triangle;
   const faces = [...new Set(solid.faceIds)].sort((a, b) => a - b);

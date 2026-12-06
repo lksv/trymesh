@@ -81,7 +81,7 @@ export { MECHANISM_ARGS, type MechanismAnswer } from './query/mechanism';
 export { PARTS_LIST_ARGS, type HardwareRow, type HoleCount, type PartRow, type PartsList, type PartsSum, holeCounts } from './query/parts-list';
 export { pairInFrame } from './query/pose';
 export type { MaterialRow } from './catalogs/materials';
-export { CONSTRAINTS, type Bound, type ConstraintSpec, type EntityKind, type FieldSpec, type NumberSpec, type OperandSpec, type Unit, checkNumber, rangeText } from './catalog';
+export { CONSTRAINTS, type Bound, type ConstraintSpec, type EntityKind, type FieldSpec, type NumberSpec, type OperandSpec, type SettingName, type Unit, SETTINGS, checkNumber, defaultSettings, rangeText } from './catalog';
 export { GENERATORS, type FlagSpec, type GeneratorSpec, type ParamSpec, isFlag } from './generators';
 export { EXPRESSION_CONSTANTS, EXPRESSION_FUNCTIONS, EXPRESSION_SYNTAX, type ExprKind, analyzeExpression, expressionValue } from './expression';
 export { INTERFERENCE_THRESHOLD, bodyFileName } from './interference';

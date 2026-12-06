@@ -3,6 +3,7 @@ import type { Command, EngineState, FaceName, ImportedCurve, SketchFeature, Sket
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { XY, addExtrude, addSketch, batch, cap, circle, constrain, dimension, expectAllOk, extrude, faceBox, faceNames, newEngine, onFace, rectLoop, rectangle, run, side, status, volume } from './kit';
+import { storedMesh } from '@trymesh/engine';
 import { createManifoldKernel } from '@trymesh/kernel-manifold';
 import { bandOf, booleanOfBodies, precisionOf, sheetTriangles, volumeSlack } from '../../engine/src/recompute/body-boolean';
 import { BLEND_APART } from '../../engine/src/recompute/tool-edge';
@@ -2834,5 +2835,106 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
     expect(reach.depth).toBeGreaterThan(0);
     // 0.7 s on the machine it was written on, 14.5 s with the pass over every triangle
     expect(elapsed).toBeLessThan(5000);
+  });
+});
+
+// O1 of the run of SolidCraft's reference parts (docs/solidcraft-oracle.md): the chord tolerance
+// was in the document, but no command changed it. setSettings (D93) changes it in one undo step and
+// the whole model is recomputed, as a load of a file with that tolerance does.
+describe('O1: the chord tolerance set by the command setSettings (D93)', () => {
+  const MESH_XY = { kind: 'base', plane: 'XY' } as const;
+  const placed = (id: Id, mesh: Id, x = 0): Command => ({ type: 'addFeature', feature: { id, name: id, suppressed: false, type: 'mesh', mesh, placement: { frame: MESH_XY, x } } });
+  const volumes = (state: EngineState): Record<Id, number> => Object.fromEntries(Object.entries(state.evaluation.bodies).map(([id, body]) => [id, volume(body.solid)]));
+  const loaded = (engine: Engine): EngineState => {
+    const other = newEngine();
+    const result = other.load(engine.save());
+    if (!result.ok) throw new Error(result.error.message);
+    return result.state;
+  };
+
+  it('a cylinder of radius 5 misses 1e-3 of its volume at 0.01 and is within it after the command; undo and redo', () => {
+    const engine = newEngine();
+    const before = run(engine, addSketch('S', XY), circle('S', 'c', 0, 0, 5), addExtrude('cyl', 'S', [['c']], 10));
+    const exact = Math.PI * 25 * 10;
+    const coarse = volume(before.evaluation.bodies.cyl.solid);
+    expect((exact - coarse) / exact).toBeGreaterThan(1e-3);
+    const after = run(engine, { type: 'setSettings', chordTolerance: 0.001 });
+    expect(after.document.settings.chordTolerance).toBe(0.001);
+    expect(after.document.features).toBe(before.document.features);
+    const fine = volume(after.evaluation.bodies.cyl.solid);
+    expect((exact - fine) / exact).toBeLessThan(1e-3);
+    expect((exact - fine) / exact).toBeGreaterThan(0); // a cylinder is the polygon inside its circle
+    // the same value again changes nothing and is no undo step
+    const again = engine.execute({ type: 'setSettings', chordTolerance: 0.001 });
+    expect(again.ok && again.state.document).toBe(after.document);
+    engine.undo();
+    const undone = engine.getState();
+    expect(undone.document.settings.chordTolerance).toBe(0.01);
+    expect(undone.evaluation.bodies.cyl.solid).toBe(before.evaluation.bodies.cyl.solid);
+    expect(undone.canRedo).toBe(true);
+    engine.redo();
+    expect(volume(engine.getState().evaluation.bodies.cyl.solid)).toBe(fine);
+  });
+
+  it('after the command every body has the volume of an engine that loaded the saved file: an extrusion, a revolve, a fillet, an insertion and a placed mesh', () => {
+    // the part to insert: a cylinder of radius 3; the mesh to place: a cylinder of radius 4 made at 0.01
+    const shop = newEngine();
+    const pin = run(shop, addSketch('P', XY), circle('P', 'p', 0, 0, 3), addExtrude('pin', 'P', [['p']], 8));
+    const part = JSON.parse(shop.save());
+    const can = run(shop, addSketch('Q', XY), circle('Q', 'q', 0, 0, 4), addExtrude('can', 'Q', [['q']], 6)).evaluation.bodies.can.solid;
+    expect(pin.evaluation.bodies.pin.solid).toBeDefined();
+    const engine = newEngine();
+    box(engine);
+    const before = run(
+      engine,
+      addSketch('T', onFace('E', cap('E'))),
+      circle('T', 'h', 30, 20, 6),
+      addExtrude('H', 'T', [['h']], -20, 'cut', 'E'),
+      fillet('F', 'E', [edge(cap('E'), side('H', 'h'))], 2),
+      { type: 'addFeature', feature: emptySketch('R', 'R', { kind: 'base', plane: 'XZ' }) },
+      batch(
+        { type: 'addPoint', sketch: 'R', id: 'b0', x: 0, y: 55 },
+        { type: 'addPoint', sketch: 'R', id: 'b1', x: 0, y: 65 },
+        { type: 'addPoint', sketch: 'R', id: 'bc', x: 0, y: 60 },
+        { type: 'addCurve', sketch: 'R', id: 'ba', curve: { type: 'arc', center: 'bc', start: 'b0', end: 'b1' } },
+        { type: 'addCurve', sketch: 'R', id: 'bd', curve: { type: 'line', a: 'b1', b: 'b0' } },
+      ),
+      { type: 'addFeature', feature: { id: 'ball', name: 'ball', suppressed: false, type: 'revolve', profile: { type: 'regions', sketch: 'R', regions: [{ outerLoop: ['ba', 'bd'] }] }, axis: { kind: 'base', axis: 'Z' }, extent: { type: 'full' }, operation: 'new' } },
+      { type: 'addDocument', id: 'kit', document: part },
+      { type: 'addFeature', feature: { id: 'ins', name: 'ins', suppressed: false, type: 'insert', document: 'kit', placement: { frame: XY, x: 100 } } as never },
+      { type: 'addMesh', id: 'canMesh', mesh: storedMesh({ positions: can.positions, triangles: can.triangles }) },
+      placed('M', 'canMesh', -50),
+    );
+    expectAllOk(before);
+    const after = run(engine, { type: 'setSettings', chordTolerance: 0.002 });
+    expectAllOk(after);
+    const now = volumes(after);
+    expect(Object.keys(now).sort()).toEqual(Object.keys(volumes(before)).sort());
+    expect(now).toEqual(volumes(loaded(engine)));
+    // every round body changed, the placed mesh did not
+    const was = volumes(before);
+    for (const id of Object.keys(now)) if (id !== 'M') expect(now[id], id).not.toBe(was[id]);
+    expect(now.M).toBe(was.M);
+  });
+
+  // The solid of a placed stored mesh outlives a change of the tolerance (it is kept by its entry),
+  // so the memo of the shared volume carries the tolerance in its key. For two imported bodies the
+  // measure does not change with it here, so this holds the answer, not the key alone.
+  it('two imported boxes that overlap by 0.03 mm are judged after the command as in a freshly loaded engine', () => {
+    const shop = newEngine();
+    const block = box(shop, 10, 10, 10).evaluation.bodies.E.solid;
+    const engine = newEngine();
+    run(engine, { type: 'addMesh', id: 'block', mesh: storedMesh({ positions: block.positions, triangles: block.triangles }) }, placed('A', 'block'), placed('B', 'block', 9.97));
+    const judged = (report: { pairs: { a: Id; b: Id }[]; fits: { a: Id; b: Id }[] }): string[] => [...report.pairs.map((p) => `pair ${p.a} ${p.b}`), ...report.fits.map((p) => `fit ${p.a} ${p.b}`)];
+    const answers: string[][] = [];
+    for (const tolerance of [0.01, 0.05, 0.001, 0.05]) {
+      run(engine, { type: 'setSettings', chordTolerance: tolerance });
+      const fresh = newEngine();
+      fresh.load(engine.save());
+      const now = engine.interference();
+      expect(now).toEqual(fresh.interference());
+      answers.push(judged(now));
+    }
+    expect(answers).toEqual([['pair A B'], ['fit A B'], ['pair A B'], ['fit A B']]);
   });
 });

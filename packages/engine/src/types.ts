@@ -2156,7 +2156,8 @@ export interface Issue {
 //   add some where it has none; the end face is too small or too large for the chord tolerance;
 //   the piece is shorter than its blend reaches into the end face; a vertex of the end of the
 //   run-out lies off the blend's surface;
-// - the tools would have more than 1 000 000 triangles (raise the chord tolerance).
+// - the tools would have more than 1 000 000 triangles (raise the chord tolerance of the document,
+//   the command setSettings).
 export type ErrorCode =
   | 'brokenReference'
   | 'noProfile'
@@ -2466,6 +2467,17 @@ export type Command =
   | { type: 'setCheck'; name: string; expr: Expr; index?: number }
   | { type: 'renameCheck'; name: string; to: string }
   | { type: 'removeCheck'; name: string }
+  // setSettings changes the settings of the document (D93); a setting it does not name keeps its
+  // value. `chordTolerance` (mm) is how far a chord of a round face may be from its true curve:
+  // round faces are polygons within it, so a cylinder of radius r has about 4/3 · tolerance / r
+  // less volume than the true one (a hole errs the other way); at the default 0.01 every radius
+  // under about 13 mm misses 1e-3 of its volume. It is a number in the interval [0.0001, 1] (no
+  // expression); anything else, or no setting named, is an invalid command, and the values the
+  // document has already change nothing. The whole model is recomputed: a finer value costs about
+  // ten times per decimal place for a fillet or a revolve (measured 0.4 to 6 s at 0.001, 22 to
+  // 31 s at 0.0001), so raise the precision only where a number has to be exact or a message of
+  // the faceting advises it. One undo step brings the old value back.
+  | { type: 'setSettings'; chordTolerance?: number }
   // sketch
   | { type: 'setSketchPlane'; sketch: Id; plane: PlaneRef }
   | { type: 'addPoint'; sketch: Id; id: Id; x: number; y: number }

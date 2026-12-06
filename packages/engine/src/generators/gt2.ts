@@ -134,7 +134,7 @@ export function gt2Pulley(input: GeneratorInput): GeneratorResult {
   const steps = arcs.map((arc) => arcSteps(Math.abs(sweepOf(arc)), arc.radius, chordTolerance));
   const landSteps = arcSteps(landSweep, tipRadius, chordTolerance);
   const perGroove = arcs.reduce((sum, arc, i) => sum + 1 + (arc.convex ? steps[i] - 1 : steps[i]), 0) + 1 + (landSteps - 1);
-  if (teeth * perGroove > MAX_PROFILE_POINTS) return fail(tooLarge(teeth * perGroove, 'lower the number of grooves or raise the chord tolerance'));
+  if (teeth * perGroove > MAX_PROFILE_POINTS) return fail(tooLarge(teeth * perGroove, 'lower the number of grooves or raise the chord tolerance of the document (the command setSettings)'));
 
   const xy: number[] = [];
   for (let k = 0; k < teeth; k++) {

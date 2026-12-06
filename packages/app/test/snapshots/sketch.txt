@@ -79,6 +79,11 @@
         input.pname value="" placeholder="name"
         input.expr value="" placeholder="condition, e.g. a < b"
         button: "Add"
+      h2: "Document settings"
+      label
+        "Chord tolerance (mm)"
+        input value="0.01"
+      p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Start with a sketch: the Sketch button and a choice of plane.
   view: 1 scene(s) set
   scene:
@@ -117,6 +122,11 @@
     -   input.pname value="" placeholder="name"
     -   input.expr value="" placeholder="condition, e.g. a < b"
     -   button: "Add"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Select a plane or a planar face.
   view: 1 scene(s) set
 
@@ -1654,6 +1664,11 @@
     +   input.pname value="" placeholder="name"
     +   input.expr value="" placeholder="condition, e.g. a < b"
     +   button: "Add"
+    + h2: "Document settings"
+    + label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   button title="Selects the free points and the circles with a free radius": "Select free"
     - div.buttons
     -   button title="Read a DXF or SVG file into this sketch as an outline of fixed curves": "Import an outline…"

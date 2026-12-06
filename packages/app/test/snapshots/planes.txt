@@ -138,6 +138,11 @@
         button title="Bodies that move as one piece": "New link"
         button disabled title="A joint moves its child link against its parent link": "New joint"
         button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+      h2: "Document settings"
+      label
+        "Chord tolerance (mm)"
+        input value="0.01"
+      p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Extrude added.
   view: 23 scene(s) set
   scene:
@@ -228,14 +233,6 @@
     + p.hint: "Click a plane or a planar face in the view to choose another base."
     + div.buttons
     +   button: "Midplane with… (pick)"
-    + div.buttons
-    +   button: "Add a tilt"
-    + label
-    +   "Offset along the normal (mm or an expression)"
-    +   span.field
-    +     input value="10"
-    +     small.computed data-field="offset" data-unit="mm"
-    + p#draft-problem.issue.warning
     - h2: "Model"
     - p.hint: "The right mouse button orbits, the wheel zooms, the middle button (or Shift + right) pans. On a touchpad: Alt/Option + drag orbits, Alt + Shift + drag pans, two fingers zoom. A feature on the timeline is edited by a double click."
     - h2: "Parameters (0)"
@@ -251,11 +248,22 @@
     -   button: "Add"
     - h2: "Mechanism"
     - p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
-    +   button.primary: "OK"
-    +   button: "Cancel"
+    +   button: "Add a tilt"
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    +   "Offset along the normal (mm or an expression)"
+    +   span.field
+    +     input value="10"
+    +     small.computed data-field="offset" data-unit="mm"
+    + p#draft-problem.issue.warning
+    + div.buttons
+    +   button.primary: "OK"
+    +   button: "Cancel"
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Enter the offset; a click in the view changes the base.
   view: 2 scene(s) set
   scene:
@@ -411,31 +419,13 @@
     -   button.icon disabled title="Roll the model back to here: further features are inserted after this one": "⇤"
   panel:
     + h2: "Plane"
+    + label
+    +   "Feature name"
+    +   input value="Plane 1"
     - h2: "New plane"
     - p: "Base: plane XY"
     - p.hint: "Click a plane or a planar face in the view to choose another base."
     - p: "Midplane with: face Extrude 1 – opposite cap (Extrude 1)"
-    - div.buttons
-    -   button: "Pick another second plane"
-    -   button: "Remove the midplane"
-    - p.hint: "The plane halfway between the base and the second plane; for planes at an angle the bisector nearer to the base (turned by at most 45° from it)."
-    - h3: "Tilt"
-    +   "Feature name"
-    +   input value="Plane 1"
-    -   "Axis"
-    -   select value="X"
-    -     option selected value="X": "Axis X"
-    -     option value="Y": "Axis Y"
-    -     option value="Z": "Axis Z"
-    -     option value="sketchPoint": "Through a point of a sketch"
-    -     option value="sketchLine": "Along a line of a sketch"
-    -     option value="face": "The axis of a round face"
-    - label
-    -   "Tilt angle (° or an expression in radians)"
-    -   span.field
-    -     input value="-20"
-    -     small.computed data-field="tilt/angle" data-unit="rad"
-    - p.hint: "The plane through the axis, turned by the angle (the right-hand rule about the axis) from the plane it tilts: the base, or the midplane. The axis has to be parallel to that plane."
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
@@ -457,16 +447,39 @@
     +   button: "Add"
     + h2: "Mechanism"
     + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
-    -   button: "Remove the tilt"
+    -   button: "Pick another second plane"
+    -   button: "Remove the midplane"
+    - p.hint: "The plane halfway between the base and the second plane; for planes at an angle the bisector nearer to the base (turned by at most 45° from it)."
+    - h3: "Tilt"
     - label
+    -   "Axis"
+    -   select value="X"
+    -     option selected value="X": "Axis X"
+    -     option value="Y": "Axis Y"
+    -     option value="Z": "Axis Z"
+    -     option value="sketchPoint": "Through a point of a sketch"
+    -     option value="sketchLine": "Along a line of a sketch"
+    -     option value="face": "The axis of a round face"
+    - label
+    -   "Tilt angle (° or an expression in radians)"
+    -   span.field
+    -     input value="-20"
+    -     small.computed data-field="tilt/angle" data-unit="rad"
+    - p.hint: "The plane through the axis, turned by the angle (the right-hand rule about the axis) from the plane it tilts: the base, or the midplane. The axis has to be parallel to that plane."
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
+    -   button: "Remove the tilt"
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Offset along the normal (mm or an expression)"
     -   span.field
     -     input value="0"
     -     small.computed data-field="offset" data-unit="mm"
     - p#draft-problem.issue.warning
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Plane added.
@@ -558,20 +571,11 @@
     + h2: "Edit: Plane 1"
     + p: "Base: plane XY"
     + p.hint: "Click a plane or a planar face in the view to choose another base."
-    + div.buttons
-    +   button: "Midplane with… (pick)"
-    + div.buttons
-    +   button: "Add a tilt"
     - h2: "Plane"
-    +   "Offset along the normal (mm or an expression)"
-    +   span.field
-    +     input value="0"
-    +     small.computed data-field="offset" data-unit="mm"
-    + p#draft-problem.issue.warning
+    - label
     -   "Feature name"
     -   input value="Plane 1"
-    +   button.primary: "OK"
-    +   button: "Cancel"
+    +   button: "Midplane with… (pick)"
     -   button.primary: "Edit feature"
     -   button: "Suppress"
     -   button: "Delete"
@@ -593,10 +597,22 @@
     -   button: "Add"
     - h2: "Mechanism"
     - p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
-    - div.buttons
+    +   button: "Add a tilt"
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    +   "Offset along the normal (mm or an expression)"
+    +   span.field
+    +     input value="0"
+    +     small.computed data-field="offset" data-unit="mm"
+    + p#draft-problem.issue.warning
+    + div.buttons
+    +   button.primary: "OK"
+    +   button: "Cancel"
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   view: 3 scene(s) set
   scene:
     - line #f97316 width 1: 24 numbers, sum 0, length 142.773, squares [2548, 2249.941, 298.059]
@@ -843,8 +859,11 @@
     +   button title="Bodies that move as one piece": "New link"
     +   button disabled title="A joint moves its child link against its parent link": "New joint"
     +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Remove the tilt"
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Offset along the normal (mm or an expression)"
     -   span.field
     -     input value="0"
@@ -1017,6 +1036,11 @@
     -   button title="Bodies that move as one piece": "New link"
     -   button disabled title="A joint moves its child link against its parent link": "New joint"
     -   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - h2: "Document settings"
+    - label
+    -   "Chord tolerance (mm)"
+    -   input value="0.01"
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Click a cylinder, a cone or a torus in the view: its axis.
   view: 3 scene(s) set
   scene:
@@ -1179,31 +1203,7 @@
     - h2: "New pattern"
     +   "Feature name"
     +   input value="Pattern 1"
-    -   "Repeat"
-    -   select value="body"
-    -     option value="features": "Features (extrusions that add or cut)"
-    -     option selected value="body": "A body"
-    - label
-    -   "Kind"
-    -   select value="circular"
-    -     option selected value="circular": "Around an axis"
-    -     option value="linear": "Along a direction"
-    -     option value="mirror": "Mirror in a plane"
-    - label
-    -   "Body"
-    -   select value="e1"
-    -     option selected value="e1": "Extrude 1"
-    - p.hint: "The copies are new bodies; what is added to the source after the pattern is not copied."
-    - label
-    -   "Axis"
-    -   select value="face"
-    -     option value="X": "Axis X"
-    -     option value="Y": "Axis Y"
-    -     option value="Z": "Axis Z"
-    -     option value="sketchPoint": "Through a point of a sketch"
-    -     option value="sketchLine": "Along a line of a sketch"
-    -     option selected value="face": "The axis of a round face"
-    - p: "Face: Extrude 1 – side (Extrude 1)"
+    + div.buttons
     +   button.primary: "Edit feature"
     +   button: "Suppress"
     +   button: "Delete"
@@ -1234,9 +1234,40 @@
     +   button: "Add"
     + h2: "Mechanism"
     + p.hint: "Links are bodies that move as one piece; a joint moves its child link against its parent. The model as modelled is the zero of every joint."
+    -   "Repeat"
+    -   select value="body"
+    -     option value="features": "Features (extrusions that add or cut)"
+    -     option selected value="body": "A body"
+    - label
+    -   "Kind"
+    -   select value="circular"
+    -     option selected value="circular": "Around an axis"
+    -     option value="linear": "Along a direction"
+    -     option value="mirror": "Mirror in a plane"
+    - label
+    -   "Body"
+    -   select value="e1"
+    -     option selected value="e1": "Extrude 1"
+    - p.hint: "The copies are new bodies; what is added to the source after the pattern is not copied."
+    - label
+    -   "Axis"
+    -   select value="face"
+    -     option value="X": "Axis X"
+    -     option value="Y": "Axis Y"
+    -     option value="Z": "Axis Z"
+    -     option value="sketchPoint": "Through a point of a sketch"
+    -     option value="sketchLine": "Along a line of a sketch"
+    -     option selected value="face": "The axis of a round face"
+    - p: "Face: Extrude 1 – side (Extrude 1)"
+    +   button title="Bodies that move as one piece": "New link"
+    +   button disabled title="A joint moves its child link against its parent link": "New joint"
+    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    + h2: "Document settings"
     -   button: "Pick another face"
     - p.hint: "The axis runs along the axis of the face, in the sense its feature gave it: the normal of the sketch of an extrusion or a hole, the axis of a revolve."
-    - label
+    +   "Chord tolerance (mm)"
+    +   input value="0.01"
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Count with the original (a whole number or an expression)"
     -   span.field
     -     input value="4"
@@ -1248,9 +1279,7 @@
     -     option value="angle": "Angle between the first and the last copy"
     - p#draft-bodies.hint: "New bodies: Pattern 1 / 1, Pattern 1 / 2, Pattern 1 / 3."
     - p#draft-problem.issue.warning
-    +   button title="Bodies that move as one piece": "New link"
-    +   button disabled title="A joint moves its child link against its parent link": "New joint"
-    +   button disabled title="Every value without an expression to zero, or as near to it as its limits allow": "Reset pose"
+    - div.buttons
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Pattern added.

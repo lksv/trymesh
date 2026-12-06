@@ -414,7 +414,7 @@ describe('the errors of a revolve and the axis of a line of a sketch (D58)', () 
     run(engine, addSketch('S', XZ), { type: 'addPoint', sketch: 'S', id: 'c', x: 100, y: 0 }, { type: 'addCurve', sketch: 'S', id: 'tube', curve: { type: 'circle', center: 'c' }, radius: 50 });
     const error = errorOf(engine, revolve('big', 'S', ['tube']), 'big').error;
     expect(error?.code).toBe('invalidProfile');
-    expect(error?.message).toMatch(/would have \d+ triangles, more than 1000000\. Raise the chord tolerance/);
+    expect(error?.message).toMatch(/would have \d+ triangles, more than 1000000\. Raise the chord tolerance of the document \(the command setSettings\)/);
   });
 });
 

@@ -150,7 +150,7 @@
       label
         "Chord tolerance (mm)"
         input value="0.01"
-      p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+      p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Start with a sketch: the Sketch button and a choice of plane.
   view: 2 scene(s) set
   scene:
@@ -302,7 +302,7 @@
     - label
     -   "Chord tolerance (mm)"
     -   input value="0.01"
-    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Click the target body, then the tools.
   view: 1 scene(s) set
 
@@ -493,7 +493,7 @@
     - h2: "New combine"
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Operation"
     -   select value="union"
     -     option selected value="union": "Union (join the tools to the target)"
@@ -686,7 +686,7 @@
     - label
     -   "Chord tolerance (mm)"
     -   input value="0.01"
-    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Click a plane or a planar face in the view: the body is split by its plane.
   view: 1 scene(s) set
   scene:
@@ -888,7 +888,7 @@
     -   button: "Pick"
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "New body"
     -   select value="backward"
     -     option value="forward": "The part in front of the plane (where its normal points)"
@@ -1160,7 +1160,7 @@
     - label
     -   "Chord tolerance (mm)"
     -   input value="0.01"
-    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Click the target body, then the tools.
   view: 3 scene(s) set
   scene:
@@ -1346,7 +1346,7 @@
     - h2: "New combine"
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Operation"
     -   select value="difference"
     -     option value="union": "Union (join the tools to the target)"

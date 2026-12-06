@@ -862,7 +862,7 @@ function blend(kind: BlendKind, feature: Id, solid: Solid, given: EdgeName[], si
         const radius = runOut.beyondInside ? runOut.surface.radius - offset : runOut.surface.radius + offset;
         if (radius <= 0) return refuse('blendDoesNotFit', refs, 'the end face in refs is too small for the chord tolerance of the document; use a finer one (the command setSettings)');
         const sides = runOutRegionSides(radius, tolerance);
-        if (sides === undefined) return refuse('blendDoesNotFit', refs, 'the end face in refs is too large for the chord tolerance of the document');
+        if (sides === undefined) return refuse('blendDoesNotFit', refs, 'the end face in refs is too large for the chord tolerance of the document: its polygon would need too many sides; use a coarser one (the command setSettings)');
         runOut.sides = sides;
       }
       const back: Motion = motion.kind === 'translation' ? { ...motion, direction: mul3(motion.direction, -1) } : { ...motion, sense: -motion.sense as 1 | -1 };

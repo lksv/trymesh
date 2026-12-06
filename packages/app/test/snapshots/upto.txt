@@ -368,7 +368,7 @@
     -   button: "Clear picked regions"
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Offset (mm or an expression; positive grows the profile; empty = none)"
     -   span.field
     -     input value=""

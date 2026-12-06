@@ -203,7 +203,7 @@
       label
         "Chord tolerance (mm)"
         input value="0.01"
-      p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+      p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Extrude added.
   view: 41 scene(s) set
   scene:
@@ -970,7 +970,7 @@
     +   button: "Cancel"
     -   "Chord tolerance (mm)"
     -   input value="0.01"
-    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Enter the offset; a click in the view changes the base.
   view: 1 scene(s) set
   scene:
@@ -1112,7 +1112,7 @@
     -   button: "Add a tilt"
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   "Offset along the normal (mm or an expression)"
     -   span.field
     -     input value="10"
@@ -1520,7 +1520,7 @@
     +   button: "Cancel"
     -   "Chord tolerance (mm)"
     -   input value="0.01"
-    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   view: 3 scene(s) set
   scene:
     + line #26303c width 1.5: 744 numbers, sum 30948, length 614.791, squares [1695699.999, 67000, 13228]
@@ -1759,7 +1759,7 @@
     + label
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     -   button.primary: "OK"
     -   button: "Cancel"
   status: Change saved.
@@ -4524,7 +4524,7 @@
     - label
     -   "Chord tolerance (mm)"
     -   input value="0.01"
-    - p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    - p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
   status: Click a point or a curve (Shift adds). A point can be dragged.
   view: 1 scene(s) set
 
@@ -4707,7 +4707,7 @@
     + label
     +   "Chord tolerance (mm)"
     +   input value="0.01"
-    + p.hint: "How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves. Chord tolerance: in the interval [0.0001, 1] mm, 0.01 unless changed."
+    + p.hint: "How far a round face may be from its true shape, in the interval [0.0001, 1] mm; 0.01 mm by default. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves."
     - h2: "Sketch: Sketch 2"
     - div#sketch-status
     -   p.issue.error: "The sketch cannot be shown: the condition of the suppression is in error; fix it in the model panel."

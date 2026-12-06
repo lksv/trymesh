@@ -3067,22 +3067,47 @@ describe('the reviews of 2026-11-30: the nearest triangle of a surface is search
 
 describe('O1: the chord tolerance is set by a command (D93)', () => {
   // A text that advises another chord tolerance names the command that sets it, setSettings: the
-  // sources of the engine read as modules.test.ts reads them, a comment of several lines as one.
+  // sources of the engine read as modules.test.ts reads them, a comment of several lines as one, and
+  // the hand-written texts for the AI in packages/mcp/src/api.ts (the review of D93: they were not
+  // read). A text that says only that something is too small or too large for the tolerance gives
+  // the cure as well (the review of D93: one end face too large did not). The cure is looked for in
+  // the rest of the line, where a message is one string.
   it('every text that advises a finer or coarser chord tolerance names setSettings', () => {
     const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+    const API = resolve(SRC, '../../mcp/src/api.ts');
     const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? files(join(dir, entry.name)) : entry.name.endsWith('.ts') ? [join(dir, entry.name)] : []));
-    const advice = /\b(raise|lower|finer|coarser)( the| a)? chord tolerance|chord tolerance of the document; use a finer one/gi;
+    const advice = /\b(raise|lower|finer|coarser)( the| a)? chord tolerance|too (small|large) for the chord tolerance of the document|cannot be modelled at that tolerance|polygons that coarse/gi;
     const found: string[] = [];
     const missing: string[] = [];
-    for (const file of files(SRC)) {
+    for (const file of [...files(SRC), API]) {
       const text = readFileSync(file, 'utf8').replace(/\n\s*\/\/ ?/g, ' ');
       for (const match of text.matchAll(advice)) {
         const place = `${relative(SRC, file)}: ${text.slice(match.index, match.index + 80)}`;
         found.push(place);
-        if (!text.slice(match.index, match.index + 120).includes('setSettings')) missing.push(place);
+        const end = text.indexOf('\n', match.index);
+        if (!text.slice(match.index, end < 0 ? undefined : end).includes('setSettings')) missing.push(place);
       }
     }
-    expect(found.length).toBeGreaterThanOrEqual(12); // eleven messages and the comment of blendDoesNotFit
+    // the messages and the comment of blendDoesNotFit in the engine, the paragraph of the revolve in api.ts
+    expect(found.filter((place) => place.startsWith('../../mcp/')).length).toBeGreaterThanOrEqual(1);
+    expect(found.length).toBeGreaterThanOrEqual(19);
     expect(missing).toEqual([]);
+  });
+
+  // the review of D93, finding 4: a batch that ended on the tolerance the document had stored a new
+  // settings object of equal content; no undo step, but the recompute keys the state before the
+  // first feature by that object, so the whole model was replayed
+  it('a batch that ends on the current settings keeps the settings object', () => {
+    const doc = applyCommand(emptyDocument(), { type: 'setSettings', chordTolerance: 0.001 });
+    const there: Command = { type: 'batch', commands: [{ type: 'setSettings', chordTolerance: 0.002 }, { type: 'setSettings', chordTolerance: 0.001 }] };
+    expect(applyCommand(doc, there).settings).toBe(doc.settings);
+    expect(applyCommand(doc, { type: 'batch', commands: [{ type: 'setParameter', name: 'a', expr: '1' }, there] }).settings).toBe(doc.settings);
+    expect(applyCommand(doc, { type: 'batch', commands: [{ type: 'setSettings', chordTolerance: 0.002 }] }).settings).toEqual({ chordTolerance: 0.002 });
+    const engine = createEngine({ solver: {} as never, kernel: {} as never });
+    expect(engine.execute({ type: 'setSettings', chordTolerance: 0.001 }).ok).toBe(true);
+    const before = engine.getState();
+    expect(engine.execute(there).ok).toBe(true);
+    expect(engine.getState().document.settings).toBe(before.document.settings);
+    expect(engine.getState().canUndo).toBe(before.canUndo);
   });
 });

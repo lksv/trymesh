@@ -1546,7 +1546,7 @@ export function tools(): Tool[] {
     {
       name: 'new_document',
       description:
-        'Replaces the document with an empty one (D73): one command, so one undo step brings the old document back. A document that holds anything (a feature, a parameter, a check, body properties, a link or a joint, a stored mesh or document) is replaced only with `discard: true`; without it the call is refused and says what the document holds (save it first with save_document if it is worth keeping). The answer says what was discarded. The settings go back to their defaults (the chord tolerance to 0.01 mm), as in the app; a document that differs from an empty one only by them is reset without `discard`. Works on the document the tools work on (see session_status), and the file of that document is forgotten, so save_document then needs a path; on the server\'s own engine an undo that brings the document back brings its file back, in the app it does not.',
+        'Replaces the document with an empty one (D73): one command, so one undo step brings the old document back. A document that holds anything (a feature, a parameter, a check, body properties, a link or a joint, a stored mesh or document) is replaced only with `discard: true`; without it the call is refused and says what the document holds (save it first with save_document if it is worth keeping). The answer says what was discarded (`discarded`) and which settings went back to their defaults (`reset`, left out when none did). The settings go back to their defaults (the chord tolerance to 0.01 mm), as in the app; a document that differs from an empty one only by them is reset without `discard`. Works on the document the tools work on (see session_status), and the file of that document is forgotten, so save_document then needs a path; on the server\'s own engine an undo that brings the document back brings its file back, in the app it does not.',
       inputSchema: { type: 'object', properties: { discard: { type: 'boolean', description: 'true: discard what the document holds' } }, additionalProperties: false },
       run: (engine, args) => {
         const { command, holds, reset } = emptying(engine.getState().document);
@@ -1555,7 +1555,7 @@ export function tools(): Tool[] {
         if (content && args.discard !== true) throw new ToolError(`the document is not empty, it holds ${holdsText(holds)}; new_document with \`discard: true\` replaces it with an empty one (one undo step brings it back), or save it first with save_document`);
         const settings = reset.length ? ` ${resetText(reset).replace(/^./, (first) => first.toUpperCase())}.` : '';
         const note = content ? `Discarded ${holdsText(holds)}; undo brings ${Object.values(holds).reduce((sum, count) => sum + count, 0) === 1 ? 'it' : 'them'} back.${settings}` : `The document was empty.${settings} Undo brings the old value back.`;
-        return { ...(outcome(engine.execute(command)) as Record<string, unknown>), discarded: holds, note };
+        return { ...(outcome(engine.execute(command)) as Record<string, unknown>), discarded: holds, ...(reset.length ? { reset } : {}), note };
       },
     },
     {

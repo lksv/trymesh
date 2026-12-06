@@ -624,9 +624,12 @@ export function createTrymeshServer(options: TrymeshServerOptions): Server {
       const session = bridge?.session();
       const outcome = await call(session, name, args);
       if (!outcome.ok) return reply(outcome.error, true);
-      // an empty document is no longer the one of the file: a save without a path must not write it there
-      if (name === 'new_document' && (outcome.result as { discarded?: object }).discarded && Object.keys((outcome.result as { discarded: object }).discarded).length > 0) {
-        forget(session);
+      // an empty document is no longer the one of the file: a save without a path must not write it
+      // there. That holds as well when only its settings went back to their defaults (the review of
+      // D93): the file has the old ones. A call that changed nothing keeps the file.
+      if (name === 'new_document') {
+        const { discarded, reset } = outcome.result as { discarded?: object; reset?: unknown[] };
+        if ((discarded && Object.keys(discarded).length > 0) || (reset && reset.length > 0)) forget(session);
       }
       // a note beside the result (the pose a query answered for, D49) is a second text
       return outcome.about === undefined ? reply(outcome.result) : { content: [...reply(outcome.result).content, { type: 'text' as const, text: print(outcome.about) }] };

@@ -7,9 +7,10 @@ import { h, markProblem } from '../dom';
 import { parseField, unitLabel } from '../fields';
 import type { PanelHost } from '../host';
 
-// What a setting is for, beside its range and its default from the catalog.
-const HINTS: Record<SettingName, string> = {
-  chordTolerance: 'How far a round face may be from its true shape. A finer value is more exact and slower: about ten times per decimal place for fillets and revolves.',
+// What a setting is (its range and its default from the catalog follow it), and what to know
+// before changing it.
+const HINTS: Record<SettingName, { what: string; more: string }> = {
+  chordTolerance: { what: 'How far a round face may be from its true shape', more: 'A finer value is more exact and slower: about ten times per decimal place for fillets and revolves.' },
 };
 
 // The value of the text of a setting, or what is wrong with it.
@@ -35,17 +36,23 @@ export function settingsPanel(host: PanelHost): HTMLElement[] {
       value: String(now),
       oninput: () => markProblem(input, input.value.trim() === '' ? undefined : problemOf(input.value, name)),
       onchange: () => {
-        // an empty field, a refusal and the value the document has put the field back
+        // an empty field, a refusal and the value the document has put the field back; the value
+        // the document has is said, so a refusal said before leaves the status line
         if (input.value.trim() === '') return host.refresh();
         const read = parsed(input.value, name);
         if ('problem' in read) return host.say(read.problem, true), host.refresh();
-        if (read.value === now || !host.run({ type: 'setSettings', [name]: read.value } as Command, `${spec.title} ${read.value} ${unit}; the model was recomputed.`)) host.refresh();
+        if (read.value === now) return host.say(`${spec.title} is ${now} ${unit} already; nothing changed.`), host.refresh();
+        if (!host.run({ type: 'setSettings', [name]: read.value } as Command, `${spec.title} ${read.value} ${unit}; the model was recomputed.`)) host.refresh();
       },
     });
     markProblem(input, problemOf(input.value, name));
     return h('label', {}, `${spec.title} (${unit})`, input);
   };
-  // the hint of a row: what it is for, its range and its default
-  const hint = (name: SettingName): string => `${HINTS[name]} ${SETTINGS[name].title}: ${rangeText(SETTINGS[name])} ${unitLabel(SETTINGS[name].unit)}, ${SETTINGS[name].default} unless changed.`;
+  // the hint of a row: what it is, its range and its default, what to know
+  const hint = (name: SettingName): string => {
+    const spec = SETTINGS[name];
+    const unit = unitLabel(spec.unit);
+    return `${HINTS[name].what}, ${rangeText(spec)} ${unit}; ${spec.default} ${unit} by default. ${HINTS[name].more}`;
+  };
   return [h('h2', {}, 'Document settings'), ...names.map(field), ...names.map((name) => h('p', { className: 'hint' }, hint(name)))];
 }

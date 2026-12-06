@@ -295,7 +295,8 @@ export const interference: QuerySpec<typeof INTERFERENCE_ARGS, InterferenceRepor
   // body (the smaller ID), so the pairs a step of a sweep did not move are found again. What a
   // thread makes of a pair is kept by the meshes and the published threads (D76). The key has the
   // chord tolerance, which bounds the search for the depth: the solid of a placed stored mesh is
-  // kept by its entry, so it outlives a change of the tolerance by setSettings (D93).
+  // kept by its entry, so it outlives a change of the tolerance by setSettings (D93). A guard: no
+  // case the tests reach measures another depth at another tolerance for such a solid.
   run: (context, { bodies, threshold }) => {
     const tolerance = context.state.document.settings.chordTolerance;
     const pairs = new Map<string, ReturnType<typeof framed>>();

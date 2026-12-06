@@ -585,6 +585,11 @@ export function applyCommand(doc: Document, command: Command): Document {
           throw error;
         }
       });
+      // a batch that ends on the settings it started with keeps their object, as one setSettings of
+      // the same value does (the review of D93): the recompute keys the state before the first
+      // feature by it, and an equal new object replayed the whole model
+      const names = Object.keys(SETTINGS) as SettingName[];
+      if (current.settings !== doc.settings && names.every((name) => current.settings[name] === doc.settings[name])) current = { ...current, settings: doc.settings };
       return current;
     }
 

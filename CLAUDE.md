@@ -92,6 +92,7 @@ The docs are living documents kept good enough to repeat the implementation from
 | `docs/ui.md`, `docs/ui/` | UI functions as tables of commands and state read, a file per panel or form, each with the implementation status of its area |
 | `docs/backlog.md` | Features not done yet and why the design does not block them |
 | `docs/onshape-import.md` | Converting a model from Onshape with `tools/onshape/`: what needed work and the gaps it found |
+| `docs/solidcraft-oracle.md` | A run of SolidCraft's 91 reference parts through MCP (2026-12-06): what passed, the bugs O1 to O7 and the gaps |
 | `docs/d35-contract/` | Draft contract for D35, type-checked only; deviations are recorded in its README |
 
 Record a new requirement or decision from a conversation in `requirements.md` or `decisions.md` when it is made.
